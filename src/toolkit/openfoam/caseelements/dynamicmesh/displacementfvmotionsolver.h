@@ -11,6 +11,7 @@ class displacementFvMotionSolver
 {
 public:
   displacementFvMotionSolver(OpenFOAMCase& c);
+  void addFields( OpenFOAMCase& c ) const override;
   void addIntoDictionaries(OFdicts& dictionaries) const override;
 };
 

@@ -20,7 +20,7 @@ potentialFreeSurfaceFoamNumerics::potentialFreeSurfaceFoamNumerics(OpenFOAMCase&
 //  OFcase().addField("U", FieldInfo(vectorField, 	dimVelocity, 		FieldValue({0.0,0.0,0.0}), volField ) );
 
   if (OFversion()<230)
-    throw insight::Exception("solver potentialFreeSurfaceFoam not available in selected OpenFOAM version!");
+    throw insight::UnsupportedFeature("solver potentialFreeSurfaceFoam not available in selected OpenFOAM version!");
 }
 
 

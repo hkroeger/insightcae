@@ -31,7 +31,7 @@ MixingPlaneGGIBC::MixingPlaneGGIBC
 {
   if ((OFversion()<160) || (OFversion()>=170))
   {
-    throw insight::Exception("MixingPlane interface is not available in the selected OF version!");
+    throw insight::UnsupportedFeature("MixingPlane interface is not available in the selected OF version!");
   }
 }
 

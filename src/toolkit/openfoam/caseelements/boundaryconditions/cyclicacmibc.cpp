@@ -37,7 +37,7 @@ void CyclicACMIBC::addOptionsToBoundaryDict(OFDictData::dict &bndDict) const
       bndDict["nonOverlapPatch"]=uncoupledPatchName();
     }
     else
-      throw insight::Exception("cyclicACMI: unavailable feature in selected OF version!");
+      throw insight::UnsupportedFeature("cyclicACMI: unavailable feature in selected OF version!");
 }
 
 
@@ -76,7 +76,7 @@ void CyclicACMIBC::addIntoFieldDictionaries(OFdicts &dictionaries) const
           BC["value"]=value;
         }
         else
-          throw insight::Exception("cyclicACMI: unavailable feature in selected OF version!");
+          throw insight::UnsupportedFeature("cyclicACMI: unavailable feature in selected OF version!");
       }
     }
 }

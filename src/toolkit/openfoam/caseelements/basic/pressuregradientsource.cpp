@@ -21,34 +21,6 @@ void PressureGradientSource::addIntoFvOptionDictionary(
 {
   if (OFversion()>=220)
   {
-    OFDictData::dict coeffs;
-    OFDictData::list flds; flds.push_back("U");
-    coeffs["Ubar"]=OFDictData::vector3(p().Ubar);
-
-    OFDictData::dict fod;
-    if (OFversion()>=300)
-    {
-        fod["type"]="meanVelocityForce";
-        coeffs["selectionMode"]="all";
-        if (OFversion()>=400)
-        {
-            coeffs["fields"]=flds;
-        }
-        else
-        {
-            coeffs["fieldNames"]=flds;
-        }
-        fod["meanVelocityForceCoeffs"]=coeffs;
-    }
-    else
-    {
-        fod["type"]="pressureGradientExplicitSource";
-        fod["selectionMode"]="all";
-        coeffs["fieldNames"]=flds;
-        fod["pressureGradientExplicitSourceCoeffs"]=coeffs;
-    }
-
-    fvOptions[name()]=fod;
     cellSetFvOption::addIntoFvOptionDictionary(fvOptions, dictionaries);
   }
   else
@@ -58,6 +30,26 @@ void PressureGradientSource::addIntoFvOptionDictionary(
     transportProperties["Ubar"]=OFDictData::dimensionedData(
         "Ubar", dimVelocity, OFDictData::vector3(p().Ubar));
   }
+}
+
+
+std::string PressureGradientSource::fvOptionType() const
+{
+  if (OFversion()>=300)
+    return "meanVelocityForce";
+  else
+    return "pressureGradientExplicitSource";
+}
+
+
+OFDictData::dict PressureGradientSource::fvOptionCoeffs() const
+{
+  OFDictData::dict coeffs;
+  OFDictData::list flds; flds.push_back("U");
+  coeffs["Ubar"]=OFDictData::vector3(p().Ubar);
+  coeffs[OFversion()>=400 ? "fields" : "fieldNames"]=flds;
+  coeffs["selectionMode"]="all";
+  return coeffs;
 }
 
 

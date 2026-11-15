@@ -10,6 +10,7 @@ namespace insight {
 class volumeDrag
     : public cellSetFvOption
 {
+    // the element name equals the name of the cell zone
 
 public:
 #include "volumedrag__volumeDrag__Parameters.h"
@@ -17,7 +18,6 @@ public:
 PARAMETERSET>>> volumeDrag Parameters
 inherits cellSetFvOption::Parameters
 
-name = string "volumeDrag" "Name of the volume drag element. Equals the name of the cell zone."
 CD = vector (1 0 0) "Volume drag coefficient for each direction"
 
 createGetter
@@ -30,6 +30,9 @@ public:
     void addIntoFvOptionDictionary(
         OFDictData::dict& fvOptions,
         OFdicts& dictionaries ) const override;
+
+    std::string fvOptionType() const override;
+    OFDictData::dict fvOptionCoeffs() const override;
 
     static std::string category() { return "Body Force"; }
 };

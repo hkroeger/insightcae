@@ -74,21 +74,18 @@ porousZoneOption::porousZoneOption (
 {}
 
 
-void porousZoneOption::addIntoFvOptionDictionary(
-    OFDictData::dict& fvo,
-    OFdicts& od) const
+std::string porousZoneOption::fvOptionType() const
 {
-    OFDictData::dict  d;
+    return "explicitPorositySource";
+}
 
-    d["type"]="explicitPorositySource";
 
+OFDictData::dict porousZoneOption::fvOptionCoeffs() const
+{
     OFDictData::dict cfg;
     addIntoDict(cfg);
-    d["explicitPorositySourceCoeffs"]=cfg;
-
-    fvo[name()]=d;
-
-    cellSetFvOption::addIntoFvOptionDictionary(fvo, od);
+    return cfg;
 }
+
 
 } // namespace insight

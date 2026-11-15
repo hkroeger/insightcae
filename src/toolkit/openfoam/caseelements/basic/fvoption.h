@@ -2,7 +2,7 @@
 #define FVOPTION_H
 
 #include "openfoam/caseelements/openfoamcaseelement.h"
-#include "fvoption__cellSetFvOption__Parameters_headers.h"
+#include "fvoption_pdl.h"
 
 namespace insight {
 
@@ -10,14 +10,44 @@ class fvOption
 : public OpenFOAMCaseElement
 {
 public:
+#include FVOPTION_PDL_fvOption
+/*
+PARAMETERSET>>>
+inherits OpenFOAMCaseElement::Parameters
+
+active = bool true "whether the fvOption is active"
+
+createGetter
+<<<PARAMETERSET
+*/
+
+public:
     declareType ( "fvOption" );
     fvOption(
         OpenFOAMCase& c,
         ParameterSetInput ip = Parameters() );
 
+    /**
+     * writes the entry
+     *   <name> { type <fvOptionType()>; active ..; <fvOptionType()>Coeffs { <fvOptionCoeffs()> } }
+     * into the given fvOptions dictionary.
+     * Override only for side effects on other dictionaries (e.g. libs)
+     * and call the base implementation.
+     */
     virtual void addIntoFvOptionDictionary(
         OFDictData::dict& fvOptionDict,
-        OFdicts& dictionaries ) const =0;
+        OFdicts& dictionaries ) const;
+
+    /**
+     * OpenFOAM type name of the fvOption
+     */
+    virtual std::string fvOptionType() const =0;
+
+    /**
+     * contents of the <type>Coeffs subdictionary
+     * (incl. the cell selection keywords for cellSet options)
+     */
+    virtual OFDictData::dict fvOptionCoeffs() const =0;
 
     void addIntoDictionaries(OFdicts& dictionaries) const override;
     void addIntoCustomFvOptionDictionary(
@@ -30,10 +60,10 @@ class cellSetFvOption
     : public fvOption
 {
 public:
-#include "fvoption__cellSetFvOption__Parameters.h"
+#include FVOPTION_PDL_cellSetFvOption
 /*
-PARAMETERSET>>> cellSetFvOption Parameters
-inherits OpenFOAMCaseElement::Parameters
+PARAMETERSET>>>
+inherits fvOption::Parameters
 
 execution = selectablesubset {{
  everytime set {}

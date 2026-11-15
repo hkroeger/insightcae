@@ -721,10 +721,10 @@ OFDictData::dict cuttingPlane::functionObjectDict() const
   OFDictData::dict pd;
   pd["type"]="cuttingPlane";
   pd["planeType"]="pointAndNormal";
-  pd["interpolate"]=false;
+  pd["interpolate"]=p().interpolate;
   OFDictData::dict pand;
-  pand["basePoint"]="(0 0 0)";
-  pand["normalVector"]="(0 0 1)";
+  pand["basePoint"]=OFDictData::vector3(p().basePoint);
+  pand["normalVector"]=OFDictData::vector3(p().normal);
   pd["pointAndNormalDict"]=pand;
 
   OFDictData::list sl;

@@ -84,7 +84,8 @@ createGetters
 public:
     declareType ( "porousZoneOption" );
     porousZoneOption ( OpenFOAMCase& c, ParameterSetInput ip = Parameters() );
-    void addIntoFvOptionDictionary ( OFDictData::dict& fvOptionDict, OFdicts& dictionaries ) const override;
+    std::string fvOptionType() const override;
+    OFDictData::dict fvOptionCoeffs() const override;
 
     static std::string category() { return "Body Force"; }
 };

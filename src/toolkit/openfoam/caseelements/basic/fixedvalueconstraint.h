@@ -17,7 +17,6 @@ public:
 PARAMETERSET>>> fixedValueConstraint Parameters
 inherits cellSetFvOption::Parameters
 
-name = string "fixedValueConstraint" "Name of the volume drag element"
 fieldName = string "U" "Name of the field which shall be constrained"
 zoneName = string "" "Name of the zone with the cells whose value shall be constrained"
 
@@ -39,9 +38,8 @@ createGetter
 public:
     declareType ( "fixedValueConstraint" );
     fixedValueConstraint ( OpenFOAMCase& c, ParameterSetInput ip = Parameters() );
-    void addIntoFvOptionDictionary(
-        OFDictData::dict& fvOptions,
-        OFdicts& dictionaries ) const override;
+    std::string fvOptionType() const override;
+    OFDictData::dict fvOptionCoeffs() const override;
 
     static std::string category() { return "Body Force"; }
 };

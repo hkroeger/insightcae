@@ -9,6 +9,6 @@ macro(test_blockMeshTemplate classname)
 endmacro()
 
 
-test_blockMeshTemplate(blockMeshDict_Cylinder)
-test_blockMeshTemplate(blockMeshDict_Box)
+# blockMeshDict_Cylinder and blockMeshDict_Box are used by all test fixtures
+# in ../common_solver_setups, see unit_openfoam_base_*
 test_blockMeshTemplate(blockMeshDict_Sphere)

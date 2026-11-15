@@ -12,12 +12,10 @@ int main(int argc, char*argv[])
 
     CyclicPimpleFoamOpenFOAMCase tc(argv[1]);
 
-    tc.insert(
-          new PressureGradientSource(
-                tc, PressureGradientSource::Parameters()
-                .set_Ubar(vec3( 0., 0., 1. ))
-            )
-          );
+    PressureGradientSource::Parameters p;
+    p.set_name("meanVelocity");
+    p.set_Ubar(vec3( 0., 0., 1. ));
+    tc.insert(new PressureGradientSource(tc, p));
 
     tc.runTest();
   });

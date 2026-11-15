@@ -14,12 +14,10 @@ int main(int argc, char*argv[])
     CyclicPimpleFoamOpenFOAMCase tc(argv[1]);
 
 
-    tc.insert(
-          new ConstantPressureGradientSource(
-                tc, ConstantPressureGradientSource::Parameters()
-                .set_gradp(vec3( 1., 0., 0. ))
-            )
-          );
+    ConstantPressureGradientSource::Parameters p;
+    p.set_name("drivingPressureGradient");
+    p.set_gradp(vec3( 1., 0., 0. ));
+    tc.insert(new ConstantPressureGradientSource(tc, p));
 
     tc.runTest();
 

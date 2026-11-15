@@ -559,7 +559,7 @@ void compressibleMixtureThermophysicalProperties::addIntoDictionaries(OFdicts& d
     }
     else
     {
-      throw insight::Exception("unsupported combustion model for the selected OpenFOAM version");
+      throw insight::UnsupportedFeature("unsupported combustion model for the selected OpenFOAM version");
     }
   }
   else

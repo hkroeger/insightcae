@@ -73,6 +73,16 @@ execution = selectablesubset {{
  }
 }} everytime ""
 
+selectionMode = selectablesubset {{
+ all set {}
+ cellSet set {
+  cellSetName  = string "" "name of set of affected cells" *necessary
+ }
+ cellZone set {
+  cellZoneName  = string "" "name of zone of affected cells" *necessary
+ }
+}} all "selection of affected cells"
+
 createGetter
 <<<PARAMETERSET
 */

@@ -34,7 +34,8 @@ public:
       const std::vector<NamedEntity>& namedLateralEdges,
       double grading=1.,
       bool keepDir=false,
-      bool recombineTris = true
+      bool recombineTris = true,
+      const std::set<std::string>& transfiniteBottomFaceGroups = {}
       );
 };
 

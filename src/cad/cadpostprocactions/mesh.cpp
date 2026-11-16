@@ -403,12 +403,33 @@ std::vector<vtkSmartPointer<vtkProp> > Mesh::createVTKRepr() const
 defineType(ExtrudedMesh);
 
 
+namespace {
+
+// strip the transfinite flag, the Mesh base class only needs name, faces and size
+GroupsDesc withoutFlags(const BaseFaceGroupsDesc& bfg)
+{
+  GroupsDesc gd;
+  for (const auto& g: bfg)
+  {
+    gd.push_back(GroupDesc(
+        boost::fusion::at_c<0>(g),
+        boost::fusion::at_c<1>(g),
+        boost::fusion::at_c<2>(g) ));
+  }
+  return gd;
+}
+
+}
+
+
 ExtrudedMesh::ExtrudedMesh
 (
   const boost::filesystem::path& outpath,
   insight::cad::FeaturePtr model,
   boost::fusion::vector< ScalarPtr,ScalarPtr,ScalarPtr,ScalarPtr > L_h_nLayers,
   bool quad,
+  ScalarPtr grading,
+  bool recombineTris,
   const ExtrudedGroupDefinitions& v_e_bf_tf_s_groups,
   const insight::cad::NamedVertices& namedVertices,
   bool keepTmpDir
@@ -424,7 +445,7 @@ ExtrudedMesh::ExtrudedMesh
     GroupDefinitions(
       boost::fusion::at_c<0>(v_e_bf_tf_s_groups),
       boost::fusion::at_c<1>(v_e_bf_tf_s_groups),
-      boost::fusion::at_c<2>(v_e_bf_tf_s_groups),
+      withoutFlags(boost::fusion::at_c<2>(v_e_bf_tf_s_groups)),
       boost::fusion::at_c<4>(v_e_bf_tf_s_groups)
       ),
     namedVertices,
@@ -432,7 +453,9 @@ ExtrudedMesh::ExtrudedMesh
     keepTmpDir
     ),
   h_(boost::fusion::at_c<2>(L_h_nLayers)),
-  nLayers_(boost::fusion::at_c<3>(L_h_nLayers))
+  nLayers_(boost::fusion::at_c<3>(L_h_nLayers)),
+  grading_(grading),
+  recombineTris_(recombineTris)
 {
   auto transf = [&](const GroupsDesc& g, std::vector<SheetExtrusionGmshCase::NamedEntity>& tg)
   {
@@ -450,7 +473,14 @@ ExtrudedMesh::ExtrudedMesh
     );
   };
 
-  transf( boost::fusion::at_c<2>(v_e_bf_tf_s_groups), namedBottomFaces_ );
+  for (const auto& bfg: boost::fusion::at_c<2>(v_e_bf_tf_s_groups))
+  {
+    const auto& name = boost::fusion::at_c<0>(bfg);
+    namedBottomFaces_.push_back(
+        SheetExtrusionGmshCase::NamedEntity(name, boost::fusion::at_c<1>(bfg)) );
+    if (boost::fusion::at_c<3>(bfg))
+      transfiniteBottomFaceGroups_.insert(name);
+  }
   transf( boost::fusion::at_c<3>(v_e_bf_tf_s_groups), namedTopFaces_ );
   transf( boost::fusion::at_c<1>(v_e_bf_tf_s_groups), namedLateralEdges_ );
 }
@@ -463,6 +493,7 @@ void ExtrudedMesh::build()
   Mesh::build();
   h_->value();
   nLayers_->value();
+  if (grading_) grading_->value();
 }
 
 
@@ -471,12 +502,15 @@ void ExtrudedMesh::write(std::ostream& console) const
   console << "Meshing into " << outpath_.string() << std::endl;
 
   SheetExtrusionGmshCase c(
-        model_, "G_3D_1", outpath_,
+        model_, outpath_.filename().stem().string(), outpath_,
         Lmin_->value(),
         h_->value(),
         nLayers_->value(),
         namedBottomFaces_, namedTopFaces_, namedLateralEdges_,
-        keepTmpDir_
+        grading_ ? grading_->value() : 1.,
+        keepTmpDir_,
+        recombineTris_,
+        transfiniteBottomFaceGroups_
       );
   setupGmshCase(c);
   c.doMeshing();

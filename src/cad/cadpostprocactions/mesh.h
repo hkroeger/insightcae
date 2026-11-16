@@ -120,10 +120,16 @@ public:
 
 
 
+typedef boost::fusion::vector4<
+    std::string, FeatureSetPtr, boost::optional<ScalarPtr>,
+    bool /*transfinite*/
+  > BaseFaceGroupDesc;
+typedef std::vector<BaseFaceGroupDesc> BaseFaceGroupsDesc;
+
 typedef boost::fusion::vector<
     insight::cad::GroupsDesc, //vertexGroups,
     insight::cad::GroupsDesc, //edgeGroups,
-    insight::cad::GroupsDesc, //baseFaceGroups,
+    insight::cad::BaseFaceGroupsDesc, //baseFaceGroups,
     insight::cad::GroupsDesc, //topFaceGroups,
     insight::cad::GroupsDesc //solidGroups,
   > ExtrudedGroupDefinitions;
@@ -137,7 +143,10 @@ class ExtrudedMesh
 
 protected:
   ScalarPtr h_, nLayers_;
+  ScalarPtr grading_; // optional, null means uniform layers
+  bool recombineTris_;
   std::vector<std::pair<std::string, cad::FeatureSetPtr> > namedBottomFaces_, namedTopFaces_, namedLateralEdges_;
+  std::set<std::string> transfiniteBottomFaceGroups_;
 
   void build() override;
 
@@ -146,6 +155,8 @@ protected:
           FeaturePtr model,
           boost::fusion::vector<ScalarPtr,ScalarPtr,ScalarPtr,ScalarPtr> L_h_nLayers,
           bool quad,
+          ScalarPtr grading,
+          bool recombineTris,
           const ExtrudedGroupDefinitions& v_e_bf_tf_s_groups,
           const NamedVertices& namedVertices,
           bool keepTmpDir=false

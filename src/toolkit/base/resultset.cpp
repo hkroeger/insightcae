@@ -405,22 +405,45 @@ void ResultSet::generatePDF (
       outputFileName.replace_extension(".pdf");
 
       if (ap) ap->stepUp("Running PDF compiler");
-      bool success=LatexRunner(report_src_out).build();
-
-      insight::assertion(
-          boost::filesystem::exists(outputFileName),
-          "pdflatex failed to create output file" );
+      LatexRunner runner(report_src_out);
+      bool success=runner.build();
+      bool havePDF=boost::filesystem::exists(outputFileName);
 
       if (ap) ap->stepUp("Copy data to selected location");
-      boost::filesystem::copy_file(
-          outputFileName,
-          file, copy_option::overwrite_if_exists );
+      if (havePDF)
+      {
+          boost::filesystem::copy_file(
+              outputFileName,
+              file, copy_option::overwrite_if_exists );
+      }
 
       copyDirectoryRecursively( dataDir, file.parent_path()/dataDir.filename(), false );
 
-      if (!success)
-        throw insight::Exception(
-              "TeX input file was written but could not execute pdflatex successfully.");
+      if (!success || !havePDF)
+      {
+          // keep TeX source and log next to the target file,
+          // since the temporary directory is removed
+          auto keptTex = file.parent_path()/report_src;
+          auto keptLog = file.parent_path()/(stem+".log");
+          boost::filesystem::copy_file(
+              report_src_out, keptTex, copy_option::overwrite_if_exists );
+          auto errors = runner.errors;
+          if (boost::filesystem::exists(runner.logFile()))
+          {
+              boost::filesystem::copy_file(
+                  runner.logFile(), keptLog, copy_option::overwrite_if_exists );
+              if (errors.empty()) // e.g. no PDF despite success return code
+                errors = parseLatexLogErrors(keptLog);
+          }
+          else
+          {
+              keptLog = runner.logFile();
+              if (errors.empty())
+                errors = parseLatexLogErrors(keptLog);
+          }
+
+          throw LatexCompilationFailed(keptTex, keptLog, errors);
+      }
 
       if (ap) ap->stepUp("Finished");
   }

@@ -6,6 +6,7 @@
 #include "base/tools.h"
 #include "base/casedirectory.h"
 #include "base/externalprograms.h"
+#include "base/latextools.h"
 
 #include "cpp/poppler-document.h"
 #include "cpp/poppler-page.h"
@@ -91,9 +92,14 @@ public:
         document::load_from_file( tmppdf.string() ) );
     if (!doc)
     {
-      throw insight::Exception(
+      insight::Exception ex(
             "failed to load PDF document from %s!",
             tmppdf.c_str() );
+      ex.description()->errorDetails_ =
+          "pdflatex reported:\n"
+          + formatLatexLogErrors(
+              parseLatexLogErrors( tmp/(bn+".log") ) );
+      throw ex;
     }
 
     if (doc->is_locked())

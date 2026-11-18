@@ -42,7 +42,7 @@ functions {
         );
 
         timeStart 0;
-        writeControl        writeTime
+        writeControl        writeTime;
     }
  hullForces 
  {

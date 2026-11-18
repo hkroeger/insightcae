@@ -98,8 +98,10 @@ struct OpenFOAMDictParserBase
 
     qi::rule<Iterator, ResultType(), Skipper> startRule;
 
-    qi::rule<Iterator, OFDictData::entry(), Skipper> rpair;
+    qi::rule<Iterator, OFDictData::entry(), Skipper> rpair, rmacroEntry, rkeyValue;
+    qi::rule<Iterator, std::string()> rmacro;
     qi::rule<Iterator, std::string()> ridentifier;
+    qi::rule<Iterator> rparenGroup;
     qi::rule<Iterator, std::string()> rstring;
     qi::rule<Iterator, std::string()> rraw;
     qi::rule<Iterator, OFDictData::data(), Skipper> rentry;
@@ -112,13 +114,29 @@ struct OpenFOAMDictParserBase
     {
       using namespace qi;
 
-        rpair  =
-            ridentifier >> ( (rentry>>qi::lit(';')) | rsubdict | (rraw>>qi::lit(';'))) ;
-        ridentifier  =  qi::lexeme[ alpha >> *(~char_("\"\\/;{}")-(eol|qi::space)) >> !(~char_("\"\\/;{}")-(eol|qi::space)) ];
+        // Keys may be words or quoted strings (regular expressions, e.g. "(p|pcorr)").
+        // Quoted keys keep their quotes, like string values.
+        // Macro entries like "$p;" are kept as opaque entries (key "$p", empty value),
+        // they are not expanded.
+        rmacroEntry = rmacro >> qi::attr(OFDictData::data(std::string())) >> -qi::lit(';');
+        rkeyValue =
+            ( rstring | ridentifier ) >> ( (rentry>>qi::lit(';')) | rsubdict | (rraw>>qi::lit(';'))) ;
+        rpair  =  rmacroEntry | rkeyValue;
+        // A word may contain parentheses only as balanced pairs, e.g. div(phi,U)
+        // or div(((rho*nuEff)*dev2(T(grad(U))))). An unmatched ')' ends the word,
+        // so that lists like (gas liquid) are parsed correctly.
+        // This is the same rule as in OpenFOAM's tokenizer.
+        // No skipper in these rules: whitespace ends a word.
+        rparenGroup  =  qi::lit('(') >> *( (~char_("\"\\/;{}()")-qi::space) | rparenGroup ) >> qi::lit(')');
+        ridentifier  =  qi::raw[ alpha >> *( (~char_("\"\\/;{}()")-qi::space) | rparenGroup ) ];
+        // $name, $:scoped.name, $a/b, ${braced/name}
+        rmacro = qi::raw[ char_('$') >>
+                    ( ( qi::lit('{') >> *(~char_('}')) >> qi::lit('}') )
+                    | +( (~char_("\"\\;{}()")-qi::space) | rparenGroup ) ) ];
         rstring = qi::lexeme[ char_('"') >> *(~qi::char_('"')) >> char_('"') ];
         rraw = ( ~qi::char_("\"{}();") >> *(~qi::char_(';')) )|qi::string("");
         qi::real_parser<double, qi::strict_real_policies<double> > strict_double;
-        rentry = ( strict_double | rlist |  rdimensionedData | qi::int_ | rstring | ridentifier | rsubdict );
+        rentry = ( strict_double | rlist |  rdimensionedData | qi::int_ | rstring | rmacro | ridentifier | rsubdict );
         rdimensionedData = ridentifier >> qi::lit('[') >> qi::repeat(7)[qi::int_] >> qi::lit(']') >> rentry;
         rsubdict = qi::lit('{') >> *(rpair) >> qi::lit('}');
         rlist = qi::omit[ -qi::int_ ] >> qi::lit('(') >> *(rentry) >> qi::lit(')');

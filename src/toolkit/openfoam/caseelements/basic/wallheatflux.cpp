@@ -7,7 +7,7 @@
 namespace insight {
 
 defineType(wallHeatFlux);
-addToOpenFOAMCaseElementFactoryTable(wallHeatFlux);
+addToFunctionObjectFactoryTable(wallHeatFlux);
 
 wallHeatFlux::wallHeatFlux ( OpenFOAMCase& c, ParameterSetInput ip )
   : outputFilterFunctionObject(c, ip.forward<Parameters>())

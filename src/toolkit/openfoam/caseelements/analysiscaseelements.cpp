@@ -88,6 +88,19 @@ void functionObject::addIntoControlDict(OFDictData::dict& controlDict) const
     }
 }
 
+std::string functionObject::generate(
+    const std::string& wrapperTypeName,
+    const ParameterSet& ps,
+    OpenFOAMCase& cm,
+    OFDictData::dict& controlDict )
+{
+    CurrentExceptionContext ex(
+        "generating function object of type %s", wrapperTypeName.c_str() );
+    std::unique_ptr<functionObject> fo( lookup(wrapperTypeName, cm, ps) );
+    fo->addIntoControlDict(controlDict);
+    return fo->name();
+}
+
 void functionObject::addIntoDictionaries(OFdicts& dictionaries) const
 {
     OFDictData::dict& controlDict=dictionaries.lookupDict("system/controlDict");
@@ -98,10 +111,20 @@ void functionObject::addIntoDictionaries(OFdicts& dictionaries) const
 
 void functionObject::evaluate
     (
-        OpenFOAMCase& , const boost::filesystem::path& , ResultSetPtr& ,
-        const std::string&
+        OpenFOAMCase& cm, const boost::filesystem::path& location,
+        ResultElementCollection& results,
+        const std::string& shortDescription
         ) const
-{}
+{
+    auto fod = functionObjectDict();
+    auto t = fod.find("type");
+    if ( t==fod.end() ) return;
+    auto *typeName = boost::get<std::string>(&t->second);
+    if ( typeName && findOutputEvaluator(*typeName) )
+    {
+        evaluateOutput(cm, location, results, name(), fod, shortDescription);
+    }
+}
 
 
 
@@ -145,7 +168,7 @@ OFDictData::dict outputFilterFunctionObject::functionObjectDict() const
 
 
 defineType(fieldAveraging);
-addToOpenFOAMCaseElementFactoryTable(fieldAveraging);
+addToFunctionObjectFactoryTable(fieldAveraging);
 
 
 
@@ -191,7 +214,7 @@ std::set<std::string> fieldAveraging::requiredLibraries() const
 
 
 defineType(probes);
-addToOpenFOAMCaseElementFactoryTable(probes);
+addToFunctionObjectFactoryTable(probes);
 
 
 
@@ -399,7 +422,7 @@ arma::mat probes::readProbesLocations
 
 
 defineType(volumeIntegrate);
-addToOpenFOAMCaseElementFactoryTable(volumeIntegrate);
+addToFunctionObjectFactoryTable(volumeIntegrate);
 
 volumeIntegrate::volumeIntegrate(OpenFOAMCase& c,  ParameterSetInput ip )
 : outputFilterFunctionObject(c, ip.forward<Parameters>())
@@ -480,7 +503,7 @@ arma::mat volumeIntegrate::readVolumeIntegrals
 }
 
 defineType(surfaceIntegrate);
-addToOpenFOAMCaseElementFactoryTable(surfaceIntegrate);
+addToFunctionObjectFactoryTable(surfaceIntegrate);
 
 surfaceIntegrate::surfaceIntegrate(OpenFOAMCase& c,  ParameterSetInput ip)
 : outputFilterFunctionObject(c, ip.forward<Parameters>())
@@ -643,7 +666,7 @@ arma::mat surfaceIntegrate::readSurfaceIntegrate
 }
 
 defineType(fieldMinMax);
-addToOpenFOAMCaseElementFactoryTable(fieldMinMax);
+addToFunctionObjectFactoryTable(fieldMinMax);
 
 fieldMinMax::fieldMinMax(OpenFOAMCase& c,  ParameterSetInput ip )
 : outputFilterFunctionObject(c, ip.forward<Parameters>())
@@ -692,7 +715,7 @@ std::map<std::string,arma::mat> fieldMinMax::readOutput
 
 
 defineType(cuttingPlane);
-addToOpenFOAMCaseElementFactoryTable(cuttingPlane);
+addToFunctionObjectFactoryTable(cuttingPlane);
 
 cuttingPlane::cuttingPlane(OpenFOAMCase& c, ParameterSetInput ip)
 : outputFilterFunctionObject(c, ip.forward<Parameters>())
@@ -745,7 +768,7 @@ std::set<std::string> cuttingPlane::requiredLibraries() const
 
 
 defineType(twoPointCorrelation);
-addToOpenFOAMCaseElementFactoryTable(twoPointCorrelation);
+addToFunctionObjectFactoryTable(twoPointCorrelation);
 
 twoPointCorrelation::twoPointCorrelation(OpenFOAMCase& c, ParameterSetInput ip)
 : outputFilterFunctionObject(c, ip.forward<Parameters>())
@@ -882,7 +905,7 @@ boost::ptr_vector<arma::mat> twoPointCorrelation::readCorrelations
 
 
 defineType(cylindricalTwoPointCorrelation);
-addToOpenFOAMCaseElementFactoryTable(cylindricalTwoPointCorrelation);
+addToFunctionObjectFactoryTable(cylindricalTwoPointCorrelation);
 
 cylindricalTwoPointCorrelation::cylindricalTwoPointCorrelation(
     OpenFOAMCase& c, ParameterSetInput ip)
@@ -923,7 +946,7 @@ OFDictData::dict cylindricalTwoPointCorrelation::csysConfiguration() const
 
 
 defineType(forces);
-addToOpenFOAMCaseElementFactoryTable(forces);
+addToFunctionObjectFactoryTable(forces);
 
 forces::forces(OpenFOAMCase& c,  ParameterSetInput ip)
 : outputFilterFunctionObject(c, ip.forward<Parameters>())
@@ -1161,7 +1184,7 @@ arma::mat forces::readForces
 
 
 defineType(extendedForces);
-addToOpenFOAMCaseElementFactoryTable(extendedForces);
+addToFunctionObjectFactoryTable(extendedForces);
 
 extendedForces::extendedForces(OpenFOAMCase& c, ParameterSetInput ip)
 : forces(c, ip.forward<Parameters>())

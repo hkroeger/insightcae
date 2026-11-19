@@ -7,6 +7,12 @@
 #include <boost/asio/steady_timer.hpp>
 #include <iostream>
 
+#ifndef WIN32
+#include <boost/process/extend.hpp>
+#include <signal.h>
+#include <unistd.h>
+#endif
+
 namespace bp = boost::process;
 
 namespace insight {
@@ -58,7 +64,8 @@ Job::Job()
 Job::Job(
     const std::string &cmd,
     std::vector<std::string> argv,
-    bool searchCmdInPath
+    bool searchCmdInPath,
+    bool ownProcessGroup
     )
 {
   insight::CurrentExceptionContext ex(
@@ -68,14 +75,37 @@ Job::Job(
          +boost::join(argv, "', '")+
          (argv.size()?"'":"")).c_str()
         );
-  process_ =
-        std::make_unique<boost::process::child>(
-            searchCmdInPath ? bp::search_path(cmd) : cmd,
-            bp::args( argv ),
-            bp::std_in < in_,
-            bp::std_out > out_,
-            bp::std_err > err_
-        );
+  auto exe = searchCmdInPath ? bp::search_path(cmd) : boost::filesystem::path(cmd);
+
+#ifndef WIN32
+  if (ownProcessGroup)
+  {
+      // make the child the leader of a new process group,
+      // so that its children can be signalled together with it
+      process_ =
+            std::make_unique<boost::process::child>(
+                exe,
+                bp::args( argv ),
+                bp::std_in < in_,
+                bp::std_out > out_,
+                bp::std_err > err_,
+                bp::extend::on_exec_setup(
+                    [](auto&) { ::setpgid(0, 0); } )
+            );
+      ownProcessGroup_ = true;
+  }
+  else
+#endif
+  {
+      process_ =
+            std::make_unique<boost::process::child>(
+                exe,
+                bp::args( argv ),
+                bp::std_in < in_,
+                bp::std_out > out_,
+                bp::std_err > err_
+            );
+  }
 
   if (!process_->running())
   {
@@ -102,7 +132,13 @@ Job::Job(
 
 Job::~Job()
 {
-  if (isRunning())
+  if (ownProcessGroup_ && process_)
+  {
+        // children may still be running, even if the leader has exited
+        terminate();
+        wait();
+  }
+  else if (isRunning())
   {
         process_->terminate();
         wait();
@@ -151,8 +187,45 @@ void Job::terminate()
 {
   if (process_)
   {
+#ifndef WIN32
+        if (ownProcessGroup_)
+        {
+            signalProcessGroup(SIGKILL);
+            return;
+        }
+#endif
         process_->terminate();
   }
+}
+
+
+
+
+void Job::signalProcessGroup(int sig)
+{
+#ifndef WIN32
+  if (process_ && process_->id()>0)
+  {
+        if (ownProcessGroup_)
+        {
+            // works also after the leader has exited,
+            // as long as members of the group are alive
+            ::kill(-process_->id(), sig);
+        }
+        else
+        {
+            ::kill(process_->id(), sig);
+        }
+  }
+#endif
+}
+
+
+
+
+bool Job::hasOwnProcessGroup() const
+{
+  return ownProcessGroup_;
 }
 
 
@@ -260,7 +333,7 @@ void Job::ios_run_with_interruption(
 #ifdef WIN32
           process_->terminate();
 #else
-          ::kill(process_->id(), SIGTERM);
+          signalProcessGroup(SIGTERM);
 #endif
           throw i;
       }
@@ -323,10 +396,11 @@ void Job::forkExternalProcess
 JobPtr Job::forkExternalProcess
 (
     const std::string& cmd,
-    std::vector<std::string> argv
+    std::vector<std::string> argv,
+    bool ownProcessGroup
 )
 {
-  return std::make_shared<Job>(cmd, argv);
+  return std::make_shared<Job>(cmd, argv, true, ownProcessGroup);
 }
 
 

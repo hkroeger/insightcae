@@ -116,6 +116,33 @@ int findFreePort()
 }
 
 
+
+int findFreePort(int startPort, int maxTries)
+{
+  using namespace boost::asio;
+  using ip::tcp;
+
+  io_service svc;
+  for (int port=startPort; port<startPort+maxTries && port<=65535; ++port)
+  {
+    tcp::acceptor a(svc);
+    boost::system::error_code ec;
+    // no reuse_address: ports in TIME_WAIT are skipped as well
+    a.open(tcp::v4(), ec);
+    if (!ec) a.bind({ tcp::v4(), static_cast<unsigned short>(port) }, ec);
+    if (!ec)
+    {
+      a.close(ec);
+      return port;
+    }
+  }
+
+  throw insight::Exception(
+      "Could not find a free TCP/IP port on the local machine"
+      " in the range %d...%d!", startPort, startPort+maxTries-1 );
+}
+
+
 int findRemoteFreePort(const std::string& SSHHostName)
 {
   CurrentExceptionContext ce("determining free port on "+SSHHostName);

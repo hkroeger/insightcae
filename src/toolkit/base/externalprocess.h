@@ -26,6 +26,13 @@ protected:
 
     std::unique_ptr<boost::process::child> process_;
 
+    /**
+     * the process was started as leader of its own process group
+     * (POSIX only). Signals are then sent to the whole group,
+     * i.e. also to the children of the process.
+     */
+    bool ownProcessGroup_ = false;
+
     std::function<void(const std::string& line)> processStdOut_, processStdErr_;
 
 
@@ -35,7 +42,8 @@ public:
   Job(
       const std::string& cmd,
       std::vector<std::string> argv = std::vector<std::string>(),
-      bool searchCmdInPath = true
+      bool searchCmdInPath = true,
+      bool ownProcessGroup = false
   );
 
   Job(
@@ -52,7 +60,21 @@ public:
 
   void wait();
   bool isRunning() const;
+
+  /**
+   * kill the process (SIGKILL).
+   * If it runs in its own process group, the whole group is killed.
+   */
   void terminate();
+
+  /**
+   * send a signal to the process,
+   * or to its process group, if it was started in its own one.
+   * No-op on Windows.
+   */
+  void signalProcessGroup(int sig);
+
+  bool hasOwnProcessGroup() const;
 
   std::ostream& input();
   void closeInput();
@@ -89,7 +111,8 @@ public:
   static JobPtr forkExternalProcess
   (
       const std::string& cmd,
-      std::vector<std::string> argv = std::vector<std::string>()
+      std::vector<std::string> argv = std::vector<std::string>(),
+      bool ownProcessGroup = false
   );
 
 };

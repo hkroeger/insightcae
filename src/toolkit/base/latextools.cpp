@@ -874,7 +874,11 @@ boost::filesystem::path LatexRunner::logFile() const
 // Run pdflatex once, return exit code
 int LatexRunner::run_pdflatex()
 {
-    auto env = boost::this_process::environment();
+    // copy into a boost::process::environment (not the native_environment
+    // view returned by this_process::environment()): only the former has a
+    // char->wchar_t converter, which is needed on Windows where the
+    // filesystem::path executable selects a wide-char executor
+    boost::process::environment env = boost::this_process::environment();
     // avoid wrapping of long lines in the log file
     env["max_print_line"] = "1000";
 

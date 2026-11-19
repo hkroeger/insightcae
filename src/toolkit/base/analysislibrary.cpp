@@ -4,6 +4,7 @@
 #include "base/tools.h"
 #include "base/cppextensions.h"
 #include "base/exception.h"
+#include "toolkit_export.h"
 
 #include <dlfcn.h>
 
@@ -28,8 +29,74 @@ namespace insight {
 
 
 
-AnalysisLibraryLoader::AnalysisLibraryLoader(LoadableItem it)
+namespace {
+
+/**
+ * Returns true, if libtoolkit is part of the global symbol lookup scope.
+ *
+ * This is the case, if libtoolkit was linked into the executable. It is not the case,
+ * while libtoolkit is being initialized as part of a dlopen call (e.g. when an OpenFOAM
+ * solver loads an InsightCAE library listed in "libs"): glibc adds the newly loaded objects
+ * to the global scope only after their static initializers have run. Module libraries
+ * loaded from within that initializer would then not see the VTK libraries pulled in by
+ * the outer library and fail with undefined symbols (e.g. in libinsightcad.so).
+ *
+ * Note: dlsym(RTLD_DEFAULT, ...) can't be used for this check, since it also searches the
+ * dependencies of the calling object. The handle of the main program covers the global
+ * scope only.
+ */
+bool toolkitInGlobalScope()
 {
+#ifdef WIN32
+  return true;
+#else
+  void *mainProgram = dlopen(nullptr, RTLD_LAZY);
+  if (!mainProgram) return true; // cannot check, keep previous behaviour
+  bool found = dlsym(mainProgram, "insight_toolkit_global_scope_marker") != nullptr;
+  dlclose(mainProgram);
+  return found;
+#endif
+}
+
+} // anonymous namespace
+
+} // namespace insight
+
+extern "C" TOOLKIT_EXPORT int insight_toolkit_global_scope_marker()
+{
+  return 1;
+}
+
+namespace insight {
+
+AnalysisLibraryLoader::AnalysisLibraryLoader(LoadableItem it)
+  : item_(it),
+    modulesLoaded_(false)
+{
+  if (toolkitInGlobalScope())
+  {
+    ensureModulesLoaded();
+  }
+  else
+  {
+    dbg()<<"libtoolkit was loaded via dlopen: deferring loading of module libraries"<<std::endl;
+  }
+}
+
+
+void AnalysisLibraryLoader::ensureModulesLoaded()
+{
+  if (!modulesLoaded_)
+  {
+    modulesLoaded_=true;
+    loadConfiguredModules();
+  }
+}
+
+
+void AnalysisLibraryLoader::loadConfiguredModules()
+{
+  const LoadableItem it = item_;
   CurrentExceptionContext ex("loading analysis libraries");
 
   std::set<std::string> moduleFilter; // only load modules contained in this list, if something is in the list
@@ -157,6 +224,7 @@ AnalysisLibraryLoader AnalysisLibraryLoader::theAnalysisLibraries(AnalysisLibrar
 
 AnalysisLibraryLoader& AnalysisLibraryLoader::analysisLibraries()
 {
+    theAnalysisLibraries.ensureModulesLoaded();
     return theAnalysisLibraries;
 }
 

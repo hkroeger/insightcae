@@ -47,7 +47,6 @@ OFDictData::dict ConstantPressureGradientSource::fvOptionCoeffs() const
          "gradP",
          OFDictData::dimension(0, 1, -2, 0, 0, 0, 0),
          OFDictData::vector3(p().gradp) );
-  coeffs["selectionMode"]="all";
   return coeffs;
 }
 

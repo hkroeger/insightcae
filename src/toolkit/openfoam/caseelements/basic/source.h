@@ -19,7 +19,6 @@ inherits cellSetFvOption::Parameters
 
 #name = string "source" "Name of the volume drag element"
 fieldName = string "T" "Name of the field to which this source shall contribute"
-zoneName = string "" "Name of the zone with the cells which receive the source contribution"
 
 volumeMode = selection (absolute specific) absolute
 "Whether the value is specific or not. If absolute, the unit is that of the base field. If specific, it is that of the base field divided by $m^3$."

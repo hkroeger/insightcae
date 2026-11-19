@@ -24,8 +24,6 @@ std::string source::fvOptionType() const
 OFDictData::dict source::fvOptionCoeffs() const
 {
   OFDictData::dict cd;
-  cd["selectionMode"]="cellZone";
-  cd["cellZone"]=p().zoneName;
   cd["volumeMode"]= p().volumeMode == Parameters::specific ? "specific" : "absolute";
 
   OFDictData::dict ijr;

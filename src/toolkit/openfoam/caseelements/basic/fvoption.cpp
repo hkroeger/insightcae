@@ -102,7 +102,7 @@ void cellSetFvOption::addIntoFvOptionDictionary(
                  &p().selectionMode) )
     {
         coeffs["selectionMode"]="cellZone";
-        coeffs["cellSet"]=cz->cellZoneName;
+        coeffs["cellZone"]=cz->cellZoneName;
     }
     else
         throw insight::UnhandledSelection();

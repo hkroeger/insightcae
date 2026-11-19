@@ -30,6 +30,7 @@ int main(int argc, char*argv[])
 
     volumeDrag::Parameters p;
     p.set_name("drag");
+    p.set_selectionMode(cellSetFvOption::Parameters::selectionMode_cellZone_type{"drag"});
     p.set_CD(vec3(1,1,1));
     tc.insert(new volumeDrag(tc, p));
 

@@ -35,8 +35,6 @@ std::string volumeDrag::fvOptionType() const
 OFDictData::dict volumeDrag::fvOptionCoeffs() const
 {
   OFDictData::dict vdd;
-  vdd["selectionMode"]="cellZone";
-  vdd["cellZone"]=name();
   vdd["CD"]=OFDictData::vector3(p().CD);
   return vdd;
 }

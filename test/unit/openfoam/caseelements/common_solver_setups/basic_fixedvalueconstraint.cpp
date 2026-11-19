@@ -32,7 +32,7 @@ int main(int argc, char*argv[])
     fixedValueConstraint::Parameters p;
     p.set_name("driver");
     p.set_fieldName("U");
-    p.set_zoneName("drive");
+    p.set_selectionMode(cellSetFvOption::Parameters::selectionMode_cellZone_type{"drive"});
     p.set_value(fixedValueConstraint::Parameters::value_vector_type{vec3(0,0,1)});
     tc.insert(new fixedValueConstraint(tc, p));
 

@@ -9,7 +9,7 @@ defineType(fixedValueConstraint);
 addToOpenFOAMCaseElementFactoryTable(fixedValueConstraint);
 
 fixedValueConstraint::fixedValueConstraint( OpenFOAMCase& c, ParameterSetInput ip)
-    : cellSetFvOption(c, /*"fixedValueConstraint"+ps.getString("name"),*/ ip.forward<Parameters>())
+    : cellSetFvOption(c, ip.forward<Parameters>())
 {}
 
 std::string fixedValueConstraint::fvOptionType() const
@@ -24,9 +24,6 @@ std::string fixedValueConstraint::fvOptionType() const
 OFDictData::dict fixedValueConstraint::fvOptionCoeffs() const
 {
   OFDictData::dict cd;
-  cd["selectionMode"]="cellZone";
-  cd["cellZone"]=p().zoneName;
-
   OFDictData::dict fvd;
   if (const auto* cs = boost::get<Parameters::value_scalar_type>(&p().value))
   {

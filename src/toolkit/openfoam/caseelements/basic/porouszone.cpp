@@ -15,8 +15,6 @@ porousZoneConfig::porousZoneConfig( OpenFOAMCase& c, const std::string& name, co
 void porousZoneConfig::addIntoDict(OFDictData::dict &pc) const
 {
     pc["type"]="DarcyForchheimer";
-    pc["selectionMode"]="cellZone";
-    pc["cellZone"]=name_;
     OFDictData::dict dfc;
     dfc["d"]=OFDictData::vector3(pzp_.d);
     dfc["f"]=OFDictData::vector3(pzp_.f);
@@ -54,6 +52,8 @@ void porousZone::addIntoDictionaries(OFdicts& dictionaries) const
 
   OFDictData::dict pc;
   addIntoDict(pc);
+  pc["selectionMode"]="cellZone";
+  pc["cellZone"]=name();
   porosityProperties[name()]=pc;
 
 }

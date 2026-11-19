@@ -48,7 +48,6 @@ OFDictData::dict PressureGradientSource::fvOptionCoeffs() const
   OFDictData::list flds; flds.push_back("U");
   coeffs["Ubar"]=OFDictData::vector3(p().Ubar);
   coeffs[OFversion()>=400 ? "fields" : "fieldNames"]=flds;
-  coeffs["selectionMode"]="all";
   return coeffs;
 }
 

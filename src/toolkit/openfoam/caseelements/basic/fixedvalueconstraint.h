@@ -18,7 +18,6 @@ PARAMETERSET>>> fixedValueConstraint Parameters
 inherits cellSetFvOption::Parameters
 
 fieldName = string "U" "Name of the field which shall be constrained"
-zoneName = string "" "Name of the zone with the cells whose value shall be constrained"
 
 value = selectablesubset {{
  scalar set {

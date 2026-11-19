@@ -49,6 +49,8 @@ test_solver(numerics_reactingParcelFoam)
 test_solver(numerics_simpleDyMFoam)
 test_solver(numerics_magneticFoam)
 test_solver(numerics_scalarTransportFoam)
+# detects miscompiled OpenFOAM builds (GCC>=11 auto-vectorizer, non-orthogonal meshes)
+test_solver(numerics_interFoamNonOrthogonalHydrostatics)
 
 test_solver(numerics_restartwrite)
 

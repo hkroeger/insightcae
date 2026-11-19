@@ -14,6 +14,7 @@ int main(int argc, char*argv[])
 
     porousZoneOption::Parameters p;
     p.set_name("wholeDomain");
+    p.set_selectionMode(cellSetFvOption::Parameters::selectionMode_cellZone_type{"wholeDomain"});
     p.porousZone.d=vec3(1e3, 1e3, 1e3);
     p.porousZone.f=vec3(1, 1, 1);
     tc.insert(new porousZoneOption(tc, p));

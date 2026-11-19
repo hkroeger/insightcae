@@ -1,13 +1,15 @@
-#include "openfoamcasewithcylindermesh.h"
+#include "reactingcase.h"
 
-int main(int /*argc*/, char*/*argv*/[])
+using namespace insight;
+
+int main(int argc, char*argv[])
 {
-//    return executeTest([=](){
-//    OpenFOAMCaseWithCylinderMesh tc(argv[1]);
+  return executeTest([=](){
 
-//    tc.insert(new steadyIncompressibleNumerics(tc, p));
+    insight::assertion(argc==2, "expected exactly one command line argument");
 
-//    tc.runTest();
-//    });
-  return 0;
+    ReactingFoamCylinderCase<reactingFoamNumerics> tc(argv[1]);
+
+    tc.runTest();
+  });
 }

@@ -19,7 +19,8 @@ SheetExtrusionGmshCase::SheetExtrusionGmshCase(
     const std::vector<NamedEntity>& namedLateralEdges,
     double grading,
     bool keepDir,
-    bool recombineTris
+    bool recombineTris,
+    const std::set<std::string>& transfiniteBottomFaceGroups
     )
   : cad::GmshCase(part, outputMeshFile,
                   L, L, keepDir),
@@ -63,7 +64,7 @@ SheetExtrusionGmshCase::SheetExtrusionGmshCase(
     "Physical Volume(\""+solidName+"\") = {}"
    });
 
-  auto insertPhysical = [&](const std::string& entityTypeName, const std::map<cad::FeatureID, std::string>& nfs)
+  auto insertProperty = [&](const std::string& property, const std::string& entityTypeName, const std::map<cad::FeatureID, std::string>& nfs)
   {
     std::set<std::string> names;
 
@@ -74,14 +75,25 @@ SheetExtrusionGmshCase::SheetExtrusionGmshCase(
     for (const auto& nbf: names)
     {
       insertLinesBefore(endOfMeshingOptions_, {
-                          "Physical "+entityTypeName+"(\""+nbf+"\")={}"
+                          property+" "+entityTypeName+"(\""+nbf+"\")={}"
                         });
     }
   };
 
-  insertPhysical("Surface", namedBottomFaces_);
-  insertPhysical("Surface", namedTopFaces_);
-  insertPhysical("Surface", namedLateralEdges_);
+  insertProperty("Physical", "Surface", namedBottomFaces_);
+  insertProperty("Physical", "Surface", namedTopFaces_);
+  insertProperty("Physical", "Surface", namedLateralEdges_);
+
+  // structured 2D mesh on the base faces of selected groups
+  for (const auto& nbf: namedBottomFaces_)
+  {
+    if (transfiniteBottomFaceGroups.count(nbf.second))
+    {
+      insertLinesBefore(endOfMeshingOptions_, {
+        str(format("Transfinite Surface{%d}") % nbf.first)
+      });
+    }
+  }
 
 
   // insert faces one by one
@@ -89,7 +101,7 @@ SheetExtrusionGmshCase::SheetExtrusionGmshCase(
 
   std::string layerSpecification;
 
-  if (fabs(1.-grading_)<1e-10)
+  if ( (nLayers<2) || (fabs(1.-grading_)<1e-10) )
   {
     layerSpecification =
       str( format("Layers{%d}") % nLayers );

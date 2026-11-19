@@ -136,6 +136,10 @@ add_library(toolkit_gui SHARED
        iqhierarchicaldatamodel.h iqhierarchicaldatamodel.cpp
        iqhierarchicaldataelement.h iqhierarchicaldataelement.cpp
        iqparametersetmodel.h iqparametersetmodel.cpp
+       iqofdictmodel.h iqofdictmodel.cpp
+       iqofdicteditor.h iqofdicteditor.cpp
+       iqfunctionobjectlistmodel.h iqfunctionobjectlistmodel.cpp
+       iqfunctionobjecteditor.h iqfunctionobjecteditor.cpp
        iqfilteredparametersetmodel.h iqfilteredparametersetmodel.cpp
        iqparametersetmodelobserver.h iqparametersetmodelobserver.cpp
        iqparameterbinding.h iqparameterbinding.cpp

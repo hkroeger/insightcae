@@ -1,6 +1,28 @@
 #ifndef OPENFOAMCASEWITHCYLINDERMESH_H
 #define OPENFOAMCASEWITHCYLINDERMESH_H
 
+/*
+ * Test fixtures for the OpenFOAM case element tests.
+ *
+ * Case elements, which are IMPLICITLY COVERED by the fixtures
+ * (and thus by every test), are tested by the baseline tests
+ * "unit_openfoam_base_*" (base_fixtures.cpp) and have no test of their own:
+ *
+ *   MeshingNumerics, blockMeshDict_Cylinder, blockMeshDict_Box   (all fixtures)
+ *   VelocityInletBC (incl. default turbulence BC uniformIntensityAndLengthScale)
+ *   PressureOutletBC
+ *   WallBC (incl. default mesh motion BC PassiveMeshMotion)
+ *   singlePhaseTransportProperties, kOmegaSST_RASModel
+ *   steadyIncompressibleNumerics        (base_simpleFoam_*)
+ *   unsteadyIncompressibleNumerics      (base_pimpleFoam_*)
+ *   steadyCompressibleNumerics,
+ *   compressibleSinglePhaseThermophysicalProperties  (base_rhoSimpleFoam_*)
+ *   CyclicPairBC, createCyclicOperator  (base_cyclicPimpleFoam)
+ *
+ * The script ../check_coverage.sh checks, that every registered case element
+ * is either mentioned in a test or listed here.
+ */
+
 #include "../openfoamtestcase.h"
 
 #include "base/tools.h"
@@ -48,9 +70,13 @@ public:
   virtual void createMesh();
   virtual void createCase();
 
-  void run() override;
+  /**
+   * executes the solver in the prepared case directory.
+   * Override to run additional utilities before or after the solver.
+   */
+  virtual void executeSolver();
 
-  const boost::filesystem::path& dir() const;
+  void run() override;
 };
 
 

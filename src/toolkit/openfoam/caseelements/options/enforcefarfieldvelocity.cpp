@@ -11,19 +11,32 @@ addToOpenFOAMCaseElementFactoryTable(EnforceFarFieldVelocity);
 
 
 EnforceFarFieldVelocity::EnforceFarFieldVelocity(OpenFOAMCase& c, ParameterSetInput ip)
-    : OpenFOAMCaseElement(c, /*"EnforceFarFieldVelocity", */ip.forward<Parameters>())
+    : fvOption(c, ip.forward<Parameters>())
 {
 }
 
 
-void EnforceFarFieldVelocity::addIntoDictionaries ( OFdicts& dictionaries ) const
+void EnforceFarFieldVelocity::addIntoFvOptionDictionary(
+    OFDictData::dict& fvOptions,
+    OFdicts& dictionaries ) const
 {
     OFDictData::dict& controlDict=dictionaries.lookupDict("system/controlDict");
     controlDict.getList("libs").insertNoDuplicate( "\"libenforceFarFieldVelocity.so\"" );
 
+    fvOption::addIntoFvOptionDictionary(fvOptions, dictionaries);
+}
+
+
+std::string EnforceFarFieldVelocity::fvOptionType() const
+{
+    return "enforceFarFieldVelocity";
+}
+
+
+OFDictData::dict EnforceFarFieldVelocity::fvOptionCoeffs() const
+{
     OFDictData::dict coeffs;
 
-    coeffs["type"]="enforceFarFieldVelocity";
     coeffs["farFieldVelocityFieldName"]=p().farFieldVelocityFieldName;
 
     OFDictData::list pns;
@@ -37,8 +50,7 @@ void EnforceFarFieldVelocity::addIntoDictionaries ( OFdicts& dictionaries ) cons
     pd["method"]="meshWave";
     coeffs["patchDist"]=pd;
 
-    OFDictData::dict& fvOptions=dictionaries.lookupDict("system/fvOptions");
-    fvOptions[name()]=coeffs;
+    return coeffs;
 }
 
 } // namespace insight

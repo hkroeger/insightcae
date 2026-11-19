@@ -9,7 +9,7 @@ namespace insight {
 
 velocityTetFEMMotionSolver::velocityTetFEMMotionSolver(OpenFOAMCase& c, ParameterSetInput ip)
 : dynamicMesh(c, ip.forward<Parameters>()),
-  tetFemNumerics_(c, ip.forward<Parameters>())
+  tetFemNumerics_(c)
 {
   c.addField("motionU", FieldInfo(vectorField, 	dimVelocity, 		FieldValue({0.0, 0.0, 0.0}), tetField ) );
 }
@@ -33,7 +33,7 @@ void velocityTetFEMMotionSolver::addIntoDictionaries(OFdicts& dictionaries) cons
   }
   else
   {
-    throw insight::Exception("No tetFEMMotionsolver available for OF>1.6 ext");
+    throw insight::UnsupportedFeature("No tetFEMMotionsolver available for OF>1.6 ext");
   }
 }
 

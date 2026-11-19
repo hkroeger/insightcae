@@ -23,7 +23,7 @@ linkToolkitVtk(testexe_pdl Offscreen)
 add_test(NAME unit_pdl COMMAND testexe_pdl)
 target_link_libraries(testexe_pdl test_pdl_header toolkit_cad)
 
-add_toolkit_test(toolkit_dictparser)
+add_toolkit_test(toolkit_dictparser ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_toolkit_test(toolkit_parameterset)
 add_dependencies(testexe_toolkit_parameterset testexe_pdl)
@@ -35,6 +35,7 @@ target_link_libraries(testexe_toolkit_resultset test_pdl_header)
 
 add_toolkit_test(toolkit_parametermodification)
 add_toolkit_test(toolkit_simplelatex)
+add_toolkit_test(toolkit_latexlog)
 add_toolkit_test(toolkit_meminfo)
 add_toolkit_test(toolkit_execution)
 add_toolkit_test(toolkit_chartrenderer)

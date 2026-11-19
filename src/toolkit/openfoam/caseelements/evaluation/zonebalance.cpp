@@ -55,7 +55,7 @@ void zoneBalance::addProgressVariables(std::map<std::string, double>& pv) const
 
 
 defineType(zoneBalance);
-addToOpenFOAMCaseElementFactoryTable(zoneBalance);
+addToFunctionObjectFactoryTable(zoneBalance);
 
 zoneBalance::zoneBalance(OpenFOAMCase &c, ParameterSetInput ip)
     : functionObject(c, ip.forward<Parameters>())

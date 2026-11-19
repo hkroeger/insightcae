@@ -43,12 +43,27 @@ public:
     AnalysisVisualizationLibrary
   };
 
+private:
+    LoadableItem item_;
+    bool modulesLoaded_;
+
+    void loadConfiguredModules();
+
 protected:
     std::vector<void*> handles_;
     AnalysisLibraryLoader(LoadableItem it = AnalysisLibrary);
     static AnalysisLibraryLoader theAnalysisLibraries;
 public:
     ~AnalysisLibraryLoader();
+
+    /**
+     * load the module libraries listed in modules.d/ *.module, if not yet done.
+     * This happens automatically at static initialization, if libtoolkit is linked
+     * into the executable. If libtoolkit is loaded via dlopen (e.g. as a dependency
+     * of an OpenFOAM library listed in controlDict libs), loading is deferred until
+     * the first call of this function (e.g. through analysisLibraries()).
+     */
+    void ensureModulesLoaded();
 
     void addLibrary(const boost::filesystem::path& lib);
 

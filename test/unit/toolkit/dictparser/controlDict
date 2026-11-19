@@ -1,0 +1,106 @@
+FoamFile
+{
+ version     2;
+ format      ascii;
+ class       dictionary;
+ object      controlDict;
+}
+adjustTimeStep 1;
+application interFoam;
+deltaT 0.0283119928065687435;
+endTime 56.6239856131374921;
+functions {
+ faceQualityMarker 
+ {
+  lowerNonOrthThreshold 35;
+  type faceQualityMarker;
+  upperNonOrthThreshold 60;
+ }
+     fieldAverage1
+    {
+        // Mandatory entries (unmodifiable)
+        type                fieldAverage;
+        libs                (fieldFunctionObjects);
+
+        // Mandatory entries (runtime modifiable)
+        fields
+        (
+            p_rgh
+            {
+                 mean        on;
+                prime2Mean  on;
+                base        time;
+            }
+
+
+            U
+            {
+                 mean        on;
+                prime2Mean  on;
+                base        time;
+            }
+        );
+
+        timeStart 0;
+        writeControl        writeTime;
+    }
+ hullForces 
+ {
+  CofR ( 14.495000000000001 0 2.80200000000000005 );
+  UName U;
+  enabled 1;
+  log 1;
+  maskField alpha.water;
+  maskThreshold 0.5;
+  pName p;
+  patches ( patch hull );
+  region region0;
+  rho rho;
+  rhoInf 1;
+  timeStart 0;
+  type extendedForces;
+  writeControl outputTime;
+  writeInterval 1;
+ }
+ minimumTimestepLimit 
+ {
+  conditions 
+  {
+   mindt 
+   {
+    minValue 2.83119928065687405e-08;
+    type minTimeStep;
+   }
+  }
+  type runTimeControl;
+ }
+ restartWrite 
+ {
+  clockTimeInterval 1200;
+  nKeep 2;
+  type restartWrite;
+ }
+ writeData 
+ {
+  fileName "wnow";
+  fileNameAbort "wnowandstop";
+  type writeData;
+ }
+}
+
+libs ( "libconsistentCurveSampleSet.so" "liblocalLimitedSnGrad.so" "libnumericsFunctionObjects.so" "libwriteData.so" "librestartWrite.so" "liblocalFaceLimitedGrad.so" "libutilityFunctionObjects.so" "libfixedWaterLevel.so" "libextendedForcesFunctionObject.so" );
+maxAlphaCo 5;
+maxCo 25;
+maxDeltaT 1;
+purgeWrite 10;
+runTimeModifiable 1;
+startFrom latestTime;
+startTime 0;
+stopAt endTime;
+timeFormat general;
+timePrecision 6;
+writeCompression on;
+writeControl adjustableRunTime;
+writeFormat ascii;
+writeInterval 5.66239856131374886;
+writePrecision 8;

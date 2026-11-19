@@ -22,7 +22,10 @@
 #define INSIGHT_LATEXTOOLS_H
 
 #include <string>
+#include <vector>
 #include <boost/filesystem.hpp>
+
+#include "base/exception.h"
 
 namespace insight 
 {
@@ -75,6 +78,55 @@ public:
 
 
 
+/**
+ * One error message extracted from a (pdf)LaTeX log file
+ */
+struct LatexLogMessage
+{
+    std::string file;     // source file name, if known (from -file-line-error format)
+    int texLine = -1;     // line number in source file, -1 if unknown
+    std::string message;  // the error message itself (without leading "! ")
+    std::string context;  // following log lines (help text, "l.<N> ..." source excerpt)
+};
+
+/**
+ * Extracts the error messages from a pdflatex log file.
+ * Recognizes both the classic "! msg" and the "file:line: msg" (-file-line-error) formats.
+ * If no error message is found, the tail of the log is returned as a single
+ * entry with empty message. If the log does not exist, an entry stating that is returned.
+ */
+std::vector<LatexLogMessage> parseLatexLogErrors(
+    const boost::filesystem::path& logFile,
+    size_t maxErrors = 5 );
+
+std::vector<LatexLogMessage> parseLatexLogErrors(
+    std::istream& log,
+    size_t maxErrors = 5 );
+
+/**
+ * Format extracted messages into human readable text
+ */
+std::string formatLatexLogErrors(const std::vector<LatexLogMessage>& errors);
+
+
+
+class LatexCompilationFailed
+    : public Exception
+{
+    std::vector<LatexLogMessage> errors_;
+
+public:
+    LatexCompilationFailed(
+        const boost::filesystem::path& texFile,
+        const boost::filesystem::path& logFile,
+        const std::vector<LatexLogMessage>& errors );
+
+    const std::vector<LatexLogMessage>& errors() const;
+};
+
+
+
+
 struct LatexRunner
 {
     boost::filesystem::path tex_file;
@@ -82,7 +134,12 @@ struct LatexRunner
     std::string base_name;   // without extension
     int max_runs = 5;
 
+    // errors extracted from the log, filled by build() if a run failed
+    std::vector<LatexLogMessage> errors;
+
     LatexRunner(const boost::filesystem::path& tex);
+
+    boost::filesystem::path logFile() const;
 
     // Run pdflatex once, return exit code
     int run_pdflatex();

@@ -7,9 +7,19 @@
 namespace insight {
 
 displacementFvMotionSolver::displacementFvMotionSolver(OpenFOAMCase& c)
-    : dynamicMesh(c, *ParameterSet::create())
+    : dynamicMesh(c)
 {
 }
+
+void displacementFvMotionSolver::addFields( OpenFOAMCase& c ) const
+{
+  c.addField
+  (
+      "pointDisplacement",
+       FieldInfo(vectorField, dimLength, FieldValue({0, 0, 0}), pointField )
+  );
+}
+
 
 void displacementFvMotionSolver::addIntoDictionaries(OFdicts& dictionaries) const
 {

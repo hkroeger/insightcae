@@ -1,14 +1,14 @@
 #ifndef INSIGHT_ENFORCEFARFIELDVELOCITY_H
 #define INSIGHT_ENFORCEFARFIELDVELOCITY_H
 
-#include "openfoam/caseelements/openfoamcaseelement.h"
+#include "openfoam/caseelements/basic/fvoption.h"
 
 #include "enforcefarfieldvelocity__EnforceFarFieldVelocity__Parameters_headers.h"
 
 namespace insight {
 
 class EnforceFarFieldVelocity
-        : public OpenFOAMCaseElement
+        : public fvOption
 {
 public:
 
@@ -16,7 +16,7 @@ public:
 
 /*
 PARAMETERSET>>> EnforceFarFieldVelocity Parameters
-inherits OpenFOAMCaseElement::Parameters
+inherits fvOption::Parameters
 
 farFieldPatches = array [
  string "" "patch name or regular expression (if set in quotes)"
@@ -35,7 +35,13 @@ public:
 
     EnforceFarFieldVelocity(OpenFOAMCase& c, ParameterSetInput ip = Parameters() );
 
-    void addIntoDictionaries ( OFdicts& dictionaries ) const override;
+    void addIntoFvOptionDictionary(
+        OFDictData::dict& fvOptions,
+        OFdicts& dictionaries ) const override;
+
+    std::string fvOptionType() const override;
+    OFDictData::dict fvOptionCoeffs() const override;
+
     static std::string category() { return "Tweaks"; }
 };
 

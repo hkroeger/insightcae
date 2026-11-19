@@ -88,10 +88,13 @@ void ExtrudedMesh::insertrule(parser::ISCADParser& rs)
                  > qi::hold[ ( parser::kw("L") > '=' > '(' > rs.r_scalarExpression > rs.r_scalarExpression > ')'  // Lmax, Lmin
                              >  parser::kw("h") > '=' > rs.r_scalarExpression > parser::kw("nLayers") > '=' > rs.r_scalarExpression ) ]  // h nLayer
                  > ( ( parser::kw("linear") > qi::attr(false) ) | qi::attr(true) )
+                 > ( ( parser::kw("grading") > '=' > rs.r_scalarExpression ) | qi::attr(ScalarPtr()) )
+                 > ( ( parser::kw("noRecombine") > qi::attr(false) ) | qi::attr(true) )
                  > qi::hold[
                      ( parser::kw("vertexGroups") > '(' > *( ( (rs.r_identifier|rs.r_string) > '=' > rs.r_vertexFeaturesExpression > -( '@' > rs.r_scalarExpression ) ) ) > ')' | qi::attr(GroupsDesc()) )
                      > ( parser::kw("edgeGroups") > '(' > *( ( (rs.r_identifier|rs.r_string) > '=' > rs.r_edgeFeaturesExpression > -( '@' > rs.r_scalarExpression ) )  ) > ')' | qi::attr(GroupsDesc()) )
-                     > ( parser::kw("baseFaceGroups") > '(' > *( ( (rs.r_identifier|rs.r_string) > '=' > rs.r_faceFeaturesExpression > -( '@' > rs.r_scalarExpression ) )  ) > ')' | qi::attr(GroupsDesc()) )
+                     > ( parser::kw("baseFaceGroups") > '(' > *( ( (rs.r_identifier|rs.r_string) > '=' > rs.r_faceFeaturesExpression > -( '@' > rs.r_scalarExpression )
+                                                                    > ( ( parser::kw("transfinite") > qi::attr(true) ) | qi::attr(false) ) )  ) > ')' | qi::attr(BaseFaceGroupsDesc()) )
                      > ( parser::kw("topFaceGroups") > '(' > *( ( (rs.r_identifier|rs.r_string) > '=' > rs.r_faceFeaturesExpression > -( '@' > rs.r_scalarExpression ) )  ) > ')' | qi::attr(GroupsDesc()) )
                      > ( parser::kw("volumeGroups") > '(' > *( ( (rs.r_identifier|rs.r_string) > '=' > rs.r_solidFeaturesExpression > -( '@' > rs.r_scalarExpression ) )  ) > ')' | qi::attr(GroupsDesc()) )
                     ]
@@ -102,8 +105,9 @@ void ExtrudedMesh::insertrule(parser::ISCADParser& rs)
                          &ExtrudedMesh::create<
                              const boost::filesystem::path&,FeaturePtr,
                              boost::fusion::vector<ScalarPtr,ScalarPtr,ScalarPtr,ScalarPtr>,
-                             bool, const ExtrudedGroupDefinitions&, const NamedVertices&, bool>,
-                         qi::_1, qi::_2, qi::_3, qi::_4, qi::_5, qi::_6, qi::_7
+                             bool, ScalarPtr, bool,
+                             const ExtrudedGroupDefinitions&, const NamedVertices&, bool>,
+                         qi::_1, qi::_2, qi::_3, qi::_4, qi::_5, qi::_6, qi::_7, qi::_8, qi::_9
                          ) ]
                 )
             );

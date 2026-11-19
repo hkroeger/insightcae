@@ -97,16 +97,20 @@ void OpenFOAMCaseWithMesh::run()
   modifyMeshOnDisk(dir_);
   createOnDisk(dir_);
   modifyCaseOnDisk(dir_);
-  executeCommand(dir_, readSolverName(dir_));
+  executeSolver();
 }
 
 
 
 
-const boost::filesystem::path& OpenFOAMCaseWithMesh::dir() const
+void OpenFOAMCaseWithMesh::executeSolver()
 {
-  return dir_;
+  runAndCheckSolver(readSolverName(dir_));
 }
+
+
+
+
 
 
 

@@ -9,34 +9,33 @@ defineType(fixedValueConstraint);
 addToOpenFOAMCaseElementFactoryTable(fixedValueConstraint);
 
 fixedValueConstraint::fixedValueConstraint( OpenFOAMCase& c, ParameterSetInput ip)
-    : cellSetFvOption(c, /*"fixedValueConstraint"+ps.getString("name"),*/ ip.forward<Parameters>())
+    : cellSetFvOption(c, ip.forward<Parameters>())
 {}
 
-void fixedValueConstraint::addIntoFvOptionDictionary(
-    OFDictData::dict& fvOptions,
-    OFdicts& dictionaries ) const
+std::string fixedValueConstraint::fvOptionType() const
+{
+  if (boost::get<Parameters::value_scalar_type>(&p().value))
+    return "scalarFixedValueConstraint";
+  else
+    return "vectorFixedValueConstraint";
+}
+
+
+OFDictData::dict fixedValueConstraint::fvOptionCoeffs() const
 {
   OFDictData::dict cd;
-  cd["selectionMode"]="cellZone";
-  cd["cellZone"]=p().zoneName;
   OFDictData::dict fvd;
-
   if (const auto* cs = boost::get<Parameters::value_scalar_type>(&p().value))
   {
-    cd["type"]="scalarFixedValueConstraint";
     fvd[p().fieldName]=cs->value;
   }
   else if (const auto* cs = boost::get<Parameters::value_vector_type>(&p().value))
   {
-    cd["type"]="vectorFixedValueConstraint";
     fvd[p().fieldName]=OFDictData::vector3(cs->value);
   }
-
   cd["fieldValues"]=fvd;
 
-  fvOptions[p().name]=cd;
-
-  cellSetFvOption::addIntoFvOptionDictionary(fvOptions, dictionaries);
+  return cd;
 }
 
 

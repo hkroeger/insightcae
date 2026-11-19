@@ -32,6 +32,10 @@
 #include "boost/process.hpp"
 #include "base/externalprograms.h"
 
+#include <fstream>
+#include <sstream>
+#include "boost/regex.hpp"
+
 #ifndef Q_MOC_RUN
 #include "boost/spirit/include/qi.hpp"
 #include "boost/variant/recursive_variant.hpp"
@@ -648,6 +652,210 @@ bool SimpleLatex::operator!=(const SimpleLatex &o) const
 
 
 
+namespace
+{
+
+bool isSecondaryLatexError(const std::string& msg)
+{
+    return boost::starts_with(msg, "Emergency stop")
+        || boost::starts_with(msg, "==> Fatal error occurred")
+        || boost::starts_with(msg, " ==> Fatal error occurred");
+}
+
+// lines without information in error context
+bool isLatexHelpBoilerplate(const std::string& line)
+{
+    auto t = boost::trim_copy(line);
+    return t.empty()
+        || t == "..."
+        || boost::starts_with(t, "Type  H <return>")
+        || ( boost::starts_with(t, "See the ")
+             && boost::ends_with(t, "for explanation.") );
+}
+
+}
+
+
+
+std::vector<LatexLogMessage> parseLatexLogErrors(
+    std::istream& log,
+    size_t maxErrors )
+{
+    static const boost::regex
+        // -file-line-error format: "./report.tex:12: Undefined control sequence."
+        fileLineError("^(\\S[^:]*\\.[A-Za-z0-9]+):([0-9]+): (.+)$"),
+        // source line indicator: "l.12 \foo"
+        lineIndicator("^l\\.([0-9]+)( .*)?$");
+
+    const size_t maxContextLines = 8, tailLines = 20;
+
+    std::vector<std::string> lines;
+    {
+        std::string line;
+        while (std::getline(log, line))
+        {
+            if (!line.empty() && line.back()=='\r') line.pop_back();
+            lines.push_back(line);
+        }
+    }
+
+    std::vector<LatexLogMessage> primary, secondary;
+
+    for (size_t i=0; i<lines.size(); ++i)
+    {
+        const auto& line = lines[i];
+        LatexLogMessage m;
+        boost::smatch match;
+
+        if (boost::starts_with(line, "! "))
+        {
+            m.message = line.substr(2);
+        }
+        else if (boost::regex_match(line, match, fileLineError))
+        {
+            m.file = match[1];
+            m.texLine = std::stoi(match[2]);
+            m.message = match[3];
+        }
+        else
+            continue;
+
+        // collect context up to and including the "l.<N> ..." line
+        std::vector<std::string> ctx;
+        size_t j=i+1;
+        for (; j<lines.size() && ctx.size()<maxContextLines; ++j)
+        {
+            const auto& cl = lines[j];
+            if (boost::starts_with(cl, "! ")
+                || boost::regex_match(cl, fileLineError))
+            {
+                break; // next error
+            }
+            if ( isLatexHelpBoilerplate(cl) )
+                continue;
+            ctx.push_back(cl);
+            if (boost::regex_match(cl, match, lineIndicator))
+            {
+                if (m.texLine<0) m.texLine=std::stoi(match[1]);
+                // the following line contains the rest of the source line
+                if (j+1<lines.size() && !boost::trim_copy(lines[j+1]).empty())
+                {
+                    ctx.push_back(lines[j+1]);
+                    ++j;
+                }
+                ++j;
+                break;
+            }
+        }
+        m.context = boost::join(ctx, "\n");
+        i = j-1;
+
+        if (isSecondaryLatexError(m.message))
+            secondary.push_back(m);
+        else if (primary.size()<maxErrors)
+            primary.push_back(m);
+    }
+
+    if (primary.empty() && secondary.empty())
+    {
+        // no error message identified: present tail of log
+        LatexLogMessage m;
+        size_t s = lines.size()>tailLines ? lines.size()-tailLines : 0;
+        m.context = boost::join(
+            std::vector<std::string>(lines.begin()+s, lines.end()), "\n" );
+        if (m.context.empty())
+            m.message = "the log file is empty";
+        primary.push_back(m);
+    }
+    else if (primary.empty())
+    {
+        primary = secondary;
+    }
+
+    return primary;
+}
+
+
+
+
+std::vector<LatexLogMessage> parseLatexLogErrors(
+    const boost::filesystem::path& logFile,
+    size_t maxErrors )
+{
+    std::ifstream log(logFile.string());
+    if (!log.is_open())
+    {
+        LatexLogMessage m;
+        m.message = "log file "+logFile.string()+" could not be read";
+        return { m };
+    }
+    return parseLatexLogErrors(log, maxErrors);
+}
+
+
+
+
+std::string formatLatexLogErrors(const std::vector<LatexLogMessage>& errors)
+{
+    std::ostringstream os;
+    for (size_t k=0; k<errors.size(); ++k)
+    {
+        const auto& e = errors[k];
+        if (k>0) os << "\n";
+        if (!e.message.empty())
+        {
+            os << "* ";
+            if (!e.file.empty()) os << e.file << ":";
+            if (e.texLine>=0) os << (e.file.empty()?"line ":"") << e.texLine << ": ";
+            else if (!e.file.empty()) os << " ";
+            os << e.message << "\n";
+        }
+        else
+        {
+            os << "No error message found in log file. Last lines of the log:\n";
+        }
+        if (!e.context.empty())
+        {
+            std::vector<std::string> cl;
+            boost::split(cl, e.context, boost::is_any_of("\n"));
+            for (const auto& l: cl)
+                os << "    " << l << "\n";
+        }
+    }
+    return os.str();
+}
+
+
+
+
+LatexCompilationFailed::LatexCompilationFailed(
+    const boost::filesystem::path& texFile,
+    const boost::filesystem::path& logFile,
+    const std::vector<LatexLogMessage>& errors )
+  : Exception(
+        "Failed to compile LaTeX file %s into PDF%s",
+        texFile.filename().string().c_str(),
+        ( (!errors.empty() && !errors.front().message.empty()) ?
+             (": "+errors.front().message) : std::string(".") ).c_str() ),
+    errors_(errors)
+{
+    errorDescription_->errorDetails_ =
+        "pdflatex reported:\n"
+        + formatLatexLogErrors(errors)
+        + "\nComplete log: " + logFile.string() + "\n";
+}
+
+
+
+
+const std::vector<LatexLogMessage>& LatexCompilationFailed::errors() const
+{
+    return errors_;
+}
+
+
+
+
 LatexRunner::LatexRunner(const boost::filesystem::path& tex)
   : tex_file(tex.filename()),
     workdir(boost::filesystem::absolute(tex.parent_path())),
@@ -656,15 +864,31 @@ LatexRunner::LatexRunner(const boost::filesystem::path& tex)
 
 
 
+boost::filesystem::path LatexRunner::logFile() const
+{
+    return workdir/(base_name+".log");
+}
+
+
+
 // Run pdflatex once, return exit code
 int LatexRunner::run_pdflatex()
 {
+    auto env = boost::this_process::environment();
+    // avoid wrapping of long lines in the log file
+    env["max_print_line"] = "1000";
+
     int ret = boost::process::system(
         ExternalPrograms::path("pdflatex"),
-        boost::process::args({"-interaction=nonstopmode", tex_file.string()}),
+        boost::process::args({
+            "-interaction=nonstopmode",
+            "-halt-on-error",
+            "-file-line-error",
+            tex_file.string() }),
         boost::process::std_out > boost::process::null,
         boost::process::std_err > boost::process::null,
-        boost::process::start_dir(workdir)
+        boost::process::start_dir(workdir),
+        env
         );
     return ret;
 }
@@ -740,9 +964,11 @@ bool LatexRunner::needs_bibtex(const std::string& aux_file)
 bool LatexRunner::build()
 {
     std::cout << "[1] Running pdflatex..." << std::endl;
+    errors.clear();
     if (run_pdflatex() != 0)
     {
-        std::cerr << "pdflatex failed. Check " << base_name << ".log" << std::endl;
+        errors = parseLatexLogErrors(logFile());
+        insight::dbg() << "pdflatex failed:\n" << formatLatexLogErrors(errors) << std::endl;
         return false;
     }
 
@@ -763,7 +989,9 @@ bool LatexRunner::build()
         std::cout << "[" << i << "] Rerun needed, running pdflatex..." << std::endl;
         if (run_pdflatex() != 0)
         {
-            std::cerr << "pdflatex failed on run " << i << std::endl;
+            errors = parseLatexLogErrors(logFile());
+            insight::dbg() << "pdflatex failed on run " << i << ":\n"
+                           << formatLatexLogErrors(errors) << std::endl;
             return false;
         }
     }

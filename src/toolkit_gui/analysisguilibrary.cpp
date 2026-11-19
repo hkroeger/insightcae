@@ -11,6 +11,7 @@ AnalysisGUILibraryLoader AnalysisGUILibraryLoader::theGUILibraries;
 
 AnalysisGUILibraryLoader &AnalysisGUILibraryLoader::guiLibraries()
 {
+    theGUILibraries.ensureModulesLoaded();
     return theGUILibraries;
 }
 

@@ -27,6 +27,8 @@
 
 #include "openfoam/caseelements/evaluation/readpostprocessingfiles.h"
 
+#include <functional>
+
 #include "analysiscaseelements__outputFilterFunctionObject__Parameters_headers.h"
 
 
@@ -56,14 +58,100 @@ public:
     void addIntoControlDict(OFDictData::dict& controlDict) const;
     void addIntoDictionaries(OFdicts& dictionaries) const override;
 
+    /**
+     * Evaluate the output of this function object in the case at location.
+     * The default implementation looks up the output evaluator for the
+     * OpenFOAM function object type in functionObjectDict()
+     * and does nothing, if there is none.
+     */
     virtual void evaluate
         (
-            OpenFOAMCase& cm, const boost::filesystem::path& location, ResultSetPtr& results,
+            OpenFOAMCase& cm, const boost::filesystem::path& location,
+            ResultElementCollection& results,
             const std::string& shortDescription
             ) const;
 
+#ifndef SWIG
+    /**
+     * Function, which evaluates the output of a function object
+     * in an existing case, using only its configuration dictionary
+     * (i.e. the entry in the "functions" subdict of system/controlDict).
+     */
+    typedef std::function<void(
+        const OpenFOAMCase& cm,
+        const boost::filesystem::path& location,
+        ResultElementCollection& results,
+        const std::string& foName,
+        const OFDictData::dict& foDict,
+        const std::string& shortDescription
+        )> OutputEvaluator;
+
+    struct OutputEvaluatorInfo
+    {
+        std::string wrapperTypeName; ///< type name of the InsightCAE wrapper class
+        OutputEvaluator evaluate;
+    };
+
+    /**
+     * Registry of output evaluators.
+     * Key is the OpenFOAM function object type name (entry "type" in the FO dict).
+     */
+    static std::map<std::string, OutputEvaluatorInfo>& outputEvaluators();
+
+    /**
+     * @return evaluator for the given OpenFOAM function object type or nullptr
+     */
+    static const OutputEvaluatorInfo* findOutputEvaluator(
+        const std::string& OFTypeName );
+
+    struct AddOutputEvaluator
+    {
+        AddOutputEvaluator(
+            const std::vector<std::string>& OFTypeNames,
+            const std::string& wrapperTypeName,
+            OutputEvaluator evaluator );
+    };
+
+    /**
+     * Evaluate the output of the function object with name foName,
+     * configured by foDict. Throws, if there is no evaluator for its type.
+     */
+    static void evaluateOutput(
+        const OpenFOAMCase& cm,
+        const boost::filesystem::path& location,
+        ResultElementCollection& results,
+        const std::string& foName,
+        const OFDictData::dict& foDict,
+        const std::string& shortDescription );
+#endif
+
+#ifndef SWIG
+    /**
+     * Create a function object of the given wrapper type with parameters ps
+     * and add its configuration into controlDict
+     * (entry in "functions" and required libraries in "libs").
+     * @return the name of the generated function object
+     */
+    static std::string generate(
+        const std::string& wrapperTypeName,
+        const ParameterSet& ps,
+        OpenFOAMCase& cm,
+        OFDictData::dict& controlDict );
+#endif
+
     static std::string category() { return "Postprocessing"; }
 };
+
+
+/**
+ * Register a wrapper of a single OpenFOAM function object:
+ * as an OpenFOAM case element and in the function object factory
+ * (which is used to offer function objects for generation).
+ */
+#define addToFunctionObjectFactoryTable(DerivedClass) \
+ addToOpenFOAMCaseElementFactoryTable(DerivedClass); \
+ addToFactoryTable(functionObject, DerivedClass); \
+ addToStaticFunctionTable(functionObject, DerivedClass, defaultParameters)
 
 
 
@@ -678,11 +766,11 @@ public:
   
   TPCArray(OpenFOAMCase& c, ParameterSetInput ip = Parameters() );
   void addIntoDictionaries(OFdicts& dictionaries) const override;
-  virtual void evaluate(
+  void evaluate(
       OpenFOAMCase& cm, const boost::filesystem::path& location,
       ResultElementCollection& results,
       const std::string& shortDescription
-      ) const;
+      ) const override;
 
   virtual void evaluateSingle
   (

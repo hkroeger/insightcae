@@ -322,6 +322,7 @@ InternalPressureLoss::porousZoneParameters(
 {
     auto pzp=std::make_unique<porousZoneOption::Parameters>();
     pzp->set_name(label);
+    pzp->selectionMode=cellSetFvOption::Parameters::selectionMode_cellZone_type{label};
     pzp->porousZone.d=vec3(1,1,1)*vol->d/p().fluid.nu;
     pzp->porousZone.f=vec3(1,1,1)*2.*vol->f/p().fluid.rho;
     return pzp;

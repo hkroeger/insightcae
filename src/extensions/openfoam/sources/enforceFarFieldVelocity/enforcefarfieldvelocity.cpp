@@ -16,7 +16,7 @@ enforceFarFieldVelocity::enforceFarFieldVelocity
         const fvMesh& mesh
         )
     : option(name, modelType, dict, mesh),
-      farFieldPatches_(dict.lookup("farFieldPatches")),
+      farFieldPatches_(coeffs_.lookup("farFieldPatches")),
       y_(
           IOobject
           (
@@ -49,11 +49,11 @@ enforceFarFieldVelocity::~enforceFarFieldVelocity()
 bool enforceFarFieldVelocity::read(const dictionary& dict)
 {
     farFieldVelocityFieldName_=word(coeffs_.lookup("farFieldVelocityFieldName"));
-    farFieldPatches_=wordReList(dict.lookup("farFieldPatches"));
-    transitionDistance_=readLabel(dict.lookup("transitionDistance"));
+    farFieldPatches_=wordReList(coeffs_.lookup("farFieldPatches"));
+    transitionDistance_=readScalar(coeffs_.lookup("transitionDistance"));
 
     ym_.reset(patchDistMethod::New(
-                 dict.subDict("patchDist"),
+                 coeffs_.subDict("patchDist"),
                  mesh_,
                  mesh_.boundaryMesh().patchSet(
                      farFieldPatches_
@@ -77,7 +77,7 @@ bool enforceFarFieldVelocity::read(const dictionary& dict)
         UFarField_ = &mesh_.lookupObject<volVectorField>(farFieldVelocityFieldName_);
     }
 
-    word UName(dict.lookupOrDefault<word>("U", "U"));
+    word UName(coeffs_.lookupOrDefault<word>("U", "U"));
     fieldNames_.resize(1, UName);
     applied_.setSize(fieldNames_.size(), false);
 

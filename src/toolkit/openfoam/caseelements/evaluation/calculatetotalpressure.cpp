@@ -10,7 +10,7 @@ namespace insight {
 
 
 defineType(calculateTotalPressure);
-addToOpenFOAMCaseElementFactoryTable(calculateTotalPressure);
+addToFunctionObjectFactoryTable(calculateTotalPressure);
 
 
 

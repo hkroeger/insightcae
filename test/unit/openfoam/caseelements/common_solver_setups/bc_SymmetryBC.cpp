@@ -10,10 +10,10 @@ int main(int argc, char*argv[])
 
     insight::assertion(argc==2, "expected exactly one command line argument");
 
-        class Case : public OpenFOAMCaseWithBoxMesh<>
+        class Case : public SimpleFoamBoxOpenFOAMCase
     {
     public:
-        Case(const std::string& ofe) : OpenFOAMCaseWithBoxMesh(ofe) {}
+        Case(const std::string& ofe) : SimpleFoamBoxOpenFOAMCase(ofe) {}
 
         void createWallBC(OFDictData::dict& bd) override
         {

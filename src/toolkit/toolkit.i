@@ -179,6 +179,16 @@ using namespace insight::multiphaseBC;
 using namespace insight::createPatchOps;
 %}
 
+%{
+#include "base/analysislibrary.h"
+%}
+
+%init %{
+// the python module is loaded via dlopen, so libtoolkit defers loading
+// the module libraries during its static initialization. Load them now.
+insight::AnalysisLibraryLoader::analysisLibraries();
+%}
+
 %include "common.i"
 %include "exception.i"
 

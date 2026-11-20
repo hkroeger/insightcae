@@ -228,6 +228,8 @@ public:
 
 
 
+// when adding a dimension here, also register a GUI editor in
+// src/toolkit_gui/iqparameters/iqsimpledimensionedparameter.cpp
 #define declareDimensionedParameters(baseType, baseTypeName) \
   declareDimensionedParameter(baseType, baseTypeName, boost::units::si::length, Length); \
   declareDimensionedParameter(baseType, baseTypeName, boost::units::si::velocity, Velocity)

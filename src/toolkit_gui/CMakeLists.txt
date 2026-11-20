@@ -154,6 +154,7 @@ add_library(toolkit_gui SHARED
        iqparameters/iqsubsetparameter.h iqparameters/iqsubsetparameter.cpp
        iqparameters/iqintparameter.cpp iqparameters/iqintparameter.h
        iqparameters/iqdoubleparameter.cpp iqparameters/iqdoubleparameter.h
+       iqparameters/iqsimpledimensionedparameter.cpp iqparameters/iqsimpledimensionedparameter.h
        iqparameters/iqvectorparameter.cpp iqparameters/iqvectorparameter.h
        iqparameters/iqstringparameter.cpp iqparameters/iqstringparameter.h
        iqparameters/iqboolparameter.cpp iqparameters/iqboolparameter.h

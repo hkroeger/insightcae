@@ -5,7 +5,7 @@
 #include "base/warningdispatcher.h"
 #include "base/tools.h"
 #include "base/translations.h"
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 #include "base/softwareenvironment.h"
 
 #include "cadfeature.h"

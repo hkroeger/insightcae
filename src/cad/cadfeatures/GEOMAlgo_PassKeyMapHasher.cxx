@@ -27,21 +27,4 @@
 //
 #include "GEOMAlgo_PassKeyMapHasher.hxx"
 
-//=======================================================================
-//function : HashCode
-//purpose  :
-//=======================================================================
-  Standard_Integer GEOMAlgo_PassKeyMapHasher::HashCode(const GEOMAlgo_PassKey& aPK,
-                                                       const Standard_Integer Upper)
-{
-  return aPK.HashCode(Upper);
-}
-//=======================================================================
-//function :IsEqual
-//purpose  :
-//=======================================================================
-  Standard_Boolean GEOMAlgo_PassKeyMapHasher::IsEqual(const GEOMAlgo_PassKey& aPK1,
-                                                      const GEOMAlgo_PassKey& aPK2)
-{
-  return aPK1.IsEqual(aPK2);
-}
+// hasher is implemented inline in the header (OCCT >= 7.8 hasher interface)

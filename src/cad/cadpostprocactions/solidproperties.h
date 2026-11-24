@@ -75,7 +75,7 @@ public:
   virtual void build();
   
   virtual void write(std::ostream&) const;
-//  virtual Handle_AIS_InteractiveObject createAISRepr() const;
+//  virtual Handle(AIS_InteractiveObject) createAISRepr() const;
 
   static void insertrule(parser::ISCADParser& ruleset);
 };

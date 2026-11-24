@@ -203,7 +203,7 @@ void writeMED(
 // otherwise std::less can't find it through ADL
 bool operator<(const TopoDS_Shape& s1, const TopoDS_Shape& s2)
 {
-    return s1.HashCode(INT_MAX) < s2.HashCode(INT_MAX);
+    return std::hash<TopoDS_Shape>{}(s1) < std::hash<TopoDS_Shape>{}(s2);
 }
 
 bool operator<(const gp_Pnt& v1, const gp_Pnt& v2)
@@ -301,7 +301,7 @@ void FrameMesh::splitEdge(
     {
         std::set<double> splt;
 
-        Handle_Geom_Curve crv;
+        Handle(Geom_Curve) crv;
         {
             double fp, lp;
             crv = BRep_Tool::Curve(e, fp, lp);

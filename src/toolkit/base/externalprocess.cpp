@@ -3,12 +3,12 @@
 #include "base/translations.h"
 #include "base/insightthread.h"
 
-#include <boost/process/async.hpp>
+#include <boost/process/v1/async.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <iostream>
 
 #ifndef WIN32
-#include <boost/process/extend.hpp>
+#include <boost/process/v1/extend.hpp>
 #include <signal.h>
 #include <unistd.h>
 #endif
@@ -45,7 +45,7 @@ Stream& extendedGetline(Stream& is, std::string& t)
         case std::streambuf::traits_type::eof():
             // Also handle the case when the last line has no line ending
             if (t.empty())
-                is.setstate(std::ios::eofbit);
+                is.setstate(std::ios::eofbit | std::ios::failbit); // like std::getline: no line extracted
             return is;
         default:
             t += (char)c;

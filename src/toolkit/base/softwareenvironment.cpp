@@ -23,7 +23,7 @@
 #include "base/softwareenvironment.h"
 
 #include <boost/asio.hpp>
-#include <boost/process/async.hpp>
+#include <boost/process/v1/async.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include "base/warningdispatcher.h"
 

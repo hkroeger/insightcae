@@ -64,7 +64,7 @@ private:
 
 
 protected:
-    Handle_Poly_Triangulation aSTLMesh_;
+    Handle(Poly_Triangulation) aSTLMesh_;
 
     size_t calcHash() const override;
     void build() override;

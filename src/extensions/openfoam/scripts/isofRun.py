@@ -3,7 +3,7 @@
 
 import os, sys, subprocess, pprint, re, tempfile, glob, shutil
 from optparse import OptionParser
-from Insight.toolkitOffscreen import *
+from Insight.toolkit import *
 
 parser = OptionParser()
 parser.disable_interspersed_args()

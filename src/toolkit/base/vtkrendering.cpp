@@ -53,7 +53,7 @@ static_assert(insight::Surface==VTK_SURFACE, "DatasetRepresentation mismatch");
 
 #include "vtkPointData.h"
 #include "vtkExtractBlock.h"
-#include "vtkCompositePolyDataMapper2.h"
+#include "vtkCompositePolyDataMapper.h"
 #include "vtkAlgorithmOutput.h"
 #include "vtkMultiBlockDataSet.h"
 #include "vtkInformation.h"
@@ -342,12 +342,12 @@ public:
     void Print()
     {
         vtkCleanArrays::vtkArraySet::iterator iter;
-        cout << "Valid: " << this->Valid << endl;
+        std::cout << "Valid: " << this->Valid << std::endl;
         for (iter = this->begin(); iter != this->end(); ++iter)
         {
-            cout << iter->Name << ", " << iter->NumberOfComponents << ", " << iter->Type << endl;
+            std::cout << iter->Name << ", " << iter->NumberOfComponents << ", " << iter->Type << std::endl;
         }
-        cout << "-----------------------------------" << endl << endl;
+        std::cout << "-----------------------------------" << std::endl << std::endl;
     }
 };
 
@@ -1536,7 +1536,7 @@ VTKOffscreenScene::~VTKOffscreenScene()
 
 void VTKOffscreenScene::addActor2D(vtkSmartPointer<vtkActor2D> actor)
 {
-  renderer_->AddActor2D(actor);
+  renderer_->AddViewProp(actor);
 }
 
 
@@ -1894,7 +1894,7 @@ void VTKOffscreenScene::clearScene()
   vtkActor2D *act2;
   for( acts2->InitTraversal(); (act2 = acts2->GetNextItem())!=nullptr; )
   {
-      renderer_->RemoveActor2D( act2 );
+      renderer_->RemoveViewProp( act2 );
   }
 
 //  renderer_->Clear();
@@ -1903,7 +1903,7 @@ void VTKOffscreenScene::clearScene()
 
 void VTKOffscreenScene::removeActor2D(vtkActor2D *act)
 {
-  renderer_->RemoveActor2D(act);
+  renderer_->RemoveViewProp(act);
 }
 
 
@@ -2038,7 +2038,7 @@ OpenFOAMCaseScene::OpenFOAMCaseScene(
   ofcase_->EnableAllLagrangianArrays();
 
   ofcase_->CacheMeshOn();
-  ofcase_->DecomposePolyhedraOn();
+  // DecomposePolyhedra has no setter any more since VTK 9.3: polyhedra are read natively
   ofcase_->ListTimeStepsByControlDictOff();
   if (readZones)
   {
@@ -2233,7 +2233,7 @@ vtkSmartPointer<vtkCompositeDataGeometryFilter> OpenFOAMCaseScene::extractBlock(
   return extractBlock(std::set<int>({blockIdx}));
 }
 
-vtkSmartPointer<vtkMultiBlockDataSetAlgorithm> OpenFOAMCaseScene::extractBlocks(
+vtkSmartPointer<vtkAlgorithm> OpenFOAMCaseScene::extractBlocks(
     const std::set<int>& blockIdxs) const
 {
   // insight::assertion(
@@ -2331,7 +2331,9 @@ void forEachUnconnectedPart(
                 0, 0, 0,
                 vtkDataObject::FIELD_ASSOCIATION_CELLS,
                 "RegionId" );
-            thr->ThresholdBetween(r, r);            
+            thr->SetLowerThreshold(r);
+            thr->SetUpperThreshold(r);
+            thr->SetThresholdFunction(vtkThreshold::THRESHOLD_BETWEEN);            
             thr->Update();
 
             regions[r]=thr;
@@ -2565,7 +2567,7 @@ arrowGlyphs(
 
 
 
-vtkSmartPointer<vtkMultiBlockDataSetAlgorithm>
+vtkSmartPointer<vtkAlgorithm>
 extractBlocks(vtkAlgorithmOutput *input, const std::set<int>& blockIdxs)
 {
     insight::assertion(

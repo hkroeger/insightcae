@@ -49,7 +49,7 @@ if (wt_FOUND AND TARGET dummies)
         if (NOT RT_NO_EXECUTABLE)
             add_executable(testexe_${NAME} ${RT_SOURCES})
             target_link_libraries(testexe_${NAME} remotetest_common ${RT_LIBS})
-            linkToolkitVtk(testexe_${NAME} Offscreen)
+            target_link_libraries(testexe_${NAME} toolkit)
             add_dependencies(testexe_${NAME} analyze)
         endif()
 
@@ -82,7 +82,7 @@ if (wt_FOUND AND TARGET dummies)
 
         add_executable(testexe_${NAME} ${NAME}.cpp)
         target_link_libraries(testexe_${NAME} remotetest_common ${RBT_LIBS})
-        linkToolkitVtk(testexe_${NAME} Offscreen)
+        target_link_libraries(testexe_${NAME} toolkit)
         add_dependencies(testexe_${NAME} analyze)
 
         if (NOT RBT_SSH_ONLY)

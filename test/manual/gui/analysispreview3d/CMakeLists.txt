@@ -4,7 +4,7 @@ project(guitest)
 
 set(guitest_LIBS
     toolkit_gui
-    Qt5::Widgets
+    Qt6::Widgets
     genericmodules
 )
 
@@ -31,7 +31,7 @@ add_executable(guitest
 target_enable_qt(guitest)
 target_link_libraries(guitest ${guitest_LIBS})
 
-linkToolkitVtk(guitest Onscreen)
+target_link_libraries(guitest toolkit)
 
 target_include_directories(guitest
     PUBLIC ${QT_INCLUDES}

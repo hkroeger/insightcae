@@ -2,8 +2,8 @@
 
 #include "TopExp_Explorer.hxx"
 #include "TopoDS.hxx"
-#include "TopTools_DataMapIteratorOfDataMapOfIntegerShape.hxx"
-#include "TopTools_DataMapIteratorOfDataMapOfShapeInteger.hxx"
+#include "TopTools_DataMapOfIntegerShape.hxx"
+#include "TopTools_DataMapOfShapeInteger.hxx"
 #include "base/exception.h"
 
 #include <vector>

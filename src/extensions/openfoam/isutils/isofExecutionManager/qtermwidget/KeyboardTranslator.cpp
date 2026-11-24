@@ -27,6 +27,7 @@
 #include <cstdio>
 
 // Qt
+#include <QRegExp>
 #include <QBuffer>
 #include <QFile>
 #include <QFileInfo>
@@ -694,7 +695,7 @@ QByteArray KeyboardTranslator::Entry::unescape(const QByteArray& input) const
     for ( int i = 0 ; i < result.count()-1 ; i++ )
     {
 
-        QByteRef ch = result[i];
+        char& ch = result[i];
         if ( ch == '\\' )
         {
            char replacement[2] = {0,0};

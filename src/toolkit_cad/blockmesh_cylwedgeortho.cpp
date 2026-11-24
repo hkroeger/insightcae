@@ -94,7 +94,7 @@ struct RegularBlock
 
 bmd::SplineEdge* createEdgeAlongCurve
 (
-    Handle_Geom_Curve& crv,
+    Handle(Geom_Curve)& crv,
     double t0, double t1,
     std::function<gp_Pnt(const gp_Pnt&)> trsf = [](const gp_Pnt& p) { return p; },
     int np=50
@@ -115,7 +115,7 @@ bmd::SplineEdge* createEdgeAlongCurve
 
 void blockMeshDict_CylWedgeOrtho::insertBlocks
 (
-    Handle_Geom_Curve spine_rvs,  // first param: inside@r0, last param: outside@r1
+    Handle(Geom_Curve) spine_rvs,  // first param: inside@r0, last param: outside@r1
     double t0, double t1,
     double angle,
     gp_Vec ez, gp_Pnt center,
@@ -134,7 +134,7 @@ void blockMeshDict_CylWedgeOrtho::insertBlocks
 
   bool is_highest = !no_top_edg;
 
-  auto cyl_isec = [&](double r, Handle_Geom_Curve spine, gp_Pnt nearp)
+  auto cyl_isec = [&](double r, Handle(Geom_Curve) spine, gp_Pnt nearp)
   {
     insight::CurrentExceptionContext ex(boost::str(boost::format(
        "determining point on spine for radius r=%g (endpoints %s and %s); starting at point %s"
@@ -146,7 +146,7 @@ void blockMeshDict_CylWedgeOrtho::insertBlocks
     );
 
     gp_Ax3 cyl_cs(center, ez);
-    Handle_Geom_Surface cyl(new Geom_CylindricalSurface(cyl_cs, r));
+    Handle(Geom_Surface) cyl(new Geom_CylindricalSurface(cyl_cs, r));
 
     double t1;
 
@@ -335,7 +335,7 @@ void blockMeshDict_CylWedgeOrtho::insertBlocks
     //rückwärts gekrümmt
 
     double l=1000; //r0*sin(angle)/sin(delta-angle);
-    Handle_Geom_TrimmedCurve oc(
+    Handle(Geom_TrimmedCurve) oc(
           GC_MakeSegment(
             p.Transformed(rot_rvs),
             p.Transformed(rot_rvs).Translated(l*en1.Transformed(rot_rvs).XYZ())
@@ -373,7 +373,7 @@ void blockMeshDict_CylWedgeOrtho::insertBlocks
   {
     // vorwärts gekrümmt
     double l=1000; //r0*sin(angle)/sin(delta-angle);
-    Handle_Geom_TrimmedCurve oc(
+    Handle(Geom_TrimmedCurve) oc(
           GC_MakeSegment(
             p.Transformed(rot_fwd),
             p.Transformed(rot_fwd).Translated(-l*en1.Transformed(rot_fwd).XYZ())
@@ -442,7 +442,7 @@ void blockMeshDict_CylWedgeOrtho::insertBlocks
   {
     //rückwärts gekrümmt
     double l=1000; //r0*sin(angle)/sin(delta-angle);
-    Handle_Geom_TrimmedCurve oc(
+    Handle(Geom_TrimmedCurve) oc(
           GC_MakeSegment(
             p.Transformed(rot_fwd),
             p.Transformed(rot_fwd).Translated(-l*en2.Transformed(rot_fwd).XYZ())
@@ -480,7 +480,7 @@ void blockMeshDict_CylWedgeOrtho::insertBlocks
   {
     // vorwärts gekrümmt
     double l=1000; //r0*sin(angle)/sin(delta-angle);
-    Handle_Geom_TrimmedCurve oc(
+    Handle(Geom_TrimmedCurve) oc(
           GC_MakeSegment(
             p.Transformed(rot_rvs),
             p.Transformed(rot_rvs).Translated(-l*en2.Transformed(rot_rvs).XYZ())
@@ -1301,7 +1301,7 @@ void blockMeshDict_CylWedgeOrtho::create_bmd()
 
 
     // Read or create spine curve
-    Handle_Geom_Curve spine;
+    Handle(Geom_Curve) spine;
     double t0, t1;
 
 

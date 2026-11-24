@@ -205,11 +205,11 @@ void NacaFourDigit::build()
   // build splines from points
   // ===================================================
   GeomAPI_PointsToBSpline splbuilderup(pts_up);
-  Handle_Geom_BSplineCurve crvup=splbuilderup.Curve();
+  Handle(Geom_BSplineCurve) crvup=splbuilderup.Curve();
   TopoDS_Edge eup=BRepBuilderAPI_MakeEdge(crvup, crvup->FirstParameter(), crvup->LastParameter());
 
   GeomAPI_PointsToBSpline splbuilderlo(pts_lo);
-  Handle_Geom_BSplineCurve crvlo=splbuilderlo.Curve();
+  Handle(Geom_BSplineCurve) crvlo=splbuilderlo.Curve();
   TopoDS_Edge elo=BRepBuilderAPI_MakeEdge(crvlo, crvlo->FirstParameter(), crvlo->LastParameter());
   
   

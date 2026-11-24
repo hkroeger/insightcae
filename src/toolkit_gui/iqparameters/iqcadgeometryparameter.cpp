@@ -236,7 +236,7 @@ QVBoxLayout* IQCADGeometryParameter::populateEditControls(
     {
       boost::filesystem::copy_file(
           *afp, fn.asString(),
-          boost::filesystem::copy_option::overwrite_if_exists );
+          boost::filesystem::copy_options::overwrite_existing );
     }
   }
   );

@@ -63,7 +63,7 @@
 // #include "Standard_Transient_proto.hxx"
 #include "CDM_Document.hxx"
 // #include "MMgt_TShared.hxx"
-#include "TopTools_DataMapIteratorOfDataMapOfIntegerShape.hxx"
+#include "TopTools_DataMapOfIntegerShape.hxx"
 #include "BRepClass3d_SolidClassifier.hxx"
 #include "openfoam/openfoamdict.h"
 
@@ -298,24 +298,24 @@ void Feature::setShapeFromFile(const boost::filesystem::path& filename)
         //        typedef std::map<std::string, FeatureSetPtr> Feats;
         //        Feats feats;
 
-        //        Handle_TColStd_HSequenceOfTransient shapeList = reader.GiveList("xst-model-all");
+        //        Handle(TColStd_HSequenceOfTransient) shapeList = reader.GiveList("xst-model-all");
         //        reader.TransferList(shapeList);
 
 
-        //        const Handle_XSControl_WorkSession & theSession = reader.WS();
-        //        const Handle_XSControl_TransferReader & aReader = theSession->TransferReader();
-        //        const Handle_Transfer_TransientProcess & tp = aReader->TransientProcess();
+        //        const Handle(XSControl_WorkSession) & theSession = reader.WS();
+        //        const Handle(XSControl_TransferReader) & aReader = theSession->TransferReader();
+        //        const Handle(Transfer_TransientProcess) & tp = aReader->TransientProcess();
 
         //        for(int i=1; i <= shapeList->Length(); i++)
         //        {
-        //            Handle_Standard_Transient transient = shapeList->Value(i);
+        //            Handle(Standard_Transient) transient = shapeList->Value(i);
         //            TopoDS_Shape shape = TransferBRep::ShapeResult(tp, transient);
         //            if(!shape.IsNull())
         //            {
-        //                Handle_Standard_Transient anEntity = aReader->EntityFromShapeResult(shape, 1);
+        //                Handle(Standard_Transient) anEntity = aReader->EntityFromShapeResult(shape, 1);
         //                if(!anEntity.IsNull())
         //                {
-        //                    Handle_StepRepr_RepresentationItem entity = Handle_StepRepr_RepresentationItem::DownCast(anEntity);
+        //                    Handle(StepRepr_RepresentationItem) entity = Handle(StepRepr_RepresentationItem)::DownCast(anEntity);
         //                    if(!entity.IsNull())
         //                    {
         //                        if (!entity->Name()->IsEmpty())  // found named entity
@@ -834,7 +834,7 @@ GeomAbs_CurveType Feature::edgeType(FeatureID i) const
     {
   const TopoDS_Edge& e = edge(i);
   double t0, t1;
-  Handle_Geom_Curve crv=BRep_Tool::Curve(e, t0, t1);
+  Handle(Geom_Curve) crv=BRep_Tool::Curve(e, t0, t1);
   GeomAdaptor_Curve adapt(crv);
   return adapt.GetType();
     }
@@ -846,7 +846,7 @@ GeomAbs_CurveType Feature::edgeType(FeatureID i) const
 GeomAbs_SurfaceType Feature::faceType(FeatureID i) const
 {
   const TopoDS_Face& f = face(i);
-  Handle_Geom_Surface surf=BRep_Tool::Surface(f);
+  Handle(Geom_Surface) surf=BRep_Tool::Surface(f);
   GeomAdaptor_Surface adapt(surf);
   return adapt.GetType();
 }
@@ -1602,14 +1602,14 @@ void Feature::saveAs
    
 //   // The various ways of reading a file are available here too :
 //   // to read it by the reader, to take it from a WorkSession ...
-//   Handle_TDocStd_Document aDoc;
+//   Handle(TDocStd_Document) aDoc;
 //   {
-//      Handle_XCAFApp_Application anApp = XCAFApp_Application::GetApplication();
+//      Handle(XCAFApp_Application) anApp = XCAFApp_Application::GetApplication();
 //      anApp->NewDocument("MDTV-XCAF", aDoc);
 //   }
 
 //   Standard_Boolean ok;
-//   Handle_XCAFDoc_ShapeTool myAssembly = XCAFDoc_DocumentTool::ShapeTool(aDoc->Main());
+//   Handle(XCAFDoc_ShapeTool) myAssembly = XCAFDoc_DocumentTool::ShapeTool(aDoc->Main());
 //   myAssembly->AddShape(shape());
    
 //   STEPControl_StepModelType mode = STEPControl_AsIs;
@@ -1630,9 +1630,9 @@ void Feature::saveAs
 //   }
 
 //   ////// Begin Hack to associate names to Faces/Edges/Vertices /////
-//   const Handle_XSControl_WorkSession& theSession = writer.Writer().WS();
-//   const Handle_XSControl_TransferWriter& aTransferWriter = theSession->TransferWriter();
-//   const Handle_Transfer_FinderProcess FP = aTransferWriter->FinderProcess();
+//   const Handle(XSControl_WorkSession)& theSession = writer.Writer().WS();
+//   const Handle(XSControl_TransferWriter)& aTransferWriter = theSession->TransferWriter();
+//   const Handle(Transfer_FinderProcess) FP = aTransferWriter->FinderProcess();
    
 //   typedef std::vector<boost::fusion::vector2<std::string, FeatureSetPtr> > FSM;
 
@@ -1658,11 +1658,11 @@ void Feature::saveAs
 //       for (const FeatureID& id: fs->data())
 //       {
 //	 TopoDS_Face aFace = fs->model()->face(id);
-//	 Handle_StepRepr_RepresentationItem r = STEPConstruct::FindEntity(FP, aFace);
+//	 Handle(StepRepr_RepresentationItem) r = STEPConstruct::FindEntity(FP, aFace);
 //	 if (r.IsNull() == Standard_False)
 //	 {
 //	    // cast the StepRepr_RepresentationItem to a StepShape_AdvancedFace of the STEP Writer : variable "x"
-//	    Handle_StepShape_AdvancedFace x = Handle_StepShape_AdvancedFace::DownCast(r);
+//	    Handle(StepShape_AdvancedFace) x = Handle(StepShape_AdvancedFace)::DownCast(r);
 //	    if (x.IsNull() == Standard_True)
 //	    {
 //	      throw insight::Exception
@@ -1682,7 +1682,7 @@ void Feature::saveAs
 //	      boost::str(boost::format("Feature set face#%d not found in model")%id)
 //	    );
 //	 }
-//// 	 StepShape_SetName<Handle_StepShape_AdvancedFace> (r, reader, aFace, "My Face", i++);
+//// 	 StepShape_SetName<Handle(StepShape_AdvancedFace)> (r, reader, aFace, "My Face", i++);
 //       }
 //     } else
 //     {
@@ -1693,11 +1693,11 @@ void Feature::saveAs
 //   // edit STEP header
 //   APIHeaderSection_MakeHeader makeHeader(writer.ChangeWriter().Model());
 
-//   Handle_TCollection_HAsciiString headerFileName = new TCollection_HAsciiString(filename.stem().string().c_str());
+//   Handle(TCollection_HAsciiString) headerFileName = new TCollection_HAsciiString(filename.stem().string().c_str());
 ////    Handle(TCollection_HAsciiString) headerAuthor      = new TCollection_HAsciiString("silentdynamics GmbH");
-//   Handle_TCollection_HAsciiString headerOrganization = new TCollection_HAsciiString("silentdynamics GmbH");
-//   Handle_TCollection_HAsciiString headerOriginatingSystem = new TCollection_HAsciiString("Insight CAD");
-//   Handle_TCollection_HAsciiString fileDescription = new TCollection_HAsciiString("iscad model");
+//   Handle(TCollection_HAsciiString) headerOrganization = new TCollection_HAsciiString("silentdynamics GmbH");
+//   Handle(TCollection_HAsciiString) headerOriginatingSystem = new TCollection_HAsciiString("Insight CAD");
+//   Handle(TCollection_HAsciiString) fileDescription = new TCollection_HAsciiString("iscad model");
 
 //   makeHeader.SetName(headerFileName);
 ////    makeHeader.SetAuthorValue (1, headerAuthor);
@@ -2015,7 +2015,7 @@ Feature::View Feature::createView
     {
 
         // extracting the result sets:
-        Handle_HLRBRep_PolyAlgo aHlrPolyAlgo = new HLRBRep_PolyAlgo();
+        Handle(HLRBRep_PolyAlgo) aHlrPolyAlgo = new HLRBRep_PolyAlgo();
         HLRBRep_PolyHLRToShape shapes;
         // if (visresolution_)
         //     aHlrPolyAlgo->TolCoef(visresolution_->value());
@@ -2042,7 +2042,7 @@ Feature::View Feature::createView
     }
     else
     {
-        Handle_HLRBRep_Algo brep_hlr = new HLRBRep_Algo;
+        Handle(HLRBRep_Algo) brep_hlr = new HLRBRep_Algo;
         brep_hlr->Add( dispshape );
         brep_hlr->Projector( projector );
         brep_hlr->Update();
@@ -2542,7 +2542,7 @@ VTKActorList Feature::createVTKActors() const
 
 
 
-Handle_Poly_Triangulation Feature::triangulation(double tol) const
+Handle(Poly_Triangulation) Feature::triangulation(double tol) const
 {
     Poly_ListOfTriangulation triangulations;
 
@@ -2599,7 +2599,7 @@ Handle_Poly_Triangulation Feature::triangulation(double tol) const
                 double angtol = 20. * M_PI / 180.;
                 bool relative = false;
 
-#if (OCC_VERSION_MAJOR>=7 && OCC_VERSION_MINOR>=4)
+#if (OCC_VERSION_HEX >= 0x070400)
                 IMeshTools_Parameters p;
                 p.Angle=angtol;
                 p.Deflection=curtol;
@@ -2640,8 +2640,8 @@ Handle_Poly_Triangulation Feature::triangulation(double tol) const
 
         for (int i=1; i<=mesh->NbNodes(); ++i)
         {
-            mesh->ChangeNodes().ChangeValue(i)=
-                mesh->Nodes().Value(i).Transformed(loc);
+            mesh->SetNode(i,
+                mesh->Node(i).Transformed(loc) );
         }
 
         triangulations.Append(mesh);

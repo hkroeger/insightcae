@@ -68,7 +68,7 @@ public:
     };
 
 private:
-    boost::asio::io_service ios_;
+    boost::asio::io_context ios_;
     boost::asio::ip::tcp::acceptor acceptor_;
     int port_;
     std::thread acceptThread_;
@@ -123,7 +123,7 @@ public:
  */
 class PortBlocker
 {
-    boost::asio::io_service ios_;
+    boost::asio::io_context ios_;
     boost::asio::ip::tcp::acceptor acceptor_;
     int port_;
     bool closeConnections_;

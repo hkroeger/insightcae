@@ -42,7 +42,7 @@ void Diameter::build()
 
 
 
-Handle_AIS_InteractiveObject Diameter::createAISRepr(const Handle_AIS_InteractiveContext& context) const
+Handle(AIS_InteractiveObject) Diameter::createAISRepr(const Handle(AIS_InteractiveContext)& context) const
 {
 
 }

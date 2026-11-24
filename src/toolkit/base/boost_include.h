@@ -49,14 +49,6 @@ namespace filesystem
 
 
 
-template < >
-path& path::append< typename path::iterator >(
-    typename path::iterator begin,
-    typename path::iterator end,
-    const codecvt_type& cvt );
-
-
-
 bool startsWith(const path& p, const path& prefix);
 
 

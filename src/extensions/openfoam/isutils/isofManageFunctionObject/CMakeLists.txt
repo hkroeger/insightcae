@@ -4,6 +4,6 @@ set(isofManageFunctionObject_SRCS main.cpp)
 
 add_executable(isofManageFunctionObject ${isofManageFunctionObject_SRCS})
 target_enable_qt(isofManageFunctionObject)
-target_link_libraries(isofManageFunctionObject Qt5::Widgets toolkit_gui)
-linkToolkitVtk(isofManageFunctionObject Onscreen)
+target_link_libraries(isofManageFunctionObject Qt6::Widgets toolkit_gui)
+target_link_libraries(isofManageFunctionObject toolkit)
 install(TARGETS isofManageFunctionObject RUNTIME DESTINATION bin)

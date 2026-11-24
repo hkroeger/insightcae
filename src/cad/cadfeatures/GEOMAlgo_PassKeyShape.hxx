@@ -91,7 +91,7 @@ class GEOMAlgo_PassKeyShape  {
     Standard_Boolean IsEqual(const GEOMAlgo_PassKeyShape& aOther) const;
 
   Standard_EXPORT
-    Standard_Integer HashCode(const Standard_Integer Upper) const;
+    std::size_t HashCode() const;
 
   Standard_EXPORT
     void Dump(const Standard_Integer aHex = 0) const;

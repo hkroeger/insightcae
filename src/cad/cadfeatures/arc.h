@@ -122,7 +122,7 @@ public:
         const std::weak_ptr<ConstrainedSketchEntity>& entity,
         const std::shared_ptr<ConstrainedSketchEntity>& newEntity) override;
 
-    Handle_Geom_TrimmedCurve calcArc() const;
+    Handle(Geom_TrimmedCurve) calcArc() const;
 
     bool isInside( SelectionRect r) const override;
     bool pointIsOnLine(const arma::mat& p) const;

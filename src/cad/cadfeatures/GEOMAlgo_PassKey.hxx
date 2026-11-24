@@ -89,7 +89,7 @@ class GEOMAlgo_PassKey  {
     Standard_Boolean IsEqual(const GEOMAlgo_PassKey& aOther) const;
 
   Standard_EXPORT
-    Standard_Integer HashCode(const Standard_Integer Upper) const;
+    std::size_t HashCode() const;
 
   Standard_EXPORT
     Standard_Integer Id(const Standard_Integer aIndex) const;

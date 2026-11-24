@@ -57,11 +57,11 @@ transformTriangulation(
 
                 for (int i=1; i<=tri->NbNodes(); ++i)
                 {
-                    auto xyz=tri->Nodes().Value(i).XYZ();
+                    auto xyz=tri->Node(i).XYZ();
                     lotr.Transforms(xyz);
                     tr.Transforms(xyz);
                     ltr.Transforms(xyz);
-                    tri->ChangeNodes().ChangeValue(i)=xyz;
+                    tri->SetNode(i, xyz);
                 }
 
                 aB.UpdateFace(ft, tri);

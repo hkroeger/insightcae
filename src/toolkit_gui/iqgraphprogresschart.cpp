@@ -29,8 +29,8 @@ IQGraphProgressChart::IQGraphProgressChart(
   : QWidget(parent),
 
     legend_(new IQChartInteractiveLegend),
-    chartView_(new QtCharts::QChartView),
-    chartData_(new QtCharts::QChart),
+    chartView_(new QChartView),
+    chartData_(new QChart),
 
     maxCnt_(8000),
     needsRedraw_(true),
@@ -79,15 +79,15 @@ IQGraphProgressChart::IQGraphProgressChart(
 
     if (logscale_)
     {
-        auto *ly = new QtCharts::QLogValueAxis();
+        auto *ly = new QLogValueAxis();
         ly->setBase(10);
         chartData_->addAxis(ly, Qt::AlignLeft);
     }
     else
     {
-        chartData_->addAxis(new QtCharts::QValueAxis, Qt::AlignLeft);
+        chartData_->addAxis(new QValueAxis, Qt::AlignLeft);
     }
-    chartData_->addAxis(new QtCharts::QValueAxis, Qt::AlignBottom);
+    chartData_->addAxis(new QValueAxis, Qt::AlignBottom);
     chartData_->legend()->hide();
 
     auto hax=chartData_->axes(Qt::Horizontal);

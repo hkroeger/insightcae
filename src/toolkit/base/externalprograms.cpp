@@ -1,7 +1,7 @@
 #include "externalprograms.h"
 
 #include "base/tools.h"
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 
 #include "base/rapidxml.h"
 #include "rapidxml/rapidxml_print.hpp"

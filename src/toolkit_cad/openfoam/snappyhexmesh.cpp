@@ -982,7 +982,7 @@ void snappyHexMesh
   
   {
     std::ofstream f(dictpath.c_str());
-    writeOpenFOAMDict(f, sHMDict, boost::filesystem::basename(dictpath));
+    writeOpenFOAMDict(f, sHMDict, boost::filesystem::path(dictpath).stem().string());
   }
 
   std::vector<std::string> opts;

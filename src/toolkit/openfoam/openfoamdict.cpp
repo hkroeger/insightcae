@@ -306,7 +306,7 @@ void writeOpenFOAMDict(
   }
 
   std::ofstream out(dictpath.c_str());
-  writeOpenFOAMDict( out, dict, boost::filesystem::basename(dictpath) );
+  writeOpenFOAMDict( out, dict, boost::filesystem::path(dictpath).stem().string() );
 }
 
 
@@ -644,9 +644,9 @@ void OFDictData::dictFile::write(const boost::filesystem::path& dictPath) const
   {
     std::ofstream f(dictPath.c_str());
     if (isSequential)
-      writeOpenFOAMSequentialDict(f, *this, boost::filesystem::basename(dictPath), no_header);
+      writeOpenFOAMSequentialDict(f, *this, boost::filesystem::path(dictPath).stem().string(), no_header);
     else
-      writeOpenFOAMDict(f, *this, boost::filesystem::basename(dictPath));
+      writeOpenFOAMDict(f, *this, boost::filesystem::path(dictPath).stem().string());
   }
 }
 

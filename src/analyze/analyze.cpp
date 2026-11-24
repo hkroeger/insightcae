@@ -53,7 +53,7 @@
 #include <boost/array.hpp>
 #include <boost/asio.hpp>
 #include <boost/bind.hpp>
-#include "boost/asio/io_service.hpp"
+#include "boost/asio/io_context.hpp"
 
 #ifdef HAVE_WT
 #include "restapi.h"

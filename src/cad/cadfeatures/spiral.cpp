@@ -81,7 +81,7 @@ void Spiral::build()
     double a=a_->value();
 
     int np=50;
-    Handle_TColgp_HArray1OfPnt pts_col = new TColgp_HArray1OfPnt( 1, np );
+    Handle(TColgp_HArray1OfPnt) pts_col = new TColgp_HArray1OfPnt( 1, np );
     double phimax = 2.*M_PI*n_->value();
     for (int i=np-1; i>=0; i--)
     {
@@ -94,7 +94,7 @@ void Spiral::build()
 
     GeomAPI_Interpolate splbuilder ( pts_col, false, 1e-6 );
     splbuilder.Perform();
-    Handle_Geom_BSplineCurve crv=splbuilder.Curve();
+    Handle(Geom_BSplineCurve) crv=splbuilder.Curve();
     setShape ( BRepBuilderAPI_MakeEdge ( crv, crv->FirstParameter(), crv->LastParameter() ) );
 }
 

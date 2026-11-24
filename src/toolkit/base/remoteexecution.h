@@ -2,7 +2,7 @@
 #define REMOTEEXECUTION_H
 
 #include <boost/filesystem.hpp>
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 #include "base/remotelocation.h"
 #include "base/remoteserverlist.h"
 

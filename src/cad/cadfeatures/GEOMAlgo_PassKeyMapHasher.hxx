@@ -32,20 +32,26 @@
 #include <Standard_Macro.hxx>
 #include <Standard_Integer.hxx>
 #include <Standard_Boolean.hxx>
+#include <cstddef>
 #include "GEOMAlgo_PassKey.hxx"
 
 //=======================================================================
 //class : GEOMAlgo_PassKeyMapHasher
 //purpose  :
 //=======================================================================
-class GEOMAlgo_PassKeyMapHasher  {
+class GEOMAlgo_PassKeyMapHasher
+{
  public:
-  Standard_EXPORT
-    static  Standard_Integer HashCode(const GEOMAlgo_PassKey& aPKey,
-                                      const Standard_Integer Upper) ;
+  // hasher interface of NCollection maps (OCCT >= 7.8)
+  std::size_t operator()(const GEOMAlgo_PassKey& aPKey) const
+  {
+    return aPKey.HashCode();
+  }
 
-  Standard_EXPORT
-    static  Standard_Boolean IsEqual(const GEOMAlgo_PassKey& aPKey1,
-                                     const GEOMAlgo_PassKey& aPKey2) ;
+  bool operator()(const GEOMAlgo_PassKey& aPKey1,
+                  const GEOMAlgo_PassKey& aPKey2) const
+  {
+    return aPKey1.IsEqual(aPKey2);
+  }
 };
 #endif

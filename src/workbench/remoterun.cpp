@@ -10,7 +10,7 @@
 
 #include <boost/chrono.hpp>
 #include <boost/thread/thread.hpp>
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 #include "base/warningdispatcher.h"
 
 #include <QCoreApplication>

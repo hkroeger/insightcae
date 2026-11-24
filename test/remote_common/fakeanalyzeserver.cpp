@@ -90,7 +90,7 @@ std::string FakeAnalyzeServer::statusJson(const Status& s)
 FakeAnalyzeServer::FakeAnalyzeServer(int port)
     : acceptor_(ios_)
 {
-    tcp::endpoint ep(boost::asio::ip::address::from_string("127.0.0.1"), port);
+    tcp::endpoint ep(boost::asio::ip::make_address("127.0.0.1"), port);
     acceptor_.open(ep.protocol());
     acceptor_.set_option(tcp::acceptor::reuse_address(true));
     acceptor_.bind(ep);
@@ -111,7 +111,7 @@ FakeAnalyzeServer::~FakeAnalyzeServer()
     {
         // wake up the blocking accept() by connecting
         tcp::socket s(ios_);
-        s.connect(tcp::endpoint(boost::asio::ip::address::from_string("127.0.0.1"), port_), ec);
+        s.connect(tcp::endpoint(boost::asio::ip::make_address("127.0.0.1"), port_), ec);
     }
     if (acceptThread_.joinable()) acceptThread_.join();
     acceptor_.close(ec);
@@ -378,9 +378,9 @@ void FakeAnalyzeServer::serve(std::shared_ptr<tcp::socket> sock)
 
 bool PortBlocker::otherSocketCanBind() const
 {
-    boost::asio::io_service ios;
+    boost::asio::io_context ios;
     tcp::acceptor other(ios);
-    tcp::endpoint ep(boost::asio::ip::address::from_string("127.0.0.1"), port_);
+    tcp::endpoint ep(boost::asio::ip::make_address("127.0.0.1"), port_);
     boost::system::error_code ec;
     other.open(ep.protocol(), ec);
     if (!ec) other.set_option(tcp::acceptor::reuse_address(true), ec);
@@ -395,7 +395,7 @@ PortBlocker::PortBlocker(int port, bool closeConnections)
     : acceptor_(ios_),
       closeConnections_(closeConnections)
 {
-    tcp::endpoint ep(boost::asio::ip::address::from_string("127.0.0.1"), port);
+    tcp::endpoint ep(boost::asio::ip::make_address("127.0.0.1"), port);
     acceptor_.open(ep.protocol());
 #ifdef WIN32
     // On Windows, SO_REUSEADDR allows other sockets to bind to the same port
@@ -440,7 +440,7 @@ PortBlocker::~PortBlocker()
     {
         // wake up the blocking accept() by connecting
         tcp::socket s(ios_);
-        s.connect(tcp::endpoint(boost::asio::ip::address::from_string("127.0.0.1"), port_), ec);
+        s.connect(tcp::endpoint(boost::asio::ip::make_address("127.0.0.1"), port_), ec);
     }
     if (thread_.joinable()) thread_.join();
     acceptor_.close(ec);

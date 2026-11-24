@@ -37,7 +37,7 @@ Bnd_Box getBoundingBox(const TopoDS_Shape& shape, double deflection)
 
     if (deflection>0){
         Bnd_Box box;
-#if (OCC_VERSION_MAJOR>=7 && OCC_VERSION_MINOR>=4)
+#if (OCC_VERSION_HEX >= 0x070400)
         IMeshTools_Parameters p;
         p.Angle=0.5;
         p.Deflection=deflection;

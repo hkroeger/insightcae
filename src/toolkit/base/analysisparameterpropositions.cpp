@@ -69,8 +69,7 @@ struct PythonFunction
             main_module.attr("currentParameterValues")=python::borrowed(currentParameterValuesObj);
 
             std::string cmd = boost::str( boost::format(
-                "import imp;"
-                "mod = imp.load_source('module', '%s');"
+                "import sys, importlib.util, importlib.machinery;_ldr = importlib.machinery.SourceFileLoader('module', '%s');mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('module', _ldr));sys.modules['module'] = mod;_ldr.exec_module(mod);" // imp was removed in python 3.12
                 //"result=mod.%s(parameterPath)"
                 "result=mod.%s(parameterPath,currentParameterValues)"
                 ) % scriptFile_.string() % functionName_

@@ -594,7 +594,7 @@ WidgetWithDynamicMenuEntries* AnalysisForm::createMenus(WorkbenchMainWindow* mw)
 
 
     act_save_=new QAction("&S", this);
-    act_save_->setShortcut(Qt::CTRL + Qt::Key_S);
+    act_save_->setShortcut(Qt::CTRL | Qt::Key_S);
     menu_parameters->addAction( act_save_ );
     connect( act_save_, &QAction::triggered,
              this, &AnalysisForm::onSaveParameters );

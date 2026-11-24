@@ -26,7 +26,7 @@ add_executable(analyze
     ${analyze_SOURCES}
 )
 target_link_libraries(analyze ${analyze_LIBS})
-linkToolkitVtk(analyze Offscreen)
+target_link_libraries(analyze toolkit)
 target_setup_gettext(analyze analyze)
 
 install(TARGETS analyze RUNTIME DESTINATION bin)

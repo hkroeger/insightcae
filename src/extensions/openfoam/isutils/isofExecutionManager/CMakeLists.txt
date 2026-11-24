@@ -21,7 +21,7 @@ add_executable(isofExecutionManager
 )
 target_enable_qt(isofExecutionManager)
 target_link_libraries(isofExecutionManager
-    Qt5::Widgets toolkit_gui
+    Qt6::Widgets toolkit_gui
 
     ${isofExecutionManager_LIBS})
 target_include_directories(isofExecutionManager
@@ -29,6 +29,6 @@ target_include_directories(isofExecutionManager
   PUBLIC ${CMAKE_CURRENT_BINARY_DIR}
   PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
 )
-linkToolkitVtk(isofExecutionManager Onscreen)
+target_link_libraries(isofExecutionManager toolkit)
 
 install(TARGETS isofExecutionManager RUNTIME DESTINATION bin)

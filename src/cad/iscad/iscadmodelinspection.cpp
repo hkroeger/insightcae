@@ -66,7 +66,7 @@ std::shared_ptr<insight::cad::Feature> builtFeature(
 {
     using insight::cad::FeaturePtr;
 
-    QStringList parts=name.split('.', QString::SkipEmptyParts);
+    QStringList parts=name.split('.', Qt::SkipEmptyParts);
     if (parts.isEmpty())
     {
         error="No feature name given.";

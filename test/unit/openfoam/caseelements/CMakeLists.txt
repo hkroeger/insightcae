@@ -1,7 +1,7 @@
 
 
 add_library(openfoamtestcase openfoamtestcase.cpp)
-linkToolkitVtk(openfoamtestcase Offscreen)
+target_link_libraries(openfoamtestcase toolkit)
 
 
 

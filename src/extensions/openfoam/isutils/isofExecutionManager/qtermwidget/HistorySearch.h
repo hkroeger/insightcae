@@ -19,6 +19,7 @@
 #ifndef TASK_H
 #define	TASK_H
 
+#include <QRegExp>
 #include <QObject>
 #include <QPointer>
 #include <QMap>

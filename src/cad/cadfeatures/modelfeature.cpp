@@ -374,7 +374,7 @@ std::string ModelFeature::modelname() const
 {
     if (const boost::filesystem::path* fp = boost::get<boost::filesystem::path>(&modelinput_))
     {
-      std::string fname = boost::filesystem::basename(*fp);
+      std::string fname = boost::filesystem::path(*fp).stem().string();
       boost::erase_last(fname, ".iscad");
       return fname;
     } 

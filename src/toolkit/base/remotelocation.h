@@ -3,7 +3,7 @@
 
 #include "base/boost_include.h"
 #include "base/taskspoolerinterface.h"
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 
 #include "remoteserverlist.h"
 

@@ -148,8 +148,8 @@ bool ParallelTimeDirectories::proc0TimeDirNeedsReconst(
         serTimes_.begin(), serTimes_.end(),
         [&](const TimeDirectoryList::value_type& td)
         {
-            return boost::filesystem::basename(ptdpath)
-                == boost::filesystem::basename(td.second);
+            return boost::filesystem::path(ptdpath).stem().string()
+                == boost::filesystem::path(td.second).stem().string();
         }
     );
 

@@ -40,7 +40,7 @@
 #include <TopTools_ListOfShape.hxx>
 
 #include <TopExp.hxx>
-#include "TopTools_ListIteratorOfListOfShape.hxx"
+#include "TopTools_ListOfShape.hxx"
 #include "TopTools_IndexedMapOfShape.hxx"
 
 static 
@@ -209,7 +209,7 @@ void GEOMAlgo_Splitter::BuildResult(const TopAbs_ShapeEnum theType)
 //function : PostTreat
 //purpose  : 
 //=======================================================================
-void GEOMAlgo_Splitter::PostTreat()
+void GEOMAlgo_Splitter::PostTreat(const Message_ProgressRange& theRange)
 {
   if (myLimit!=TopAbs_SHAPE) {
     Standard_Integer i, aNbS;
@@ -322,7 +322,7 @@ void GEOMAlgo_Splitter::PostTreat()
     myShape=aLS.First();
   }
   //
-  BOPAlgo_Builder::PostTreat();
+  BOPAlgo_Builder::PostTreat(theRange);
 }
 //=======================================================================
 //function : TreatCompound

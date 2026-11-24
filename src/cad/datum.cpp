@@ -106,7 +106,7 @@ Datum::operator const gp_Ax3 () const
   return plane();
 }
 
-//Handle_AIS_InteractiveObject Datum::createAISRepr(AIS_InteractiveContext&, const std::string& label, const gp_Trsf& tr) const
+//Handle(AIS_InteractiveObject) Datum::createAISRepr(AIS_InteractiveContext&, const std::string& label, const gp_Trsf& tr) const
 //{
 //  throw insight::Exception("Not implemented: provide AIS_InteractiveObject presentation");
 //  return NULL;
@@ -208,10 +208,10 @@ DatumPtr TransformedDatum::baseDatum() const
   return base_;
 }
 
-//Handle_AIS_InteractiveObject TransformedDatum::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
+//Handle(AIS_InteractiveObject) TransformedDatum::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
 //{
 //    checkForBuildDuringAccess();
-//    Handle_AIS_InteractiveObject ais ( base_->createAISRepr(context, label, tr_*tr) );
+//    Handle(AIS_InteractiveObject) ais ( base_->createAISRepr(context, label, tr_*tr) );
     
 //    return ais;
 //}
@@ -233,16 +233,16 @@ gp_Pnt DatumPoint::point() const
   return p_;
 }
 
-//Handle_AIS_InteractiveObject DatumPoint::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
+//Handle(AIS_InteractiveObject) DatumPoint::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
 //{
 //  checkForBuildDuringAccess();
 
 //  return buildMultipleConnectedInteractive(context,
 //  {
-//    Handle_AIS_InteractiveObject(
+//    Handle(AIS_InteractiveObject)(
 //     new AIS_Shape( BRepBuilderAPI_MakeVertex(point().Transformed(tr)) )
 //    ),
-//    Handle_AIS_InteractiveObject(new InteractiveText(
+//    Handle(AIS_InteractiveObject)(new InteractiveText(
 //     boost::str(boost::format("PT:%s") % label), insight::Vector(point().Transformed(tr).XYZ())
 //    ))
 //   });
@@ -306,7 +306,7 @@ DatumPtr ProvidedDatum::baseDatum() const
   return dat_;
 }
 
-//Handle_AIS_InteractiveObject ProvidedDatum::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
+//Handle(AIS_InteractiveObject) ProvidedDatum::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
 //{
 //    checkForBuildDuringAccess();
 //    return dat_->createAISRepr(context, label, tr);
@@ -358,14 +358,14 @@ gp_Ax1 DatumAxis::axis() const
   return ax_;
 }
 
-//Handle_AIS_InteractiveObject DatumAxis::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
+//Handle(AIS_InteractiveObject) DatumAxis::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
 //{
 //  checkForBuildDuringAccess();
 
 //  return buildMultipleConnectedInteractive(context,
 //  {
-//   Handle_AIS_InteractiveObject(new AIS_Axis(Handle_Geom_Axis1Placement(new Geom_Axis1Placement(axis().Transformed(tr))))),
-//   Handle_AIS_InteractiveObject(new InteractiveText
+//   Handle(AIS_InteractiveObject)(new AIS_Axis(Handle(Geom_Axis1Placement)(new Geom_Axis1Placement(axis().Transformed(tr))))),
+//   Handle(AIS_InteractiveObject)(new InteractiveText
 //     (
 //       boost::str(boost::format("AX:%s") % label), insight::Vector(point().Transformed(tr).XYZ())
 //     ))
@@ -448,21 +448,21 @@ CoordinateSystem DatumPlaneData::coordinateSystem() const
 
 
 
-//// DatumPlane::operator const Handle_AIS_InteractiveObject () const
-//Handle_AIS_InteractiveObject DatumPlaneData::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
+//// DatumPlane::operator const Handle(AIS_InteractiveObject) () const
+//Handle(AIS_InteractiveObject) DatumPlaneData::createAISRepr(AIS_InteractiveContext& context, const std::string& label, const gp_Trsf& tr) const
 //{
 //  checkForBuildDuringAccess();
 
 //  auto plt = plane().Transformed(tr);
-//  Handle_AIS_Plane aplane(new AIS_Plane(
-//          Handle_Geom_Plane(new Geom_Plane(plt))
+//  Handle(AIS_Plane) aplane(new AIS_Plane(
+//          Handle(Geom_Plane)(new Geom_Plane(plt))
 //  ));
 //  aplane->SetCenter(plt.Location()); // will be displayed around origin otherwise
 
 //  return buildMultipleConnectedInteractive(context,
 //  {
 //    aplane,
-//    Handle_AIS_InteractiveObject(new InteractiveText
+//    Handle(AIS_InteractiveObject)(new InteractiveText
 //     (
 //       boost::str(boost::format("PL:%s") % label), insight::Vector(point().Transformed(tr).XYZ())
 //     ))
@@ -613,8 +613,8 @@ void XsecPlanePlane::build()
   if (!pl2_->providesPlanarReference())
     throw insight::Exception("plane 2 does not provide plane reference!");
 
-  Handle_Geom_Plane plane_1 = new Geom_Plane(pl1_->plane());
-  Handle_Geom_Plane plane_2 = new Geom_Plane(pl2_->plane());
+  Handle(Geom_Plane) plane_1 = new Geom_Plane(pl1_->plane());
+  Handle(Geom_Plane) plane_2 = new Geom_Plane(pl2_->plane());
 
   // Intersection
   GeomAPI_IntSS	intersection;
@@ -625,7 +625,7 @@ void XsecPlanePlane::build()
     throw insight::Exception("no intersection found!");
   
   // Get intersection curve
-  gp_Lin xsec = Handle_Geom_Line::DownCast(intersection.Line(1))->Lin();
+  gp_Lin xsec = Handle(Geom_Line)::DownCast(intersection.Line(1))->Lin();
   
   ax_=gp_Ax1( xsec.Position()/*, xsec.Direction()*/ );
 }
@@ -658,8 +658,8 @@ void XsecAxisPlane::build()
   if (!pl_->providesPlanarReference())
     throw insight::Exception("plane reference does not provide plane!");
 
-  Handle_Geom_Line line_1 = new Geom_Line(ax_->axis());
-  Handle_Geom_Plane plane_2 = new Geom_Plane(pl_->plane());
+  Handle(Geom_Line) line_1 = new Geom_Line(ax_->axis());
+  Handle(Geom_Plane) plane_2 = new Geom_Plane(pl_->plane());
 
   // Intersection
   GeomAPI_IntCS	intersection;

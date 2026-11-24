@@ -2,7 +2,7 @@
 #include "base/exception.h"
 #include "base/tools.h"
 #include <boost/asio.hpp>
-#include <boost/process/async.hpp>
+#include <boost/process/v1/async.hpp>
 
 using namespace std;
 using namespace boost;
@@ -255,7 +255,7 @@ void TaskSpoolerInterface::startTail(std::function<void(const std::string&)> rec
 
   receivers_.push_back(receiver);
 
-  ios_.reset(new boost::asio::io_service());
+  ios_.reset(new boost::asio::io_context());
   buf_cout_.reset(new boost::asio::streambuf());
   tail_cout_.reset(new boost::process::async_pipe(*ios_));
   try
@@ -351,7 +351,7 @@ void TaskSpoolerInterface::stopTail()
       ios_run_thread_->join();
     }
     ios_->stop();
-    ios_->reset();
+    ios_->restart();
     ios_run_thread_.reset();
   }
 

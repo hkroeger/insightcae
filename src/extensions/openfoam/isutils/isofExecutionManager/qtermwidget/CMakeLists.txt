@@ -99,7 +99,8 @@ target_enable_qt(qtermwidget)
 #	VERSION ${qtermwidget_VERSION}
 #)
 
-target_link_libraries ( qtermwidget Qt5::Widgets Boost::filesystem)
+find_package(Qt6 CONFIG REQUIRED COMPONENTS Core5Compat)
+target_link_libraries ( qtermwidget Qt6::Widgets Qt6::Core5Compat Boost::filesystem)
 
 install(TARGETS qtermwidget DESTINATION lib)
 

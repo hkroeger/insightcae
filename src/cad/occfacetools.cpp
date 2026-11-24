@@ -36,7 +36,7 @@ gp_Pnt2d faceUV(const TopoDS_Face& f, const gp_Pnt& p)
     return faceUV(BRep_Tool::Surface(f), p);
 }
 
-gp_Pnt2d faceUV(const Handle_Geom_Surface& f, const gp_Pnt& p)
+gp_Pnt2d faceUV(const Handle(Geom_Surface)& f, const gp_Pnt& p)
 {
     ShapeAnalysis_Surface sas(f);
     auto uv = sas.ValueOfUV(p, 1e-7);
@@ -96,7 +96,7 @@ gp_Pnt faceAt(const TopoDS_Face& face, gp_Pnt2d p2d )
 
 gp_Pnt faceAt(const TopoDS_Face& face, double u, double v )
 {
-    Handle_Geom_Surface surf_=BRep_Tool::Surface(face);
+    Handle(Geom_Surface) surf_=BRep_Tool::Surface(face);
     //  return surf_->Value(min(1., max(0., u)), min(1., max(0., v)));
     return surf_->Value(u, v);
 }

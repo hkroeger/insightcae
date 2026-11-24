@@ -12,7 +12,7 @@
 #include "openfoam/ofes.h"
 
 #include <boost/asio.hpp>
-#include <boost/process/async.hpp>
+#include <boost/process/v1/async.hpp>
 
 #include <regex>
 #include "rapidxml/rapidxml_print.hpp"

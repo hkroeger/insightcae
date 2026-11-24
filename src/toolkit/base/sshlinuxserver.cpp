@@ -817,12 +817,12 @@ void SSHLinuxServer::SSHTunnelPortMapping::waitUntilReady(std::chrono::milliseco
     // probe the local ends of the tunnels
     for (auto i=pendingPorts.begin(); i!=pendingPorts.end(); )
     {
-      boost::asio::io_service ios;
+      boost::asio::io_context ios;
       boost::asio::ip::tcp::socket sock(ios);
       boost::system::error_code cec;
       sock.connect(
             boost::asio::ip::tcp::endpoint(
-                boost::asio::ip::address::from_string("127.0.0.1"), *i ),
+                boost::asio::ip::make_address("127.0.0.1"), *i ),
             cec );
       if (!cec)
         i=pendingPorts.erase(i);

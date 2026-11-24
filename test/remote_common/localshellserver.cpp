@@ -188,7 +188,7 @@ static void copyTree(
         if (fs::is_directory(i->path()))
             fs::create_directories(to/rel);
         else
-            fs::copy_file(i->path(), to/rel, fs::copy_option::overwrite_if_exists);
+            fs::copy_file(i->path(), to/rel, fs::copy_options::overwrite_existing);
     }
 }
 
@@ -200,7 +200,7 @@ void LocalShellServer::putFile(
     const boost::filesystem::path& remoteFilePath,
     std::function<void(int,const std::string&)> )
 {
-    fs::copy_file(localFilePath, remoteFilePath, fs::copy_option::overwrite_if_exists);
+    fs::copy_file(localFilePath, remoteFilePath, fs::copy_options::overwrite_existing);
 }
 
 

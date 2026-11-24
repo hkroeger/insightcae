@@ -119,7 +119,7 @@ void Box::build()
   refvectors_["L2"]=L2_->value();
   refvectors_["L3"]=L3_->value();
 
-  Handle_Geom_Plane pln=GC_MakePlane(to_Pnt(p0), to_Pnt(p0+L1_->value()), to_Pnt(p0+L2_->value())).Value();
+  Handle(Geom_Plane) pln=GC_MakePlane(to_Pnt(p0), to_Pnt(p0+L1_->value()), to_Pnt(p0+L2_->value())).Value();
   TopoDS_Shape box=
       BRepPrimAPI_MakePrism
       (

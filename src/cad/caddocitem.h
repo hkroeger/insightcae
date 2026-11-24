@@ -34,7 +34,7 @@ class DocItem
 public:
   virtual void execute();
   
-  virtual Handle_AIS_InteractiveObject createAISRepr(const Handle_AIS_InteractiveContext& context) const =0;
+  virtual Handle(AIS_InteractiveObject) createAISRepr(const Handle(AIS_InteractiveContext)& context) const =0;
 };
 
 }

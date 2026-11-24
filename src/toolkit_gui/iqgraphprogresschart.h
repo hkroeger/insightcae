@@ -21,8 +21,8 @@ public:
     typedef std::map<std::string, std::shared_ptr<IQLineSeriesData> > CurveList;
 
 protected:
-    QtCharts::QChartView *chartView_;
-    QtCharts::QChart *chartData_;
+    QChartView *chartView_;
+    QChart *chartData_;
     IQChartInteractiveLegend *legend_;
 
     QLineEdit *fromx, *tox;

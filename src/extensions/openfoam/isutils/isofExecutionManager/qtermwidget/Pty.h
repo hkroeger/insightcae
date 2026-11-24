@@ -189,7 +189,7 @@ Q_OBJECT
     void receivedData(const char* buffer, int length);
 
   protected:
-      void setupChildProcess() override;
+      void setupChildProcessImpl() override; // KPtyProcess::setupChildProcess
 
   private slots:
     // called when data is received from the terminal process

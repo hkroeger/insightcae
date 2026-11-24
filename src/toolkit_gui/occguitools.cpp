@@ -17,29 +17,29 @@
 #endif
 #if OCC_VERSION_MAJOR<7
 #include "AIS_ListOfInteractive.hxx"
-#include "AIS_ListIteratorOfListOfInteractive.hxx"
+#include "AIS_ListOfInteractive.hxx"
 #endif
 
 namespace insight {
 namespace cad {
 
 
-Handle_AIS_MultipleConnectedInteractive
+Handle(AIS_MultipleConnectedInteractive)
 buildMultipleConnectedInteractive
 (
     AIS_InteractiveContext &context,
-    std::vector<Handle_AIS_InteractiveObject> objs
+    std::vector<Handle(AIS_InteractiveObject)> objs
 )
 {
-  Handle_AIS_MultipleConnectedInteractive ais ( new AIS_MultipleConnectedInteractive() );
+  Handle(AIS_MultipleConnectedInteractive) ais ( new AIS_MultipleConnectedInteractive() );
 
-#if (OCC_VERSION_MAJOR<=7 && OCC_VERSION_MINOR<4)
+#if (OCC_VERSION_HEX < 0x070400)
   context.Load(ais);
 #endif
 
   for (auto o: objs)
   {
-#if (OCC_VERSION_MAJOR<=7 && OCC_VERSION_MINOR<4)
+#if (OCC_VERSION_HEX < 0x070400)
     context.Load(o);
 #endif
     ais->Connect(o);
@@ -49,9 +49,9 @@ buildMultipleConnectedInteractive
 }
 
 
-Handle_AIS_InteractiveObject createArrow(const TopoDS_Shape& shape, const std::string& text)
+Handle(AIS_InteractiveObject) createArrow(const TopoDS_Shape& shape, const std::string& text)
 {
-  Handle(AIS_RadiusDimension) dim=new AIS_RadiusDimension
+  Handle(PrsDim_RadiusDimension) dim=new PrsDim_RadiusDimension
   (
    shape
 #if ((OCC_VERSION_MAJOR<7)&&(OCC_VERSION_MINOR<=6))
@@ -61,22 +61,22 @@ Handle_AIS_InteractiveObject createArrow(const TopoDS_Shape& shape, const std::s
   );
   dim->SetModelUnits(text.c_str());
 #endif
-//   Handle_Prs3d_TextAspect ta=dim->Attributes()->TextAspect();
+//   Handle(Prs3d_TextAspect) ta=dim->Attributes()->TextAspect();
 //   ta->SetHeight(100.0);
 //   dim->Attributes()->SetTextAspect(ta);
   return dim;
 }
 
-Handle_AIS_InteractiveObject createLengthDimension
+Handle(AIS_InteractiveObject) createLengthDimension
 (
   const TopoDS_Vertex& from,
   const TopoDS_Vertex& to,
-  const Handle_Geom_Plane& pln,
+  const Handle(Geom_Plane)& pln,
   double L,
   const std::string& text
 )
 {
-  Handle(AIS_LengthDimension) dim(new AIS_LengthDimension(
+  Handle(PrsDim_LengthDimension) dim(new PrsDim_LengthDimension(
     from,
     to,
 #if ((OCC_VERSION_MAJOR<7)&&(OCC_VERSION_MINOR<=6))
@@ -151,7 +151,7 @@ InteractiveText::InteractiveText
   width_ (0),
   height_ (0)
 {
-//   Handle_Prs3d_TextAspect aTextAspect( new Prs3d_TextAspect());
+//   Handle(Prs3d_TextAspect) aTextAspect( new Prs3d_TextAspect());
 //   aTextAspect->SetFont(Font_NOF_ASCII_MONO);
 //   aTextAspect->SetHeight(12);
 //   aTextAspect->SetColor(Quantity_NOC_BLUE1);
@@ -181,11 +181,11 @@ void InteractiveText::set_position (const arma::mat& pos)
 
 // -------------------------- Implementation ---------------------------
 
-void InteractiveText::Compute (const Handle_PrsMgr_PresentationManager3d& /*pm*/,
+void InteractiveText::Compute (const Handle(PrsMgr_PresentationManager)& /*pm*/,
                                const Handle(Prs3d_Presentation)& pres,
                                const Standard_Integer mode)
 {
-  Handle_Prs3d_TextAspect at=new Prs3d_TextAspect();
+  Handle(Prs3d_TextAspect) at=new Prs3d_TextAspect();
   at->SetColor(Quantity_NOC_BLACK);
   myDrawer->SetTextAspect (at);
 
@@ -194,30 +194,30 @@ void InteractiveText::Compute (const Handle_PrsMgr_PresentationManager3d& /*pm*/
 
   Prs3d_Text::Draw
   (
-      pres,
-      myDrawer,
+      pres->CurrentGroup(),
+      myDrawer->TextAspect(),
       aTCoText,
       location
   );
 
   myDrawer->PointAspect()->SetColor(Quantity_NOC_BLACK);
-  Handle_Geom_Point p(new Geom_CartesianPoint(location));
+  Handle(Geom_Point) p(new Geom_CartesianPoint(location));
   StdPrs_Point::Add(pres,p,myDrawer);
 
 }
 
-// void InteractiveText::Compute (const Handle_Prs3d_Projector& proj,
-//                                const Handle_Prs3d_Presentation& pres)
+// void InteractiveText::Compute (const Handle(Prs3d_Projector)& proj,
+//                                const Handle(Prs3d_Presentation)& pres)
 // {
 //
 // }
 
 #if ((OCC_VERSION_MAJOR<7)&&(OCC_VERSION_MINOR<6))
-void InteractiveText::Compute (const Handle_PrsMgr_PresentationManager2d& pres,
-                               const Handle_Graphic2d_GraphicObject& gr_obj,
+void InteractiveText::Compute (const Handle(PrsMgr_PresentationManager2d)& pres,
+                               const Handle(Graphic2d_GraphicObject)& gr_obj,
                                const Standard_Integer mode)
 {
-    Handle_Graphic2d_Text text =
+    Handle(Graphic2d_Text) text =
         new Graphic2d_Text (gr_obj, (Standard_CString) text_.c_str(),
                             position_(0), position_(1),
                             angle_, Aspect_TOT_SOLID, scale_);
@@ -234,7 +234,7 @@ void InteractiveText::Compute (const Handle_PrsMgr_PresentationManager2d& pres,
 }
 #endif
 
-void InteractiveText::ComputeSelection (const Handle_SelectMgr_Selection& sel,
+void InteractiveText::ComputeSelection (const Handle(SelectMgr_Selection)& sel,
                                         const Standard_Integer mode)
 {
   Handle(SelectMgr_EntityOwner)   anEntityOwner   = new SelectMgr_EntityOwner (this, 10);
@@ -244,7 +244,7 @@ void InteractiveText::ComputeSelection (const Handle_SelectMgr_Selection& sel,
       sel->Add (aSensitivePoint);
 }
 
-void ActivateAll(Handle_AIS_InteractiveContext context, TopAbs_ShapeEnum mode)
+void ActivateAll(Handle(AIS_InteractiveContext) context, TopAbs_ShapeEnum mode)
 {
 #if OCC_VERSION_MAJOR>=7
   context->Activate( AIS_Shape::SelectionMode(mode) );
@@ -259,7 +259,7 @@ void ActivateAll(Handle_AIS_InteractiveContext context, TopAbs_ShapeEnum mode)
 }
 
 
-void DeactivateAll(Handle_AIS_InteractiveContext context, TopAbs_ShapeEnum mode)
+void DeactivateAll(Handle(AIS_InteractiveContext) context, TopAbs_ShapeEnum mode)
 {
 #if OCC_VERSION_MAJOR>=7
   context->Deactivate( AIS_Shape::SelectionMode(mode) );

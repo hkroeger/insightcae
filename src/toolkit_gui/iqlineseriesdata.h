@@ -26,7 +26,7 @@ class IQLineSeriesData
 
     const int maxRecent=100;
 
-    QtCharts::QLineSeries* crv;
+    QLineSeries* crv;
 
     QList<QPointF> values;
 
@@ -37,7 +37,7 @@ class IQLineSeriesData
 public:
     IQLineSeriesData(
         const QString& name,
-        QtCharts::QChart* chartData,
+        QChart* chartData,
         IQChartInteractiveLegend *legend );
 
     void append(double x, double y);

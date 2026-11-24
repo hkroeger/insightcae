@@ -414,7 +414,7 @@ void ResultSet::generatePDF (
       {
           boost::filesystem::copy_file(
               outputFileName,
-              file, copy_option::overwrite_if_exists );
+              file, copy_options::overwrite_existing );
       }
 
       copyDirectoryRecursively( dataDir, file.parent_path()/dataDir.filename(), false );
@@ -426,12 +426,12 @@ void ResultSet::generatePDF (
           auto keptTex = file.parent_path()/report_src;
           auto keptLog = file.parent_path()/(stem+".log");
           boost::filesystem::copy_file(
-              report_src_out, keptTex, copy_option::overwrite_if_exists );
+              report_src_out, keptTex, copy_options::overwrite_existing );
           auto errors = runner.errors;
           if (boost::filesystem::exists(runner.logFile()))
           {
               boost::filesystem::copy_file(
-                  runner.logFile(), keptLog, copy_option::overwrite_if_exists );
+                  runner.logFile(), keptLog, copy_options::overwrite_existing );
               if (errors.empty()) // e.g. no PDF despite success return code
                 errors = parseLatexLogErrors(keptLog);
           }

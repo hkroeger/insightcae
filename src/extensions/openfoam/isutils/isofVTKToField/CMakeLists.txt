@@ -4,6 +4,6 @@ project(isofVTKToField)
 set(isofVTKToField_SOURCES main.cpp)
 
 add_executable(isofVTKToField ${isofVTKToField_SOURCES})
-linkToolkitVtk(isofVTKToField Onscreen)
+target_link_libraries(isofVTKToField toolkit)
 
 install(TARGETS isofVTKToField RUNTIME DESTINATION bin)

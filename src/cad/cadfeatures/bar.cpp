@@ -210,7 +210,7 @@ void Bar::build()
     TopoDS_Shape xsecs = *xsect;
 
     //   BRepOffsetAPI_MakePipeShell p(spinew);
-    //   Handle_Law_Constant law(new Law_Constant());
+    //   Handle(Law_Constant) law(new Law_Constant());
     //   law->Set(1.0, -1e10, 1e10);
     //   p.SetLaw(static_cast<TopoDS_Shape>(xsec), law, pfirst);
     //   p.SetMode(true);

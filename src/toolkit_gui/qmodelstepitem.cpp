@@ -36,13 +36,13 @@
 
 
 
-Handle_AIS_InteractiveObject QFeatureItem::createAIS(AIS_InteractiveContext&)
+Handle(AIS_InteractiveObject) QFeatureItem::createAIS(AIS_InteractiveContext&)
 {
   insight::CurrentExceptionContext ec("creating AIS representation of CAD feature");
 
-  Handle_AIS_InteractiveObject ais( new AIS_Shape(smp_->shape()) );
+  Handle(AIS_InteractiveObject) ais( new AIS_Shape(smp_->shape()) );
 
-  Handle_Standard_Transient owner_container(new PointerTransient(this));
+  Handle(Standard_Transient) owner_container(new PointerTransient(this));
   ais->SetOwner(owner_container);
 
   return ais;
@@ -129,8 +129,8 @@ void QFeatureItem::addSymbolsToSubmenu(const QString& name, QMenu *menu, insight
       connect(a, &QAction::hovered,
               [=]() {
         gp_Pnt p=insight::cad::to_Pnt(i.second);
-        Handle_AIS_Point ip(new AIS_Point(
-           Handle_Geom_Point(new Geom_CartesianPoint(p) )
+        Handle(AIS_Point) ip(new AIS_Point(
+           Handle(Geom_Point)(new Geom_CartesianPoint(p) )
                                              ));
         ip->SetMarker(Aspect_TOM_O_PLUS);
         ip->SetWidth(5);
@@ -171,7 +171,7 @@ void QFeatureItem::addSymbolsToSubmenu(const QString& name, QMenu *menu, insight
         });
       connect(a, &QAction::hovered,
               [=]() {
-        focus(Handle_AIS_Shape(new AIS_Shape(i.second->shape())));
+        focus(Handle(AIS_Shape)(new AIS_Shape(i.second->shape())));
 //          contextMenu->setStyleSheet( "QMenu { background-color: rgba(0,0,0,0%); }" );
       });
 

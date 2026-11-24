@@ -163,7 +163,7 @@ void setFields(
 
   {
     std::ofstream f(dictpath.c_str());
-    writeOpenFOAMDict(f, setFieldsDict, boost::filesystem::basename(dictpath));
+    writeOpenFOAMDict(f, setFieldsDict, boost::filesystem::path(dictpath).stem().string());
   }
 
   ofc.executeCommand(location, "setFields");

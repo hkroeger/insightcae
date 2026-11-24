@@ -59,10 +59,10 @@ void Export::build()
    model_->checkForBuildDuringAccess();
 }
 
-Handle_AIS_InteractiveObject Export::createAISRepr() const
+Handle(AIS_InteractiveObject) Export::createAISRepr() const
 {
   checkForBuildDuringAccess();
-  return Handle_AIS_InteractiveObject();
+  return Handle(AIS_InteractiveObject)();
 }
 
 void Export::write(std::ostream& console) const
@@ -124,10 +124,10 @@ void ExportEMesh::build()
   eMesh_maxlen_->value();
 }
 
-Handle_AIS_InteractiveObject ExportEMesh::createAISRepr() const
+Handle(AIS_InteractiveObject) ExportEMesh::createAISRepr() const
 {
   checkForBuildDuringAccess();
-  return Handle_AIS_InteractiveObject();
+  return Handle(AIS_InteractiveObject)();
 }
 
 void ExportEMesh::write(std::ostream& console) const
@@ -185,10 +185,10 @@ void ExportSTL::build()
   model_->checkForBuildDuringAccess();
 }
 
-Handle_AIS_InteractiveObject ExportSTL::createAISRepr() const
+Handle(AIS_InteractiveObject) ExportSTL::createAISRepr() const
 {
   checkForBuildDuringAccess();
-  return Handle_AIS_InteractiveObject();
+  return Handle(AIS_InteractiveObject)();
 }
 
 void ExportSTL::write(std::ostream& console) const

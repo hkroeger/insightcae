@@ -15,7 +15,7 @@ set(INCLUDE_DIRS
 )
 
 set(LIBS
-    uniof Boost::system
+    uniof Boost::headers
 )
 
 set(OF_VERSIONS OFesi2112)

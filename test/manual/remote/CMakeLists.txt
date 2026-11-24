@@ -3,7 +3,7 @@ if (wt_FOUND)
   macro(remote_test NAME)
     add_executable(${NAME} ${NAME}.cpp)
     target_link_libraries(${NAME} toolkit toolkit_remote)
-    linkToolkitVtk(${NAME} Offscreen)
+    target_link_libraries(${NAME} toolkit)
 
     add_test(manual_remote_${NAME} ${NAME})
   endmacro()

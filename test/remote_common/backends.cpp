@@ -10,7 +10,7 @@
 #include "base/sshlinuxserver.h"
 #include "base/wsllinuxserver.h"
 
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 #include <boost/algorithm/string.hpp>
 
 namespace fs = boost::filesystem;

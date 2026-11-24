@@ -152,7 +152,7 @@ bool isPartOf(const TopoDS_Face& big, const TopoDS_Face& small, double tolerance
               BRepTools::Clean(small);
               BRep_Builder b;
               b.UpdateFace(small, tolerance);
-#if (OCC_VERSION_MAJOR>=7 && OCC_VERSION_MINOR>=4)
+#if (OCC_VERSION_HEX >= 0x070400)
               IMeshTools_Parameters p;
               p.Angle=0.5;
               p.Deflection=0.1;
@@ -196,8 +196,7 @@ bool isPartOf(const TopoDS_Face& big, const TopoDS_Face& small, double tolerance
             int delta = nbNodes / nSamples;
             delta = std::max(delta, 1);
             for (int i=1; i<tri->NbNodes(); i+=delta){
-              const TColgp_Array1OfPnt& nodes = tri->Nodes();
-              gp_XYZ p = nodes(i).Coord();
+              gp_XYZ p = tri->Node(i).Coord();
               L.Transformation().Transforms(p);
               ok = isPartOf(big, BRepBuilderAPI_MakeVertex(gp_Pnt(p)), tolerance);
             }

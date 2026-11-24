@@ -20,13 +20,13 @@ class PolyTriangulationNodeIterator
     using pointer           = gp_Pnt*;  // or also value_type*
     using reference         = gp_Pnt&;  // or also value_type&
 
-    Handle_Poly_Triangulation pt_;
+    Handle(Poly_Triangulation) pt_;
     Standard_Integer i_;
     gp_XYZ coordScale_;
 
 public:
     PolyTriangulationNodeIterator();
-    PolyTriangulationNodeIterator(Handle_Poly_Triangulation pt, gp_XYZ coordScale=gp_XYZ(1,1,1), Standard_Integer i=1);
+    PolyTriangulationNodeIterator(Handle(Poly_Triangulation) pt, gp_XYZ coordScale=gp_XYZ(1,1,1), Standard_Integer i=1);
 
     value_type operator*() const;
 

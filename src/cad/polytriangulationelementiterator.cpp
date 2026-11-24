@@ -1,4 +1,5 @@
 #include "polytriangulationelementiterator.h"
+#include "Standard_Version.hxx"
 
 namespace insight {
 namespace OCC {
@@ -18,7 +19,7 @@ PolyTriangulationElementIterator::PolyTriangulationElementIterator()
     : i_(0)
 {}
 
-PolyTriangulationElementIterator::PolyTriangulationElementIterator(Handle_Poly_Triangulation pt, Standard_Integer i)
+PolyTriangulationElementIterator::PolyTriangulationElementIterator(Handle(Poly_Triangulation) pt, Standard_Integer i)
     : pt_(pt), i_(i)
 {}
 

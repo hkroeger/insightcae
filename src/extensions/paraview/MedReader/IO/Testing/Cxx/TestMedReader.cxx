@@ -34,6 +34,8 @@
 #include "vtkTestUtilities.h"
 #include "vtkRegressionTestImage.h"
 
+#include <iostream>
+
 int main(int argc, char *argv[])
 {
   if (!argv[1])

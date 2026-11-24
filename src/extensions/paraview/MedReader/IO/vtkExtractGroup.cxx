@@ -292,11 +292,11 @@ void vtkExtractGroup::PruneEmptyBlocks(vtkMultiBlockDataSet* mb)
 int vtkExtractGroup::IsBlockSelected(vtkStringArray* path)
 {
   const char* meshName = (path->GetNumberOfValues()>0?
-                          path->GetValue(0) : NULL);
+                          path->GetValue(0).c_str() : NULL);
   const char* cellOrPoint = (path->GetNumberOfValues()>1?
-                             path->GetValue(1) : NULL);
+                             path->GetValue(1).c_str() : NULL);
   const char* familyName = (path->GetNumberOfValues()>2?
-                            path->GetValue(2) : NULL);
+                            path->GetValue(2).c_str() : NULL);
 
   if(!this->IsFamilySelected(meshName, cellOrPoint, familyName))
     {
@@ -306,7 +306,7 @@ int vtkExtractGroup::IsBlockSelected(vtkStringArray* path)
   bool isOnPoint = (strcmp(cellOrPoint, vtkMedUtilities::OnPointName)==0);
 
   const char* entityName = (isOnPoint || path->GetNumberOfValues()<=3 ? NULL :
-                            path->GetValue(3));
+                            path->GetValue(3).c_str());
 
   if(isOnPoint)
     return true;
@@ -360,7 +360,7 @@ void vtkExtractGroup::SelectFamiliesFromGroups()
       {
       vtkIdType famId = it->Next().Source;
       vtkStdString famName = names->GetValue(famId);
-      if(strncmp(famName, "FAMILY", 6)==0)
+      if(strncmp(famName.c_str(), "FAMILY", 6)==0)
         {
         this->Families->EnableArray(famName.c_str());
         }

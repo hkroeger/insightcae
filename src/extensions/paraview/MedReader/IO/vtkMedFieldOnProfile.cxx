@@ -29,6 +29,8 @@
 #include "vtkMedDriver.h"
 #include "vtkMedProfile.h"
 
+#include <iostream>
+
 vtkCxxSetObjectMacro(vtkMedFieldOnProfile, Data, vtkDataArray);
 vtkCxxSetObjectMacro(vtkMedFieldOnProfile, Profile, vtkMedProfile);
 vtkCxxSetObjectMacro(vtkMedFieldOnProfile, ParentFieldOverEntity, vtkMedFieldOverEntity);
@@ -60,7 +62,7 @@ vtkMedFieldOnProfile::~vtkMedFieldOnProfile()
 
 int vtkMedFieldOnProfile::GetHasProfile()
 {
-  cout << "Profile Name = " << this->ProfileName << endl;
+  std::cout << "Profile Name = " << this->ProfileName << std::endl;
   return strcmp(this->ProfileName, MED_NO_PROFILE) != 0;
 }
 

@@ -138,8 +138,8 @@ OFEs::OFEs()
     // proper function of some visualization code, where blockMesh
     // case elements are created
     // these entries are intended to be overwritten further below
-    (*this)["OFesi1806"].reset(new OFEnvironment(060000, boost::filesystem::path()));
-    (*this)["OFesi2112"].reset(new OFEnvironment(060505, boost::filesystem::path()));
+    (*this)["OFesi1806"].reset(new OFEnvironment(600, boost::filesystem::path()));
+    (*this)["OFesi2112"].reset(new OFEnvironment(655, boost::filesystem::path()));
 #warning a better solution consistent with CMake detection macros is needed
 
   using namespace rapidxml;

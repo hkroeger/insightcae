@@ -34,8 +34,10 @@
 #include "porosityModel.H"
 #include "turbulentTransportModel.H"
 #include "turbulentFluidThermoModel.H"
+#if OF_VERSION<060600
 #include "phaseSystemModels/twoPhaseEuler/twoPhaseSystem/lnInclude/twoPhaseSystem.H"
 #include "phaseCompressibleTurbulenceModel.H"
+#endif
 #endif
 
 
@@ -229,6 +231,26 @@ tmp<volSymmTensorField> extendedForces::extendedDevRhoReff() const
 
     const auto& U = lookupObject<volVectorField>(UName_);
 
+#if OF_VERSION>=060600
+    // Euler multiphase solvers: per-phase turbulence model
+    // (base class lookup, works without linking a phase system library)
+    if (!phaseName_.empty())
+    {
+        const word phaseTurbName
+            = IOobject::groupName(cmpTurbModel::propertiesName, phaseName_);
+
+        if (!foundObject<cmpTurbModel>(phaseTurbName))
+        {
+            FatalErrorIn("extendedForces::extendedDevRhoReff")
+                << "could not find turbulence model " << phaseTurbName
+                << " of phase " << phaseName_ << endl
+                << abort(FatalError);
+        }
+
+        return lookupObject<cmpTurbModel>(phaseTurbName).devRhoReff();
+    }
+#endif
+
     if (foundObject<cmpTurbModel>(cmpTurbModel::propertiesName))
     {
         const cmpTurbModel& turb =
@@ -266,6 +288,7 @@ tmp<volSymmTensorField> extendedForces::extendedDevRhoReff() const
 
         return -rho()*nu*dev(twoSymm(fvc::grad(U)));
     }
+#if OF_VERSION<060600
     else if (foundObject<twoPhaseSystem>("phaseProperties"))
     {
         const auto& tps =
@@ -288,6 +311,7 @@ tmp<volSymmTensorField> extendedForces::extendedDevRhoReff() const
 
         return ps->turbulence().devRhoReff();
     }
+#endif
     else
     {
         FatalErrorInFunction
@@ -305,6 +329,122 @@ bool extendedForces::read(const dictionary& dict)
     return forces::read(dict);
 }
 
+
+#if OF_VERSION>=060600
+
+// same as forces::calcForcesMoments, but uses the viscous stress from
+// extendedDevRhoReff (supports multiphase systems)
+void extendedForces::calcForcesMoments()
+{
+    initialise();
+
+    reset();
+
+    const point& origin = coordSysPtr_->origin();
+
+    if (directForceDensity_)
+    {
+        const auto& fD = lookupObject<volVectorField>(fDName_);
+        const auto& fDb = fD.boundaryField();
+
+        const auto& Sfb = mesh_.Sf().boundaryField();
+        const auto& magSfb = mesh_.magSf().boundaryField();
+        const auto& Cb = mesh_.C().boundaryField();
+
+        for (const label patchi : patchIDs_)
+        {
+            const vectorField Md(Cb[patchi] - origin);
+
+            // Pressure force = surfaceUnitNormal*(surfaceNormal & forceDensity)
+            const vectorField fP
+            (
+                Sfb[patchi]/magSfb[patchi]
+               *(
+                    Sfb[patchi] & fDb[patchi]
+                )
+            );
+
+            // Viscous force (total force minus pressure fP)
+            const vectorField fV(magSfb[patchi]*fDb[patchi] - fP);
+
+            addToPatchFields(patchi, Md, fP, fV);
+        }
+    }
+    else
+    {
+        const auto& p = lookupObject<volScalarField>(pName_);
+        const auto& pb = p.boundaryField();
+
+        const auto& Sfb = mesh_.Sf().boundaryField();
+        const auto& Cb = mesh_.C().boundaryField();
+
+        tmp<volSymmTensorField> tdevRhoReff = extendedDevRhoReff();
+        const auto& devRhoReffb = tdevRhoReff().boundaryField();
+
+        // Scale pRef by density for incompressible simulations
+        const scalar rhoRef = rho(p);
+        const scalar pRef = pRef_/rhoRef;
+
+        for (const label patchi : patchIDs_)
+        {
+            const vectorField Md(Cb[patchi] - origin);
+
+            const vectorField fP(rhoRef*Sfb[patchi]*(pb[patchi] - pRef));
+
+            const vectorField fV(Sfb[patchi] & devRhoReffb[patchi]);
+
+            addToPatchFields(patchi, Md, fP, fV);
+        }
+    }
+
+    if (porosity_)
+    {
+        const auto& U = lookupObject<volVectorField>(UName_);
+        const volScalarField rho(this->rho());
+        const volScalarField mu(this->mu());
+
+        const UPtrList<const porosityModel> models
+        (
+            obr_.csorted<porosityModel>()
+        );
+
+        if (models.empty())
+        {
+            WarningInFunction
+                << "Porosity effects requested, "
+                << "but no porosity models found in the database"
+                << endl;
+        }
+
+        for (const porosityModel& mdl : models)
+        {
+            // Non-const access required if mesh is changing
+            auto& pm = const_cast<porosityModel&>(mdl);
+
+            const vectorField fPTot(pm.force(U, rho, mu));
+
+            for (const label zonei : pm.cellZoneIDs())
+            {
+                const cellZone& cZone = mesh_.cellZones()[zonei];
+
+                const vectorField d(mesh_.C(), cZone);
+                const vectorField fP(fPTot, cZone);
+                const vectorField Md(d - origin);
+
+                addToInternalField(cZone, Md, fP);
+            }
+        }
+    }
+
+    reduce(sumPatchForcesP_, sumOp<vector>());
+    reduce(sumPatchForcesV_, sumOp<vector>());
+    reduce(sumPatchMomentsP_, sumOp<vector>());
+    reduce(sumPatchMomentsV_, sumOp<vector>());
+    reduce(sumInternalForces_, sumOp<vector>());
+    reduce(sumInternalMoments_, sumOp<vector>());
+}
+
+#elif OF_VERSION>=060500
 
 void extendedForces::calcForcesMoment()
 {
@@ -425,10 +565,12 @@ void extendedForces::calcForcesMoment()
     Pstream::listCombineGather(moment_, plusEqOp<vectorField>());
     Pstream::listCombineScatter(force_);
     Pstream::listCombineScatter(moment_);
+}
+#endif // OF_VERSION>=060600 / >=060500
 #else
     return forces::devRhoReff();
-#endif
 }
+#endif
 
 
 #if OF_VERSION>=040000
@@ -521,7 +663,13 @@ extendedForces::execute()
             nfb & devRhoReffb
         );
         
-        if ( masking_!=boost::none && (patchSet_.found(patchI)) )
+        if ( masking_!=boost::none &&
+#if OF_VERSION>=060600
+             patchIDs_.contains(patchI)
+#else
+             patchSet_.found(patchI)
+#endif
+             )
         {
             vectorField Md
             (

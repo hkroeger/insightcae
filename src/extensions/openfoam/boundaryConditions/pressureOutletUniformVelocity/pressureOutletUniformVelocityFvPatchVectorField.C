@@ -74,7 +74,7 @@ pressureOutletUniformVelocityFvPatchVectorField
     const pressureOutletUniformVelocityFvPatchVectorField& pivpvf
 )
 :
-    pressureInletVelocityFvPatchVectorField(pivpvf)
+    pressureInletVelocityFvPatchVectorField(pivpvf, pivpvf.internalField())
 {}
 
 

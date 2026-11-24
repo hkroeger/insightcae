@@ -28,6 +28,7 @@ License
 #include "volFields.H"
 #include "mapPolyMesh.H"
 #include "uniof.h"
+#include "demandDrivenData.H"
 
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //

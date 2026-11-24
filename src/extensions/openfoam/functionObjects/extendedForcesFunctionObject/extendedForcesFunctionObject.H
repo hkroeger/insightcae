@@ -129,7 +129,11 @@ public:
         );
 #endif
 
-#if OF_VERSION>=060500
+#if OF_VERSION>=060600
+    // forces was restructured in OpenFOAM-v2306 (no bins, renamed members)
+    bool read(const dictionary&) override;
+    void calcForcesMoments() override;
+#elif OF_VERSION>=060500
     bool read(const dictionary&) override;
     void calcForcesMoment() override;
 #endif

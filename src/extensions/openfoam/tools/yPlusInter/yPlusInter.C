@@ -93,13 +93,16 @@ void calcIncompressibleYPlus
         (U, phi, laminarTransport)
     );
 
+    // keep the tmp alive and reference its boundary field
+    // (copying a boundary field is not allowed in newer OpenFOAM versions)
+    tmp<volScalarField> tnut = RASModel->nut();
 #if (OF_VERSION>=040000) //defined(OFdev)||defined(OFplus)||defined(OFesi1806)
-    const volScalarField::Boundary
+    const volScalarField::Boundary&
 #else
-    const volScalarField::GeometricBoundaryField 
+    const volScalarField::GeometricBoundaryField&
 #endif
       nutPatches =
-        RASModel->nut()().boundaryField();
+        tnut().boundaryField();
 
     bool foundNutPatch = false;
     forAll(nutPatches, patchi)

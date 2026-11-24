@@ -109,7 +109,7 @@ zoneToCellOperator::zoneToCellOperator(const OpenFOAMCase& c, ParameterSetInput 
 void zoneToCellOperator::addIntoDictionary(OFDictData::dict& setFieldDict) const
 {
     OFDictData::dict opdict;
-    if (c_.OFversion()<060505)
+    if (c_.OFversion()<655)
         opdict["name"]=p().cellZone;
     else
         opdict["zone"]=p().cellZone;

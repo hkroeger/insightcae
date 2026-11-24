@@ -36,6 +36,15 @@ insight::assistant::ISCADAssistantHost::FeatureProperties featureProperties(
     const insight::cad::Model& model,
     const QString& name );
 
+/**
+ * evaluate a selection rule (as in feature?edges('rule')) on a built feature
+ */
+insight::assistant::ISCADAssistantHost::SelectionInfo testSelection(
+    const insight::cad::Model& model,
+    const QString& feature,
+    const QString& entity,
+    const QString& rule );
+
 QList<insight::assistant::CommandDoc> commandDocumentation();
 
 QStringList librarySearchPaths();

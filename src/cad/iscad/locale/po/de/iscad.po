@@ -424,6 +424,9 @@ msgstr ""
 msgid "Settings..."
 msgstr "Eins&tellungen"
 
+msgid "Reminder sent to the model: %1"
+msgstr "Hinweis an das Modell gesendet: %1"
+
 msgid "Stopped."
 msgstr ""
 

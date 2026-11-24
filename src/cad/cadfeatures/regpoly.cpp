@@ -144,7 +144,7 @@ FeatureCmdInfoList RegPoly::ruleDocumentation()
             " Center of the polygon is at point p0."
             " Normal vector is n."
             " The number of edges is ne."
-            " Radius of the outer circle is a."
+            " The inner radius (distance from p0 to the edge centers, half the width across flats) is a."
             " The direction from p0 to the first edge center is ez.")
         )
     };

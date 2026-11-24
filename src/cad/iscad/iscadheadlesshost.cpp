@@ -255,6 +255,29 @@ ISCADAssistantHost::SymbolTable ISCADHeadlessHost::symbols()
 }
 
 
+ISCADAssistantHost::SelectionInfo ISCADHeadlessHost::testSelection(
+    const QString& feature, const QString& entity, const QString& rule)
+{
+    if (!model_ || !modelCurrent_)
+    {
+        SelectionInfo s;
+        s.error=notBuilt().error;
+        return s;
+    }
+    auto m=model_;
+    SelectionInfo s;
+    if (!runLimited<SelectionInfo>(timeLimit_,
+            [m, feature, entity, rule]() { return ISCADModelInspection::testSelection(*m, feature, entity, rule); }, s))
+    {
+        dropModelAfterTimeout(QString("Evaluating a selection of %1").arg(feature));
+        SelectionInfo se;
+        se.error=timeoutMessage_;
+        return se;
+    }
+    return s;
+}
+
+
 ISCADAssistantHost::FeatureProperties ISCADHeadlessHost::featureProperties(const QString& name)
 {
     if (!model_ || !modelCurrent_)

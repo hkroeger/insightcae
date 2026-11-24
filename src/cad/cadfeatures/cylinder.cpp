@@ -191,7 +191,7 @@ FeatureCmdInfoList Cylinder::ruleDocumentation()
         (
             "Cylinder",
          
-            "( <vector:p0>, [ax] <vector:p1_or_axis>, <scalar:Da> [, <scalar:Di] [, centered] )",
+            "( <vector:p0>, [ax] <vector:p1_or_axis>, <scalar:Da> [, <scalar:Di>] [, centered] )",
          
             _("Creates a cylinder based on point p0. The cylinder extends up to point p1_or_axis or, if the keyword ax is given, along the length vector p1_or_axis."
             " The outer diameter of the cylinder is Da."

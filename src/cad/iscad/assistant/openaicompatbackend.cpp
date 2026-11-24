@@ -66,6 +66,142 @@ QJsonValue typedParameterValue(QString value, const QJsonObject& propertySchema)
 }
 
 
+/**
+ * end of the JSON value starting at text[start] ('[' or '{'), -1 if it is not closed
+ */
+int jsonValueEnd(const QString& text, int start)
+{
+    int depth=0;
+    bool inString=false, escaped=false;
+    for (int i=start; i<text.size(); ++i)
+    {
+        QChar c=text[i];
+        if (inString)
+        {
+            if (escaped) escaped=false;
+            else if (c=='\\') escaped=true;
+            else if (c=='"') inString=false;
+        }
+        else if (c=='"') inString=true;
+        else if (c=='[' || c=='{') ++depth;
+        else if (c==']' || c=='}')
+        {
+            if (--depth==0)
+                return i+1;
+        }
+    }
+    return -1;
+}
+
+
+/**
+ * strings, which were escaped twice by the model ("a;\\nb;" instead of "a;\nb;"):
+ * single-line values with literal \n sequences
+ */
+QJsonValue unescapeTwiceEscaped(const QJsonValue& v)
+{
+    if (!v.isString())
+        return v;
+    QString t=v.toString();
+    if (t.contains('\n') || !t.contains("\\n"))
+        return v;
+    t.replace("\\n", "\n");
+    t.replace("\\t", "\t");
+    t.replace("\\\"", "\"");
+    t.replace("\\\\", "\\");
+    return t;
+}
+
+
+/**
+ * tool calls as JSON in the text (Mistral/Devstral style, often without the [TOOL_CALLS] token):
+ * [{"name": "...", "arguments": {...}}, ...] or a single object.
+ * Only calls of known tools are accepted.
+ */
+QList<TextToolCall> extractJsonTextToolCalls(QString& text, const QList<ToolDefinition>& tools)
+{
+    QList<TextToolCall> calls;
+    if (!text.contains("\"name\""))
+        return calls;
+
+    static const QRegularExpression
+        reStart("(\\[TOOL_CALLS\\]\\s*)?(?:\\[\\s*)?\\{\\s*\"name\"\\s*:"),
+        reEmptyFence("```[a-zA-Z]*\\s*```");
+
+    QString remaining;
+    int last=0, pos=0;
+    while (pos<text.size())
+    {
+        auto m=reStart.match(text, pos);
+        if (!m.hasMatch())
+            break;
+
+        int valueStart = m.capturedStart(1)>=0 ? m.capturedEnd(1) : m.capturedStart();
+        int end=jsonValueEnd(text, valueStart);
+        if (end<0)
+            break;
+
+        QJsonParseError err;
+        auto doc=QJsonDocument::fromJson(text.mid(valueStart, end-valueStart).toUtf8(), &err);
+        QJsonArray items;
+        if (err.error==QJsonParseError::NoError)
+        {
+            if (doc.isArray()) items=doc.array();
+            else if (doc.isObject()) items.append(doc.object());
+        }
+
+        QList<TextToolCall> found;
+        bool valid=!items.isEmpty();
+        for (const auto& item: items)
+        {
+            auto o=item.toObject();
+            TextToolCall tc;
+            tc.name=o.value("name").toString();
+            const ToolDefinition* def=nullptr;
+            for (const auto& t: tools)
+                if (t.name==tc.name) def=&t;
+            QJsonValue args = o.contains("arguments") ? o.value("arguments") : o.value("parameters");
+            if (args.isString())
+            {
+                auto ad=QJsonDocument::fromJson(args.toString().toUtf8());
+                args = ad.isObject() ? QJsonValue(ad.object()) : QJsonValue();
+            }
+            if (!def || !(args.isObject() || args.isUndefined() || args.isNull()))
+            {
+                valid=false;
+                break;
+            }
+            auto props=def->inputSchema.value("properties").toObject();
+            const QJsonObject ao=args.toObject();
+            for (auto it=ao.begin(); it!=ao.end(); ++it)
+            {
+                QJsonValue v=it.value();
+                if (props.value(it.key()).toObject().value("type").toString()=="string")
+                    v=unescapeTwiceEscaped(v);
+                tc.input[it.key()]=v;
+            }
+            found.append(tc);
+        }
+
+        if (valid)
+        {
+            remaining+=text.mid(last, m.capturedStart()-last);
+            last=end;
+            calls+=found;
+        }
+        pos=end;
+    }
+
+    if (!calls.isEmpty())
+    {
+        remaining+=text.mid(last);
+        remaining.remove(reEmptyFence);
+        text=remaining.trimmed();
+    }
+    return calls;
+}
+
+
 } // anonymous namespace
 
 
@@ -73,7 +209,7 @@ QList<TextToolCall> extractTextToolCalls(QString& text, const QList<ToolDefiniti
 {
     QList<TextToolCall> calls;
     if (!text.contains("<function="))
-        return calls;
+        return extractJsonTextToolCalls(text, tools);
 
     static const QRegularExpression
         reFunction(
@@ -117,6 +253,68 @@ QList<TextToolCall> extractTextToolCalls(QString& text, const QList<ToolDefiniti
         text=remaining.trimmed();
     }
     return calls;
+}
+
+
+bool recoverToolCallFromError(const QByteArray& errorBody, const QList<ToolDefinition>& tools, TextToolCall& call)
+{
+    QString msg=QString::fromUtf8(errorBody);
+    auto doc=QJsonDocument::fromJson(errorBody);
+    if (doc.isObject())
+    {
+        auto e=doc.object().value("error");
+        if (e.isObject()) msg=e.toObject().value("message").toString();
+        else if (e.isString()) msg=e.toString();
+    }
+    if (!msg.contains("parsing tool call") && !msg.contains("parse tool call"))
+        return false;
+
+    int b=msg.indexOf("raw='");
+    int e=msg.lastIndexOf("', err=");
+    if (b<0 || e<=b)
+        return false;
+    QString raw=msg.mid(b+5, e-b-5).trimmed();
+
+    // the outermost JSON object, which ends the text
+    QJsonObject args;
+    bool found=false;
+    for (int i=raw.indexOf('{'); i>=0 && !found; i=raw.indexOf('{', i+1))
+    {
+        int end=jsonValueEnd(raw, i);
+        if (end<0 || !raw.mid(end).trimmed().isEmpty())
+            continue;
+        auto d=QJsonDocument::fromJson(raw.mid(i, end-i).toUtf8());
+        if (d.isObject())
+        {
+            args=d.object();
+            found=true;
+        }
+    }
+    if (!found || args.isEmpty())
+        return false;
+
+    const ToolDefinition* match=nullptr;
+    for (const auto& t: tools)
+    {
+        auto props=t.inputSchema.value("properties").toObject();
+        bool ok=true;
+        for (auto it=args.begin(); it!=args.end() && ok; ++it)
+            ok=props.contains(it.key());
+        for (const auto& r: t.inputSchema.value("required").toArray())
+            ok = ok && args.contains(r.toString());
+        if (ok)
+        {
+            if (match)
+                return false; // ambiguous
+            match=&t;
+        }
+    }
+    if (!match)
+        return false;
+
+    call.name=match->name;
+    call.input=args;
+    return true;
 }
 
 
@@ -413,6 +611,31 @@ ModelPricing OpenAICompatBackend::pricing() const
 std::unique_ptr<StreamAccumulator> OpenAICompatBackend::createAccumulator() const
 {
     return std::make_unique<OpenAICompatStreamAccumulator>(tools_);
+}
+
+
+bool OpenAICompatBackend::recoverTurn(int httpStatus, const QByteArray& errorBody, TurnResult& result)
+{
+    if (httpStatus!=500 || tools_.isEmpty())
+        return false;
+
+    TextToolCall c;
+    if (!recoverToolCallFromError(errorBody, tools_, c))
+        return false;
+
+    static int n=0;
+    ToolCall tc;
+    tc.id=QString("call_recovered_%1").arg(++n);
+    tc.name=c.name;
+    tc.input=c.input;
+    tc.rawInput=QString::fromUtf8(QJsonDocument(c.input).toJson(QJsonDocument::Compact));
+
+    result.message.role=ChatMessage::Assistant;
+    result.message.providerId=id();
+    result.message.toolCalls.append(tc);
+    result.stopReason="tool_use";
+    result.model=cfg_.model;
+    return true;
 }
 
 

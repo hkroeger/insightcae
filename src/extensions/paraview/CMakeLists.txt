@@ -4,6 +4,7 @@ install_package_script(Paraview __init__.py)
 #install(files __init__.py destination share/insight/python/Insight/Paraview)
 copy_shared_files(paraview_addons paraview-addons
      regex_block_extractor.py
+     elno_elga_cell_average.py
 )
 
 if (MED_DIR)

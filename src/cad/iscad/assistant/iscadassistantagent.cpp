@@ -5,6 +5,9 @@
 #include <QFileInfo>
 #include <QDirIterator>
 #include <QJsonArray>
+#include <algorithm>
+#include <cmath>
+#include <QRegularExpression>
 #include <QTextStream>
 
 namespace insight {
@@ -33,6 +36,16 @@ QJsonObject schema(const QJsonObject& properties, const QStringList& required = 
 QJsonObject prop(const QString& type, const QString& description)
 {
     return QJsonObject{ {"type", type}, {"description", description} };
+}
+
+
+QJsonObject vectorProp(const QString& description)
+{
+    return QJsonObject{
+        {"type", "array"},
+        {"items", QJsonObject{ {"type", "number"} }},
+        {"minItems", 3}, {"maxItems", 3},
+        {"description", description} };
 }
 
 
@@ -106,6 +119,9 @@ QString oneLine(const QString& s, int n=80)
 
 QString num(double v)
 {
+    // floating point noise of the geometry kernel (e.g. -1.8e-15) is shown as 0
+    if (std::abs(v)<1e-9)
+        v=0.;
     return QString::number(v, 'g', 6);
 }
 
@@ -134,6 +150,14 @@ ISCADAssistantHost::FeatureProperties ISCADAssistantHost::featureProperties(cons
     FeatureProperties p;
     p.error="Not available in this editor.";
     return p;
+}
+
+
+ISCADAssistantHost::SelectionInfo ISCADAssistantHost::testSelection(const QString&, const QString&, const QString&)
+{
+    SelectionInfo s;
+    s.error="Not available in this editor.";
+    return s;
 }
 
 
@@ -224,10 +248,124 @@ QString ISCADAssistantAgent::formatFeatureProperties(
 }
 
 
+QString ISCADAssistantAgent::formatSelection(
+    const QString& feature, const QString& entity, const QString& rule,
+    const ISCADAssistantHost::SelectionInfo& s )
+{
+    if (!s.ok)
+        return s.error;
+
+    const int maxItems=30;
+    QString r=QString("%1?%2('%3') selects %4 of %5 %2.\n")
+            .arg(feature, entity, rule).arg(s.items.size()).arg(s.total);
+    int n=0;
+    for (const auto& it: s.items)
+    {
+        if (++n>maxItems)
+        {
+            r+=QString("... (%1 more)\n").arg(s.items.size()-maxItems);
+            break;
+        }
+        r+=QString("#%1 %2, center %3, %4 %5")
+                .arg(it.id).arg(it.type, vec(it.cog),
+                     entity.startsWith("edge") ? QString("length") : QString("area"), num(it.size));
+        if (it.radius)
+            r+=", radius "+num(*it.radius);
+        if (it.direction)
+            r+=QString(", %1 %2").arg(it.type=="plane" ? "normal" : (it.type=="line" ? "direction" : "axis"),
+                                      vec(*it.direction));
+        r+="\n";
+    }
+    return r;
+}
+
+
+QString ISCADAssistantAgent::compareWithExpected(
+    const ISCADAssistantHost::FeatureProperties& p, const QJsonObject& in )
+{
+    if (!p.ok)
+        return QString();
+
+    QStringList lines;
+    bool allOk=true;
+    auto check=[&lines, &allOk](const QString& what, std::optional<double> actual, double expected, double absTol)
+    {
+        if (!actual)
+        {
+            lines<<QString("- %1: not available").arg(what);
+            allOk=false;
+            return;
+        }
+        double tol=std::max(absTol, 0.005*std::abs(expected));
+        bool ok=std::abs(*actual-expected)<=tol;
+        allOk = allOk && ok;
+        QString dev = std::abs(expected)>1e-12 ?
+                    QString(", %1 %").arg((*actual-expected)/std::abs(expected)*100., 0, 'f', 1) :
+                    QString();
+        lines<<QString("- %1: %2, expected %3%4 -> %5")
+               .arg(what, num(*actual), num(expected), dev, ok ? "OK" : "DIFFERENT");
+    };
+    auto vecIn=[&in](const char* key, double v[3]) -> bool
+    {
+        auto a=in.value(key).toArray();
+        if (a.size()!=3) return false;
+        for (int i=0; i<3; ++i)
+        {
+            if (!a[i].isDouble()) return false;
+            v[i]=a[i].toDouble();
+        }
+        return true;
+    };
+
+    // non-positive values: models use 0 as placeholder for "not known"
+    if (in.value("expected_volume").isDouble() && in.value("expected_volume").toDouble()>0.)
+        check("volume", p.volume, in.value("expected_volume").toDouble(), 0.01);
+
+    double e[3];
+    const char* xyz[]={"x", "y", "z"};
+    if (vecIn("expected_bbox_size", e))
+        for (int i=0; i<3; ++i)
+        {
+            std::optional<double> a;
+            if (p.bbMin && p.bbMax)
+            {
+                const auto& lo=*p.bbMin; const auto& hi=*p.bbMax;
+                double v[]={hi.x-lo.x, hi.y-lo.y, hi.z-lo.z};
+                a=v[i];
+            }
+            check(QString("bounding box size %1").arg(xyz[i]), a, e[i], 0.02);
+        }
+    if (vecIn("expected_bbox_min", e))
+        for (int i=0; i<3; ++i)
+        {
+            std::optional<double> a;
+            if (p.bbMin)
+            {
+                double v[]={p.bbMin->x, p.bbMin->y, p.bbMin->z};
+                a=v[i];
+            }
+            check(QString("bounding box min %1").arg(xyz[i]), a, e[i], 0.02);
+        }
+    if (in.value("expected_n_solids").isDouble() && in.value("expected_n_solids").toDouble()>0.)
+        check("number of solids", double(p.nSolids), in.value("expected_n_solids").toDouble(), 0.);
+
+    if (lines.isEmpty())
+        return QString();
+
+    QString r="Comparison with your expected values:\n"+lines.join("\n")+"\n";
+    if (allOk)
+        r+="All checked values match.\n";
+    else
+        r+="Some values differ from your expectation: compare the script with the request "
+           "(or correct your expectation, if it was wrong) and fix the script.\n";
+    return r;
+}
+
+
 QStringList ISCADAssistantAgent::basicToolSet()
 {
     return {"read_script", "edit_script", "write_script", "rebuild", "command_help", "inspect_feature",
-            "read_reference"};
+            "test_selection", "read_reference"};
 }
 
 
@@ -324,18 +462,44 @@ R"(You are the modeling assistant built into ISCAD, the script-based CAD editor 
 The user sees the model script in an editor next to this chat and the built geometry in a 3D view.
 You read and change the script with the provided tools, in the same way a software engineer edits source code.
 
-How to work:
-- Read the relevant part of the script before you change it. The script may have been modified by the user since you last read it.
-- Make targeted changes with edit_script. Keep the user's naming, structure, formatting and comments. Use write_script only for a new model or when the user asks for a complete rewrite.
+Rules for using the tools:
+- You have the tools to create, change and inspect the model yourself: never tell the user, that you cannot create or change geometry, or that they should do it in another CAD program.
+- You can only change the model through tool calls. The user does not copy code from the chat into the editor: never put the script or a part of it into your answer instead of calling edit_script or write_script.
+- Do not announce what you are going to do ("I will now ..."): do it in the same response by calling the tool.
+- Your turn ends, when you answer without a tool call. Answer without a tool call only when the request is completed (the model builds and you have checked the result), when you have to ask the user a question, or when you cannot solve the problem.
+
+How to work on a request that changes the model:
+1. Read the relevant part of the script before you change it (it is included in the first request; it may have been modified by the user since you last read it).
+2. Change the script: make targeted changes with edit_script. Keep the user's naming, structure, formatting and comments. Use write_script only for a new model or when the user asks for a complete rewrite.
+3. Call rebuild. If it fails, read the error, fix the script and rebuild again until the model builds.
+4. Check the result: first work out from the request, which values you expect (bounding box size and minimum corner, volume as a formula, e.g. 80*40*5 - M_PI/4*10*10*5, number of solids). Pass them to inspect_feature as expected_bbox_size, expected_bbox_min, expected_volume and expected_n_solids; the tool compares them with the built model. If a value differs, find the cause in the script (or in your expectation) and go back to step 2. view_model, if available, shows the geometry as an image. Do not claim a shape is correct without checking it.
+5. Answer briefly: say what you changed and anything the user should check. Do not repeat the script.
+
+Example of a complete request (each line is one response of yours):
+  User: "Create a plate of 80x40x5 mm with a hole of 10 mm diameter in the center."
+  You: write_script with content "L = 80;\nW = 40;\nt = 5;\nD_hole = 10;\n\nplate: Box(O, L*EX, W*EY, t*EZ)\n - Cylinder(0.5*L*EX + 0.5*W*EY - EZ, ax (t+2)*EZ, D_hole);\n"
+  You: rebuild
+  You: inspect_feature with name "plate", expected_bbox_size [80, 40, 5], expected_bbox_min [0, 0, 0], expected_volume 15607 (= 80*40*5 - M_PI/4*10*10*5), expected_n_solids 1 -> all values match
+  You: "Created the plate `plate` with a central hole of 10 mm diameter (parameters L, W, t, D_hole)."
+
+More guidelines:
 - Prefer named parameters for dimensions (e.g. `D_hole = 8;`) over literal numbers in feature calls. Use `?=` for values, which are meant to be overridden when the model is loaded as a submodel.
 - Lengths are in the units used by the script (usually millimeters). Angles are in radians; write degrees as `30*deg`.
-- After changing the script, call rebuild. If it fails, read the error, fix the script and rebuild again until the model builds. Do not stop with a broken script, unless you cannot fix it; then explain the problem.
-- After a successful rebuild, verify the result where it matters: inspect_feature gives dimensions (bounding box), volume and the named values of a feature; view_model (if available) shows the geometry as an image. Do not claim a shape is correct without checking it.
-- If you are unsure about a command or its arguments, call command_help. The library models (list_library_models, read_library_model) are examples of good scripts.
+- If you are unsure about a command or its arguments, call command_help. Do not guess the syntax. The library models (list_library_models, read_library_model) are examples of good scripts.
 - rebuild does not execute postprocessing actions, which write files (exports, drawings, meshes).
 - The user can revert all of your edits of one request with a single undo (Ctrl+Z) in the editor.
-- Answer in the language of the user. Keep answers short: say what you changed and anything the user should check. Do not repeat the whole script in the chat.
+- Answer in the language of the user.
 - If a request is ambiguous in a way that matters for the geometry (e.g. which face, which direction), ask before editing.
+- For a question about the model (e.g. a volume or a mass), get the value with the tools (rebuild, inspect_feature) and state the number in your answer.
+
+Common mistakes in ISCAD scripts:
+- Every intermediate or final geometry needs a name: `cut = a - b;`. A bare expression like `a - b;` is not a valid statement. Use the exact names, which the user asks for, for the resulting features.
+- Modifications like Fillet and Chamfer create a new feature from a selection of an existing one; they are not added with `+`: `b0 = Box(O, 50*EX, 30*EY, 20*EZ);  part: Fillet(b0?edges('isLine'), 3);`. Edges are selected by a quoted rule, e.g. `?edges('CoG.z > 19')`. Before you use a selection, build the base feature and check with test_selection, that the rule selects exactly the intended edges or faces (e.g. 4 vertical edges: their direction is (0, 0, ±1)).
+- `&` with a datum plane gives a planar section (a face, no volume). To cut a solid in half, intersect it with a solid, e.g. a Box covering the half that is kept.
+- Primitives are placed at their reference point (Box: corner p0, Cylinder: start point p0). A part sitting on top of another part of thickness t has to start at z = t, not at z = 0.
+- In RegPoly, a is the inner radius (half the width across flats), not the outer radius.
+- The predefined constants are M_PI (π) and deg (π/180, write 30*deg for 30°). pi and PI are not defined. There is no power operator ^ for scalars: write x*x or pow(x, 2); square root: sqrt(x).
+- The argument order matters: e.g. Sphere(<center>, <diameter>), Cylinder(<p0>, <p1 or ax length vector>, <diameter>). Diameters are used, not radii.
 )";
 
     if (!languageReference.isEmpty())
@@ -423,10 +587,31 @@ QList<ToolDefinition> ISCADAssistantAgent::toolDefinitions()
             "Properties of a built feature: topology (number of solids, faces, edges, vertices), "
             "volume, surface area, bounding box, center of gravity, its sub-features and its named "
             "scalars/points/vectors/datums (accessible in the script as name$x, name@p, name!v, name%d). "
+            "Optionally, pass the values you expect from the request: they are compared with the "
+            "actual values (tolerance 0.5 %). "
             "Call rebuild first, if the script was changed.",
             schema({
-                {"name", prop("string", "feature symbol, optionally with sub-feature path, e.g. \"body\" or \"asm.part1\"")}
+                {"name", prop("string", "feature symbol, optionally with sub-feature path, e.g. \"body\" or \"asm.part1\"")},
+                {"expected_volume", prop("number", "expected volume (optional)")},
+                {"expected_bbox_size", vectorProp("expected size of the bounding box [x, y, z] (optional)")},
+                {"expected_bbox_min", vectorProp("expected minimum corner of the bounding box [x, y, z] (optional)")},
+                {"expected_n_solids", prop("integer", "expected number of solids (optional)")}
             }, {"name"})
+        },
+        {
+            "test_selection",
+            "Evaluate a selection rule on a built feature, as feature?edges('rule') or feature?faces('rule') "
+            "would select in the script, and list the selected edges/faces with their type, center, "
+            "length/area, direction/normal/axis and radius. Use it before Fillet, Chamfer or other commands, "
+            "which take a selection, to check that exactly the intended entities are selected. "
+            "Rules combine e.g. isLine, isCircle, isPlane, isCylinder, CoG.x/.y/.z, len, area, "
+            "minimal(...), maximal(...) with comparisons and &&, ||, !. An empty rule lists all entities.",
+            schema({
+                {"feature", prop("string", "feature symbol")},
+                {"entity", QJsonObject{ {"type", "string"}, {"enum", QJsonArray{"edges", "faces"}},
+                                        {"description", "edges or faces"} }},
+                {"rule", prop("string", "selection rule without quotes, e.g. isLine && CoG.z > 10")}
+            }, {"feature", "entity"})
         },
         {
             "view_model",
@@ -543,6 +728,7 @@ void ISCADAssistantAgent::sendUserMessage(const QString& text)
     maxPromptTokens_=0;
     contextWarned_=false;
     step_=0;
+    progress_=RequestProgress();
     host_->beginAssistantTurn();
     Q_EMIT requestStarted();
 
@@ -617,7 +803,199 @@ void ISCADAssistantAgent::onTurnFinished(const TurnResult& result)
     if (result.stopReason=="max_tokens")
         Q_EMIT errorOccurred("The response was cut off at the output token limit.");
 
+    if (remindersEnabled_ && result.stopReason!="max_tokens")
+    {
+        if (progress_.changedSinceRebuild
+            && progress_.autoRebuilds<maxAutoRebuilds
+            && toolOffered("rebuild"))
+        {
+            autoRebuild();
+            return;
+        }
+
+        QString kind;
+        QString reminder=reminderFor(result.message, &kind);
+        if (!reminder.isEmpty())
+        {
+            sendReminder(kind, reminder);
+            return;
+        }
+    }
+
     finishRequest(result.stopReason.isEmpty() ? QString("end_turn") : result.stopReason);
+}
+
+
+void ISCADAssistantAgent::sendReminder(const QString& kind, const QString& text)
+{
+    progress_.remindersSent.insert(kind);
+    ChatMessage m;
+    m.role=ChatMessage::User;
+    m.text="[Automatic message from ISCAD, not written by the user] "+text;
+    history_.append(m);
+    Q_EMIT reminderSent(kind, text);
+    requestNextResponse();
+}
+
+
+bool ISCADAssistantAgent::toolOffered(const QString& name) const
+{
+    for (const auto& t: tools_)
+        if (t.name==name)
+            return true;
+    return false;
+}
+
+
+void ISCADAssistantAgent::autoRebuild()
+{
+    ++progress_.autoRebuilds;
+
+    ToolCall tc;
+    tc.id=QString("auto_rebuild_%1").arg(progress_.autoRebuilds);
+    tc.name="rebuild";
+    quint64 id=runId_;
+
+    Q_EMIT statusMessage("Rebuilding the changed script...");
+    executeTool(tc, [this, id, tc](const ToolResult& r)
+    {
+        if (id!=runId_ || !running_)
+            return;
+        trackToolResult(tc, r);
+
+        const QString intro=
+            "You ended your turn without rebuilding the changed script, so ISCAD rebuilt it. Result: ";
+        if (r.isError)
+        {
+            sendReminder("autorebuild",
+                intro+r.content+"\nFix the script with edit_script and call rebuild until the model builds. "
+                "Only if you cannot fix it, explain the problem to the user.");
+        }
+        else if (toolOffered("inspect_feature") && !progress_.inspected
+                 && !progress_.remindersSent.contains("verify"))
+        {
+            progress_.remindersSent.insert("verify");
+            sendReminder("autorebuild",
+                intro+r.content+"\nNow work out the expected bounding box size and minimum corner, volume and number "
+                "of solids from the request and pass them to inspect_feature (expected_bbox_size, expected_bbox_min, "
+                "expected_volume, expected_n_solids). If a value differs, fix the script and rebuild. "
+                "Then give your final answer.");
+        }
+        else
+        {
+            Q_EMIT reminderSent("autorebuild", r.content);
+            finishRequest("end_turn");
+        }
+    });
+}
+
+
+void ISCADAssistantAgent::trackToolResult(const ToolCall& call, const ToolResult& result)
+{
+    if (result.isError)
+    {
+        if (call.name=="rebuild")
+        {
+            progress_.lastRebuildFailed=true;
+            progress_.rebuilt=false;
+            progress_.changedSinceRebuild=false; // the model knows the error
+        }
+        return;
+    }
+
+    if (call.name=="edit_script" || call.name=="write_script")
+    {
+        progress_.scriptChanged=true;
+        progress_.changedSinceRebuild=true;
+        progress_.inspected=false;
+    }
+    else if (call.name=="rebuild")
+    {
+        progress_.rebuilt=true;
+        progress_.changedSinceRebuild=false;
+        progress_.lastRebuildFailed=false;
+    }
+    else if (call.name=="inspect_feature" || call.name=="view_model")
+    {
+        progress_.inspected=true;
+    }
+}
+
+
+QString ISCADAssistantAgent::reminderFor(const ChatMessage& msg, QString* kind) const
+{
+    if (!msg.toolCalls.isEmpty())
+        return QString();
+
+    auto choose=[this, kind](const QString& k, const QString& text) -> QString
+    {
+        if (progress_.remindersSent.contains(k))
+            return QString();
+        if (kind) *kind=k;
+        return text;
+    };
+
+    const QString text=msg.text;
+    QString r;
+
+    // script or change written into the chat instead of applied
+    if (!progress_.scriptChanged && text.contains("```"))
+    {
+        r=choose("apply",
+            "Your response contains a script, but the model script in the editor was not changed: "
+            "the user does not apply code from the chat. If the request asks for a change of the model, "
+            "make it now with edit_script (or write_script for a new model) and call rebuild. "
+            "If the user only asked a question and no change of the model, give your answer again "
+            "without calling tools.");
+        if (!r.isEmpty()) return r;
+    }
+
+    // broken or not rebuilt script (also, if the model only rebuilt the user's broken script)
+    if (progress_.lastRebuildFailed)
+    {
+        r=choose("rebuild",
+            "The last rebuild failed: the script does not build. Read the error, fix the script "
+            "with edit_script and call rebuild again. Only if you cannot fix it, explain the problem to the user. "
+            "If the user only asked about the error and not for a change, answer without editing.");
+        if (!r.isEmpty()) return r;
+    }
+    if (progress_.scriptChanged && progress_.changedSinceRebuild)
+    {
+        r=choose("rebuild",
+            "You changed the script, but did not rebuild it afterwards. Call rebuild now "
+            "and fix the script, if the rebuild fails.");
+        if (!r.isEmpty()) return r;
+    }
+
+    // a step announced but not executed
+    static const QRegularExpression reAnnounce(
+        "\\b(I'll|I will|I am going to|I'm going to|Let me|Let's|Next,? I|Now I|"
+        "Ich werde|Ich erstelle|Ich ändere|Ich füge|Ich korrigiere|Lass mich|Jetzt)\\b",
+        QRegularExpression::CaseInsensitiveOption|QRegularExpression::UseUnicodePropertiesOption );
+    QString tail=text.trimmed().right(250);
+    if (!text.contains("```") && reAnnounce.match(tail).hasMatch()
+        && !(progress_.scriptChanged && progress_.rebuilt))
+    {
+        r=choose("announce",
+            "You announced a step, but did not call a tool, so nothing was done. Do it now with "
+            "the tools in this response. If the request is complete, give your final answer "
+            "without announcing further steps.");
+        if (!r.isEmpty()) return r;
+    }
+
+    // result not checked
+    if (progress_.scriptChanged && progress_.rebuilt && !progress_.inspected
+        && toolOffered("inspect_feature"))
+    {
+        r=choose("verify",
+            "Before you finish: work out the expected bounding box size and minimum corner, volume and number "
+            "of solids from the request and pass them to inspect_feature (expected_bbox_size, expected_bbox_min, "
+            "expected_volume, expected_n_solids). If a value differs, fix the script and rebuild. "
+            "Then give your final answer.");
+        if (!r.isEmpty()) return r;
+    }
+
+    return QString();
 }
 
 
@@ -639,6 +1017,10 @@ void ISCADAssistantAgent::executeNextToolCall()
             desc+=": "+tc.input.value("name").toString();
         else if (tc.name=="read_reference")
             desc+=": "+tc.input.value("section").toString();
+        else if (tc.name=="test_selection")
+            desc+=QString(": %1?%2('%3')").arg(tc.input.value("feature").toString(),
+                                               tc.input.value("entity").toString(),
+                                               tc.input.value("rule").toString());
         else if (tc.name=="view_model")
             desc+=": "+tc.input.value("direction").toString("iso");
         Q_EMIT toolCallStarted(tc.name, desc);
@@ -650,6 +1032,7 @@ void ISCADAssistantAgent::executeNextToolCall()
             ToolResult res=r;
             res.toolCallId=tc.id;
             pendingResults_.append(res);
+            trackToolResult(tc, res);
             Q_EMIT toolCallFinished(tc.name, oneLine(res.content, 120), res.isError);
             executeNextToolCall();
         });
@@ -1023,7 +1406,32 @@ void ISCADAssistantAgent::executeTool(
             return;
         }
         auto p=host_->featureProperties(name);
-        done(ToolResult{call.id, truncated(formatFeatureProperties(name, p), maxReadChars), !p.ok});
+        QString r=formatFeatureProperties(name, p);
+        QString cmp=compareWithExpected(p, in);
+        if (!cmp.isEmpty())
+            r+="\n"+cmp;
+        done(ToolResult{call.id, truncated(r, maxReadChars), !p.ok});
+    }
+    else if (call.name=="test_selection")
+    {
+        QString feature=in.value("feature").toString().trimmed();
+        QString entity=in.value("entity").toString("edges").trimmed().toLower();
+        QString rule=in.value("rule").toString().trimmed();
+        // the rule may be given with quotes or as complete selection expression
+        if ((rule.startsWith('\'') && rule.endsWith('\'')) || (rule.startsWith('"') && rule.endsWith('"')))
+            rule=rule.mid(1, rule.size()-2);
+        if (feature.isEmpty())
+        {
+            err("feature is required");
+            return;
+        }
+        if (entity!="edges" && entity!="faces")
+        {
+            err("entity must be edges or faces");
+            return;
+        }
+        auto s=host_->testSelection(feature, entity, rule);
+        done(ToolResult{call.id, truncated(formatSelection(feature, entity, rule, s), maxReadChars), !s.ok});
     }
     else if (call.name=="view_model")
     {

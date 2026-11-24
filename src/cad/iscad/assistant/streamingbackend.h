@@ -117,6 +117,13 @@ protected:
     virtual bool alternativeRequest(int httpStatus, const QByteArray& errorBody, QByteArray& requestBody);
 
     /**
+     * called on an HTTP error before alternativeRequest: if the response can be recovered
+     * from the error body (e.g. a tool call, which the server failed to parse), fill result
+     * and return true. The turn then finishes with this result.
+     */
+    virtual bool recoverTurn(int httpStatus, const QByteArray& errorBody, TurnResult& result);
+
+    /**
      * start a request. Exactly one of turnFinished or turnFailed is emitted afterwards
      */
     void startTurn(const QNetworkRequest& request, const QByteArray& body);

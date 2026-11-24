@@ -156,8 +156,9 @@ FeatureFilterExprParser::FeatureFilterExprParser(
 
     r_filter =  r_filter_or.alias();
 
+    // right-recursive: chains like a || b || c and a && b && c
     r_filter_or =
-        ( r_filter_and >> lit("||") > r_filter_and )
+        ( r_filter_and >> lit("||") > r_filter_or )
             [ _val = phx::bind(
                 &OR::create<FilterArg,FilterArg>, qi::_1, qi::_2) ]
         | r_filter_and
@@ -166,7 +167,7 @@ FeatureFilterExprParser::FeatureFilterExprParser(
     r_filter_or.name("or");
 
     r_filter_and =
-        ( r_filter_primary >> lit("&&") > r_filter_primary )
+        ( r_filter_primary >> lit("&&") > r_filter_and )
             [ _val = phx::bind(
                 &AND::create<FilterArg,FilterArg>, qi::_1, qi::_2) ]
         | r_filter_primary

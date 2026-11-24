@@ -143,9 +143,47 @@ public:
     };
 
     /**
+     * the edges or faces of a built feature, which are selected by a selection rule
+     */
+    struct SelectionInfo
+    {
+        bool ok = false;
+        QString error;
+
+        /**
+         * number of all edges/faces of the feature
+         */
+        int total = 0;
+
+        struct Item
+        {
+            int id = 0;          ///< number of the entity in the feature (1-based)
+            QString type;        ///< e.g. line, circle, plane, cylinder
+            Vec3 cog;            ///< center of the edge/face
+            double size = 0;     ///< length of an edge, area of a face
+            std::optional<Vec3> direction;  ///< direction of a line, normal of a plane, axis of a circle/cylinder
+            std::optional<double> radius;   ///< circle, cylinder, sphere
+        };
+
+        /**
+         * the selected entities (all of them, the caller may truncate)
+         */
+        QList<Item> items;
+    };
+
+    /**
      * the symbols of the model as parsed/built by the last rebuild
      */
     virtual SymbolTable symbols();
+
+    /**
+     * evaluate a selection rule on a built feature, like name?edges('rule') in the script
+     * @param entity
+     * "edges" or "faces"
+     * @param rule
+     * selection rule, e.g. "isLine && CoG.z > 10" (empty: all)
+     */
+    virtual SelectionInfo testSelection(const QString& feature, const QString& entity, const QString& rule);
 
     /**
      * properties of a built feature

@@ -103,13 +103,26 @@ struct TextToolCall
 
 
 /**
- * extracts tool calls in the XML format of Qwen3-Coder from text:
+ * extracts tool calls, which the model wrote as text, in the XML format of Qwen3-Coder:
  * <tool_call><function=NAME><parameter=P>value</parameter>...</function></tool_call>.
  * Some local servers (e.g. Ollama) fail to recognize them, if the model omits a tag.
  * The parameter values are converted according to the input schemas of the tools.
+ * Without XML calls, JSON calls of known tools are extracted instead (Mistral/Devstral style,
+ * often without the [TOOL_CALLS] token): [{"name": "...", "arguments": {...}}, ...];
+ * string arguments, which were escaped twice (literal \\n in a single line), are unescaped.
  * Returns the extracted calls; the calls and stray tool_call tags are removed from text.
  */
 QList<TextToolCall> extractTextToolCalls(QString& text, const QList<ToolDefinition>& tools);
+
+
+/**
+ * recovers a tool call from the error message of a server, which failed to parse it
+ * (Ollama with gpt-oss: HTTP 500 "error parsing tool call: raw='<reasoning>{...arguments...}', err=...").
+ * The arguments are the JSON object at the end of raw; the tool is identified by them:
+ * all required parameters present, no unknown parameter, and exactly one tool matches.
+ * Returns false, if no call could be recovered unambiguously.
+ */
+bool recoverToolCallFromError(const QByteArray& errorBody, const QList<ToolDefinition>& tools, TextToolCall& call);
 
 
 /**
@@ -147,6 +160,7 @@ protected:
      * returns the raw text and the tool calls are extracted from it.
      */
     bool alternativeRequest(int httpStatus, const QByteArray& errorBody, QByteArray& requestBody) override;
+    bool recoverTurn(int httpStatus, const QByteArray& errorBody, TurnResult& result) override;
 
 public:
     OpenAICompatBackend(const OpenAICompatConfig& cfg, QObject* parent=nullptr);

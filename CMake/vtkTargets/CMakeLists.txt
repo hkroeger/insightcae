@@ -84,6 +84,7 @@ if (EXISTS "${VTKDICOM_SOURCE_DIR}/CMakeLists.txt")
          -DVTK_DIR=${VTK_DIR}
          ${VTKDICOM_PYARGS}
          -DVTK_VERSIONED_INSTALL=OFF
+         -DDICOM_VERSIONED_INSTALL=OFF # defaults to ON and overrides the above: headers would go to include/vtk-<version>
          -DDICOM_CUSTOM_LIBRARY_SUFFIX=pvis
          -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
          -DCMAKE_INSTALL_LIBDIR=lib
@@ -92,7 +93,7 @@ if (EXISTS "${VTKDICOM_SOURCE_DIR}/CMakeLists.txt")
     ExternalProject_Get_Property( vtkdicom INSTALL_DIR )
 
     list(APPEND LIBS ${INSTALL_DIR}/lib/${VTKDICOM_LIBNAME})
-    list(APPEND INCS $<BUILD_INTERFACE:${INSTALL_DIR}/include>)
+    list(APPEND INCS $<BUILD_INTERFACE:${INSTALL_DIR}/include/vtk>)
 
     if (WIN32)
       install(DIRECTORY ${INSTALL_DIR}/bin/

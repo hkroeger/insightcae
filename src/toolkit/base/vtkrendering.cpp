@@ -1432,6 +1432,19 @@ MultiBlockDataSetExtractor::findObjectsBelowNode(
 }
 
 
+const std::string MultiBlockDataSetExtractor::PatchesBlockLabel{
+#if VTK_MAJOR_VERSION<9
+"Patches"
+#else
+"boundary"
+#endif
+};
+
+const std::string MultiBlockDataSetExtractor::InternalMeshBlockLabel{
+"internalMesh"
+};
+
+
 void MultiBlockDataSetExtractor::generateIndexMap()
 {
     CurrentExceptionContext ex("generating flat index list of vtkMultiBlockDataSet");
@@ -2120,7 +2133,7 @@ vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMCaseScene::internalMeshFil
 {
   // auto internal = extractBlocks(
   //     MultiBlockDataSetExtractor(ofcase_->GetOutput()).flatIndices(
-  //         {"internalMesh"} ));
+  //         {MultiBlockDataSetExtractor::InternalMeshBlockLabel} ));
 
   // auto af = vtkSmartPointer<vtkCompositeDataToUnstructuredGridFilter>::New();
   // af->AddInputConnection(internal->GetOutputPort());
@@ -2160,7 +2173,8 @@ vtkPolyData* OpenFOAMCaseScene::patch(const std::string& name) const
   for (vtkIdType i=0; i<oo->GetNumberOfBlocks(); i++)
   {
     auto md=oo->GetMetaData(i);
-    if ( std::string(md->Get(vtkCompositeDataSet::NAME()))=="Patches" )
+    if ( std::string(md->Get(vtkCompositeDataSet::NAME())) ==
+        MultiBlockDataSetExtractor::PatchesBlockLabel )
     {
       auto pm = vtkMultiBlockDataSet::SafeDownCast(oo->GetBlock(i));
       for (vtkIdType j=0; j<pm->GetNumberOfBlocks(); j++)
@@ -2184,7 +2198,7 @@ vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMCaseScene::patchesFilter(
 
   // auto patches = extractBlock(
   //     MultiBlockDataSetExtractor(ofcase_->GetOutput()).flatIndices(
-  //         { "Patches", namePattern } ));
+  //         { MultiBlockDataSetExtractor::PatchesBlockLabel, namePattern } ));
 
   // auto pf = vtkSmartPointer<vtkCompositeDataToUnstructuredGridFilter>::New();
   // pf->AddInputConnection(patches->GetOutputPort());
@@ -2600,7 +2614,10 @@ extractBlocks(vtkAlgorithmOutput *input, const std::vector<std::string>& groupNa
 vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMPatches(
     vtkAlgorithmOutput *input, const std::string& namePattern)
 {
-    return extractBlocks(input, { "Patches", namePattern } );
+    return extractBlocks(
+        input,
+        std::vector<std::string>{
+            MultiBlockDataSetExtractor::PatchesBlockLabel, namePattern } );
 }
 
 vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMPatch(
@@ -2612,7 +2629,7 @@ vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMPatch(
 vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMInternalMesh(
     vtkAlgorithmOutput *input )
 {
-    return extractBlocks(input, {"internalMesh"} );
+    return extractBlocks(input, {MultiBlockDataSetExtractor::InternalMeshBlockLabel} );
 }
 
 

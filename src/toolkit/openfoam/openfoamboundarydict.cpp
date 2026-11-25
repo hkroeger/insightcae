@@ -1,6 +1,6 @@
 #include "openfoamboundarydict.h"
 
-#include "boost/regex/v4/regex_match.hpp"
+#include "boost/regex.hpp"
 #include "boost/spirit/include/qi.hpp"
 #include "boost/spirit/repository/include/qi_confix.hpp"
 #include <boost/spirit/include/qi_eol.hpp>

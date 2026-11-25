@@ -80,7 +80,7 @@ SineWave::SineWave(ScalarPtr l, ScalarPtr A )
 void SineWave::build()
 {
     int np=20;
-    Handle_TColgp_HArray1OfPnt pts_col = new TColgp_HArray1OfPnt( 1, np );
+    Handle(TColgp_HArray1OfPnt) pts_col = new TColgp_HArray1OfPnt( 1, np );
     for ( int j=0; j<np; j++ ) {
         double x=double(j)/double(np-1);
         arma::mat pi=vec3(l_->value()*x, A_->value()*::sin(2.*M_PI*x), 0. );
@@ -94,7 +94,7 @@ void SineWave::build()
 //        splbuilder.Load(to_Vec(tan0_->value()), to_Vec(tan1_->value()));
 //    }
     splbuilder.Perform();
-    Handle_Geom_BSplineCurve crv=splbuilder.Curve();
+    Handle(Geom_BSplineCurve) crv=splbuilder.Curve();
     setShape ( BRepBuilderAPI_MakeEdge ( crv, crv->FirstParameter(), crv->LastParameter() ) );
 }
 

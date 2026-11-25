@@ -66,7 +66,7 @@ class TOOLKIT_GUI_EXPORT QVectorVariableItem
   arma::mat value_;
     
 protected:
-  virtual Handle_AIS_InteractiveObject createAIS(AIS_InteractiveContext& context);
+  virtual Handle(AIS_InteractiveObject) createAIS(AIS_InteractiveContext& context);
   
 public:
   QVectorVariableItem

@@ -11,12 +11,12 @@ add_executable(isofPlotTabular
     isofplottabularwindow.ui plotwidget.ui ${isofPlotTabular_RCCS}
 )
 
-find_package(Qt5Charts CONFIG REQUIRED)
+find_package(Qt6 CONFIG REQUIRED COMPONENTS Charts)
 target_enable_qt(isofPlotTabular)
 target_link_libraries(isofPlotTabular
- toolkit_gui Qt5::Widgets Qt5::Charts
+ toolkit_gui Qt6::Widgets Qt6::Charts
 )
-linkToolkitVtk(isofPlotTabular Onscreen)
+target_link_libraries(isofPlotTabular toolkit)
 target_include_directories(isofPlotTabular
   PUBLIC ${QT_INCLUDES}
   PUBLIC ${CMAKE_CURRENT_BINARY_DIR}

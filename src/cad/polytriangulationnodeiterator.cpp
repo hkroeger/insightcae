@@ -1,4 +1,5 @@
 #include "polytriangulationnodeiterator.h"
+#include "Standard_Version.hxx"
 
 namespace insight {
 namespace OCC {
@@ -20,7 +21,7 @@ PolyTriangulationNodeIterator::PolyTriangulationNodeIterator()
 {}
 
 PolyTriangulationNodeIterator::PolyTriangulationNodeIterator(
-        Handle_Poly_Triangulation pt,
+        Handle(Poly_Triangulation) pt,
         gp_XYZ coordScale,
         Standard_Integer i )
     : pt_(pt), i_(i),

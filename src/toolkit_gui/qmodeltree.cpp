@@ -109,7 +109,7 @@ bool QDisplayableModelTreeItem::isHidden() const
     return (checkState(COL_VIS) == Qt::Unchecked);
 }
 
-Handle_AIS_InteractiveObject QDisplayableModelTreeItem::ais(AIS_InteractiveContext& context)
+Handle(AIS_InteractiveObject) QDisplayableModelTreeItem::ais(AIS_InteractiveContext& context)
 {
   insight::CurrentExceptionContext ec("get AIS interactive object");
   if (ais_.IsNull())
@@ -119,7 +119,7 @@ Handle_AIS_InteractiveObject QDisplayableModelTreeItem::ais(AIS_InteractiveConte
   return ais_;
 }
 
-Handle_AIS_InteractiveObject QDisplayableModelTreeItem::existingAis() const
+Handle(AIS_InteractiveObject) QDisplayableModelTreeItem::existingAis() const
 {
   insight::assertion( !ais_.IsNull(), "Internal error: The interactive representation is not existing yet!");
   return ais_;

@@ -82,7 +82,7 @@ AvailableCaseElementsModel::AvailableCaseElementsModel(QObject *parent)
     std::string elemName = i->first;
     std::string category = insight::OpenFOAMCaseElement::categoryFor (elemName);
     QStringList path = QString::fromStdString(category)
-                        .split ( "/", QString::SkipEmptyParts );
+                        .split ( "/", Qt::SkipEmptyParts );
 
 //    std::cout<<category<<" "<<elemName<<std::endl;
 

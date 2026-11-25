@@ -99,7 +99,7 @@ std::vector<double> resampleEdge (const TopoDS_Edge& edge, const std::vector<dou
 {
     double s;//, s0, s1;
     gp_Pnt p0, p1;
-    //Handle_Geom_Curve c0 = BRep_Tool::Curve(edge, s0, s1);
+    //Handle(Geom_Curve) c0 = BRep_Tool::Curve(edge, s0, s1);
     std::vector<double> uOut;
     if (c0Res < 1){
         c0Res = lIn.size()*2;
@@ -139,13 +139,13 @@ gp_Pnt edgeAt(const TopoDS_Edge& edge, double t)
     //  if (vertexList.Extent()>0){
 
     double start, end;
-    Handle_Geom_Curve c0 = BRep_Tool::Curve(edge, start, end);
+    Handle(Geom_Curve) c0 = BRep_Tool::Curve(edge, start, end);
 
     if (edgeLength(edge)>0){
         t = std::max(t,0.);
         t = std::min(t,1.);
         double start, end;
-        Handle_Geom_Curve c = BRep_Tool::Curve(edge, start, end);
+        Handle(Geom_Curve) c = BRep_Tool::Curve(edge, start, end);
         if (edge.Orientation()==TopAbs_REVERSED){
             t = 1.-t;
         }

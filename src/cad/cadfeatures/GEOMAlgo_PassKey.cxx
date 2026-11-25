@@ -29,7 +29,7 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <TColStd_ListIteratorOfListOfInteger.hxx>
+#include <TColStd_ListOfInteger.hxx>
 #include <TColStd_ListOfInteger.hxx>
 
 #ifdef WIN32
@@ -210,9 +210,9 @@ static
 //function : HashCode
 //purpose  :
 //=======================================================================
-  Standard_Integer GEOMAlgo_PassKey::HashCode(const Standard_Integer aUpper) const
+  std::size_t GEOMAlgo_PassKey::HashCode() const
 {
-  return ::HashCode(mySum, aUpper);
+  return std::hash<Standard_Integer>{}(mySum);
 }
 //=======================================================================
 //function : Dump

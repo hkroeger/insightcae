@@ -66,7 +66,6 @@
 #include "vtkCellType.h"
 #include "vtkCellArray.h"
 #include "vtkDoubleArray.h"
-#include "vtkConfigure.h"
 #include "vtkMultiProcessController.h"
 #include "vtkCommunicator.h"
 
@@ -81,6 +80,7 @@
 #include <list>
 #include <set>
 #include <algorithm>
+#include <iostream>
 
 #undef DBGOUT
 
@@ -2783,7 +2783,7 @@ void vtkMedReader::CreateVTKFieldOnSupport(vtkMedFieldOnProfile* fop,
   for(int comp=0; comp<field->GetNumberOfComponent(); comp++)
     {
     vtkfield.DataArray->SetComponentName(comp, vtkMedUtilities::SimplifyName(
-        field->GetComponentName()->GetValue(comp)).c_str());
+        field->GetComponentName()->GetValue(comp).c_str()).c_str());
     }
 
   bool createOffsets=false;

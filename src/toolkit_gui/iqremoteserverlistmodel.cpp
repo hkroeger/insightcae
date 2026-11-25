@@ -38,8 +38,8 @@ QVariant IQRemoteServerListModel::headerData(int section, Qt::Orientation orient
   {
     switch (section)
     {
-      case NameColumn: return _("Server Label");
-      case StatusColumn: return _("Status");
+      case NameColumn: return QString(_("Server Label"));
+      case StatusColumn: return QString(_("Status"));
     }
   }
   return QVariant();
@@ -90,7 +90,7 @@ QVariant IQRemoteServerListModel::data(const QModelIndex &index, int role) const
             if (s==status_.end() || !s->second.online)
             {
                 if (role==Qt::DecorationRole) return IQRemoteServerStatus::icon(State::Unknown);
-                if (role==Qt::DisplayRole) return _("checking...");
+                if (role==Qt::DisplayRole) return QString(_("checking..."));
             }
             else if (!*s->second.online)
             {
@@ -98,9 +98,9 @@ QVariant IQRemoteServerListModel::data(const QModelIndex &index, int role) const
                 if (role==Qt::DisplayRole || role==Qt::ToolTipRole)
                 {
                     if (const auto& ex = s->second.exists)
-                        return *ex ? _("not reachable (instance exists)")
-                                   : _("instance does not exist");
-                    return _("not reachable");
+                        return QString( *ex ? _("not reachable (instance exists)")
+                                            : _("instance does not exist") );
+                    return QString(_("not reachable"));
                 }
             }
             else if (const auto& l = s->second.load)
@@ -115,7 +115,7 @@ QVariant IQRemoteServerListModel::data(const QModelIndex &index, int role) const
             else
             {
                 if (role==Qt::DecorationRole) return IQRemoteServerStatus::icon(State::Online);
-                if (role==Qt::DisplayRole || role==Qt::ToolTipRole) return _("online");
+                if (role==Qt::DisplayRole || role==Qt::ToolTipRole) return QString(_("online"));
             }
             return QVariant();
         }

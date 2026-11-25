@@ -60,7 +60,7 @@ public:
   void build() override;
 
   void write(std::ostream&) const override;
-//  virtual Handle_AIS_InteractiveObject createAISRepr() const;
+//  virtual Handle(AIS_InteractiveObject) createAISRepr() const;
 
   void operator=(const Distance& other);
 

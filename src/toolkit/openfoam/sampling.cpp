@@ -1,3 +1,4 @@
+#include <iostream>
 #include "sampling.h"
 
 #include "base/exception.h"
@@ -365,7 +366,7 @@ arma::mat circumferentialAveragedUniformLine::readSamples
 
         t = Ri * t * Ri.t();
         double symm=fabs(t(1,0)-t(0,1))+fabs(t(0,2)-t(2,0))+fabs(t(1,2)-t(2,1));
-        if (symm>1e-6) cout<<"Warning: unsymmetric tensor after rotation: "<<endl<<t<<endl;
+        if (symm>1e-6) std::cout<<"Warning: unsymmetric tensor after rotation: "<<std::endl<<t<<std::endl;
 
         datai(j,c0)   = t(0,0);
         datai(j,c0+1) = t(0,1);

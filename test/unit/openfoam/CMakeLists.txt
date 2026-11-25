@@ -14,7 +14,7 @@ endmacro()
 
 macro(createOFTest name)
     add_executable(testexe_openfoam_${name} test_${name}.cpp)
-    linkToolkitVtk(testexe_openfoam_${name} Offscreen)
+    target_link_libraries(testexe_openfoam_${name} toolkit)
     createAllOpenFOAMTests(unit_openfoam_${name} testexe_openfoam_${name} "")
 endmacro()
 

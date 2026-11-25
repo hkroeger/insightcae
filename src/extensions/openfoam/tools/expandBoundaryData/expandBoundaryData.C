@@ -74,6 +74,14 @@ void expand(
   label lo = -1;
   label hi = -1;
 
+#if OF_VERSION>=060600
+  {
+    labelPair range = instant::findRange(sampleTimes, timeValue);
+    lo = range.first();
+    hi = range.second();
+  }
+  bool foundTime = (lo>=0);
+#else
   bool foundTime = mapper.findTime
       (
           sampleTimes,
@@ -82,6 +90,7 @@ void expand(
           lo,
           hi
       );
+#endif
 
   if (!foundTime)
   {

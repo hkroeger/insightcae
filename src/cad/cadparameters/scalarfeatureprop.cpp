@@ -148,7 +148,7 @@ double insight::cad::CircleDiameter::calcValue() const
   FeatureID i=*(pfs_->data().begin());
 
   double c0, c1;
-  Handle_Geom_Curve curve(BRep_Tool::Curve(pfs_->model()->edge(i), c0, c1));
+  Handle(Geom_Curve) curve(BRep_Tool::Curve(pfs_->model()->edge(i), c0, c1));
   GeomAdaptor_Curve adapt(curve);
 
   double D;
@@ -169,7 +169,7 @@ double insight::cad::CircleDiameter::calcValue() const
     // check
     GeomAPI_ExtremaCurveCurve ec(
           curve,
-          Handle_Geom_Curve(new Geom_Circle(ic))
+          Handle(Geom_Curve)(new Geom_Circle(ic))
           );
 
     double max_dist=0.0;
@@ -222,7 +222,7 @@ double insight::cad::CylinderDiameter::calcValue() const
     FeatureID i=*(pfs_->data().begin());
 
     TopLoc_Location loc;
-    Handle_Geom_Surface surf(BRep_Tool::Surface(pfs_->model()->face(i), loc));
+    Handle(Geom_Surface) surf(BRep_Tool::Surface(pfs_->model()->face(i), loc));
     GeomAdaptor_Surface adapt(surf);
 
     double D;
@@ -243,7 +243,7 @@ double insight::cad::CylinderDiameter::calcValue() const
         // check
         GeomAPI_ExtremaCurveCurve ec(
             curve,
-            Handle_Geom_Curve(new Geom_Circle(ic))
+            Handle(Geom_Curve)(new Geom_Circle(ic))
             );
 
         double max_dist=0.0;

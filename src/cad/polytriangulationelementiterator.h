@@ -19,12 +19,12 @@ class PolyTriangulationElementIterator
     using pointer           = Poly_Triangle*;  // or also value_type*
     using reference         = Poly_Triangle&;  // or also value_type&
 
-    Handle_Poly_Triangulation pt_;
+    Handle(Poly_Triangulation) pt_;
     Standard_Integer i_;
 
 public:
     PolyTriangulationElementIterator();
-    PolyTriangulationElementIterator(Handle_Poly_Triangulation pt, Standard_Integer i=1);
+    PolyTriangulationElementIterator(Handle(Poly_Triangulation) pt, Standard_Integer i=1);
 
     const value_type& operator*() const;
     const value_type* operator->() const;

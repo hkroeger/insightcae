@@ -225,6 +225,7 @@ insight::AnalysisLibraryLoader::analysisLibraries();
 %include "base/factory.h"
 %include "base/hierarchicalelement.h"
 %include "base/parameter.h"
+%include "base/parameters/simpleparameter.h" // before the derived parameters (e.g. SelectionParameter : IntParameter)
 %include "base/parameters/arrayparameter.h"
 %include "base/parameters/doublerangeparameter.h"
 %include "base/parameters/labeledarraykeyselectionparameter.h"
@@ -236,7 +237,6 @@ insight::AnalysisLibraryLoader::analysisLibraries();
 %include "base/parameters/selectablesubsetparameter.h"
 %include "base/parameters/selectionparameter.h"
 %include "base/parameters/simpledimensionedparameter.h"
-%include "base/parameters/simpleparameter.h"
 %include "base/parameters/spatialtransformationparameter.h"
 %include "base/parameters/subsetparameter.h"
 %include "base/parameterset.h"

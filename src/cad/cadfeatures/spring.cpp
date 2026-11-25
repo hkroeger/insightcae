@@ -68,7 +68,7 @@ Spring::Spring(VectorPtr p0, VectorPtr p1, ScalarPtr d, ScalarPtr winds)
 void Spring::build()
 {
   double l=to_Pnt(p1_->value()).Distance(to_Pnt(p0_->value()).XYZ());
-  Handle_Geom_CylindricalSurface aCylinder
+  Handle(Geom_CylindricalSurface) aCylinder
   (
     new Geom_CylindricalSurface(gp_Ax3(to_Pnt(p0_->value()), gp_Dir(to_Pnt(p1_->value()).XYZ()-to_Pnt(p0_->value()).XYZ())), 0.5*d_->value())
   );
@@ -76,7 +76,7 @@ void Spring::build()
   gp_Lin2d aLine2d(gp_Pnt2d(0.0, 0.0), gp_Dir2d(2.*M_PI, l/winds_->value()));
 
   double ll=::sqrt(::pow(l,2)+::pow(2.0*M_PI*winds_->value(),2));
-  Handle_Geom2d_TrimmedCurve aSegment = GCE2d_MakeSegment(aLine2d, 0.0, ll);
+  Handle(Geom2d_TrimmedCurve) aSegment = GCE2d_MakeSegment(aLine2d, 0.0, ll);
   TopoDS_Edge ec=BRepBuilderAPI_MakeEdge(aSegment, aCylinder, 0.0, ll).Edge();
     
   BRepBuilderAPI_MakeWire wb;

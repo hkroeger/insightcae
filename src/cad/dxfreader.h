@@ -70,7 +70,7 @@ public:
   virtual void addControlPoint(const DL_ControlPointData&);
   void buildSpline();
 
-  Handle_TopTools_HSequenceOfShape Wires(
+  Handle(TopTools_HSequenceOfShape) Wires(
           double tol=Precision::Confusion(),
           const std::string& layername=std::string() ) const;
 

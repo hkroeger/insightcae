@@ -121,7 +121,7 @@
 //   
 //   {
 //     std::ofstream f(dictpath.c_str());
-//     writeOpenFOAMDict(f, meshDict, boost::filesystem::basename(dictpath));
+//     writeOpenFOAMDict(f, meshDict, boost::filesystem::path(dictpath).stem().string());
 //   }
 // 
 //   std::vector<std::string> opts;

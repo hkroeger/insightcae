@@ -17,7 +17,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#include "BRepAdaptor_HCompCurve.hxx"
+#include "BRepAdaptor_CompCurve.hxx"
 #include "parser_tools.h"
 #include "Approx_Curve3d.hxx"
 #include "pipe.h"
@@ -103,12 +103,11 @@ void Pipe::build()
 
     if (reapprox_spine_)
     {
-        BRepAdaptor_CompCurve wireAdaptor(spinew);
-        Handle(BRepAdaptor_HCompCurve) curve = new BRepAdaptor_HCompCurve(wireAdaptor);
+        Handle(BRepAdaptor_CompCurve) curve = new BRepAdaptor_CompCurve(spinew);
         Approx_Curve3d approx2(curve, 0.001, GeomAbs_G1, 2000, 6);
         if (approx2.IsDone() && approx2.HasResult())
         {
-            Handle_Geom_Curve approxcrv=approx2.Curve();
+            Handle(Geom_Curve) approxcrv=approx2.Curve();
             spinew=BRepBuilderAPI_MakeWire( BRepBuilderAPI_MakeEdge(approxcrv).Edge() ).Wire();
         }
         else

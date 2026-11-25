@@ -271,11 +271,7 @@ vtkSmartPointer<vtkColorTransferFunction> createColorTransferFunction(
 class MultiBlockDataSetExtractor
 {
   vtkMultiBlockDataSet* mbds_;
-//  struct Node {
-//      vtkDataObject* node;
-//      int flatIndex;
-//  };
-//  boost::property_tree::basic_ptree<std::string,Node> tree_;
+
   std::map<vtkDataObject*,int> flatIndices_;
 
   void generateIndexMap();
@@ -290,6 +286,8 @@ public:
           std::vector<std::string> name_pattern,
           vtkDataObject* input,
           std::set<int>& res) const;
+
+  static const std::string PatchesBlockLabel, InternalMeshBlockLabel;
 };
 
 
@@ -595,7 +593,7 @@ public:
  * @param blockIdxs
  * @return
  */
-vtkSmartPointer<vtkMultiBlockDataSetAlgorithm>
+vtkSmartPointer<vtkAlgorithm>
 extractBlocks(vtkAlgorithmOutput *input, const std::set<int>& blockIdxs);
 
 /**
@@ -657,7 +655,7 @@ public:
 
   vtkSmartPointer<vtkCompositeDataGeometryFilter> extractBlock(int blockIdx) const;
   vtkSmartPointer<vtkCompositeDataGeometryFilter> extractBlock(const std::string& name) const;
-  vtkSmartPointer<vtkMultiBlockDataSetAlgorithm> extractBlocks(const std::set<int>& blockIdxs) const;
+  vtkSmartPointer<vtkAlgorithm> extractBlocks(const std::set<int>& blockIdxs) const;
   vtkSmartPointer<vtkCompositeDataGeometryFilter> extractBlock(const std::set<int>& blockIdxs) const;
 };
 

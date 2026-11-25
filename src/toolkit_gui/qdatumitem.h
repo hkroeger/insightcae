@@ -40,12 +40,12 @@ class TOOLKIT_GUI_EXPORT QDatumItem
   insight::cad::DatumPtr smp_;
     
 protected:
-  virtual Handle_AIS_InteractiveObject createAIS(
+  virtual Handle(AIS_InteractiveObject) createAIS(
       insight::cad::DatumPtr datum,
       AIS_InteractiveContext& context,
       const gp_Trsf& tr
       );
-  Handle_AIS_InteractiveObject createAIS(
+  Handle(AIS_InteractiveObject) createAIS(
         AIS_InteractiveContext& context
         );
 

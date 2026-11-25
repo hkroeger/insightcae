@@ -29,49 +29,27 @@ if (INSIGHT_BUILD_MEDREADER)
       set(LIBNAME lib/libvtkMedReader-pvis.so)
     endif()
 
-    externalproject_add(medreader-onscreen
+    externalproject_add(medreader
         DOWNLOAD_COMMAND "" # Disable download
         SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/MedReader"
 
         CMAKE_COMMAND ${CMAKE_WRAPPER}
         CMAKE_ARGS
          -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
-         -DVTK_DIR=${VTK_ONSCREEN_DIR}
+         -DVTK_DIR=${VTK_DIR}
          -DVTKCompileTools_DIR=${VTKCompileTools_DIR}
-         -DParaView_DIR=${VTK_ONSCREEN_DIR}/..
+         -DParaView_DIR=${ParaView_DIR}
          -DLIBRARY_NAME_SUFFIX=pvis
          -DCMAKE_INSTALL_LIBDIR=lib
          ${VTK_CMAKE_ADDARGS}
 
-        INSTALL_DIR ${CMAKE_BINARY_DIR}/medreader-onscreen
+        INSTALL_DIR ${CMAKE_BINARY_DIR}/medreader
         BUILD_BYPRODUCTS <INSTALL_DIR>/${LIBNAME} # required for ninja
     )
-  install(DIRECTORY ${CMAKE_BINARY_DIR}/medreader-onscreen/ DESTINATION "." USE_SOURCE_PERMISSIONS)
-  add_dependencies(vtkOnscreen medreader-onscreen)
+    install(DIRECTORY ${CMAKE_BINARY_DIR}/medreader/ DESTINATION "." USE_SOURCE_PERMISSIONS)
 
-  if (NOT WIN32)
-    externalproject_add(medreader-offscreen
-        DOWNLOAD_COMMAND "" # Disable download
-        SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/MedReader"
-
-        CMAKE_ARGS
-         -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
-         -DVTK_DIR=${VTK_OFFSCREEN_DIR}
-         -DVTKCompileTools_DIR=${VTKCompileTools_DIR}
-         -DParaView_DIR=${VTK_OFFSCREEN_DIR}/..
-         -DLIBRARY_NAME_SUFFIX=pvisoffscreen
-         -DCMAKE_INSTALL_LIBDIR=lib
-         ${VTK_CMAKE_ADDARGS}
-
-        INSTALL_DIR ${CMAKE_BINARY_DIR}/medreader-offscreen
-        BUILD_BYPRODUCTS <INSTALL_DIR>/lib/libvtkMedReader-pvisoffscreen.so # required for ninja
-    )
-    install(DIRECTORY ${CMAKE_BINARY_DIR}/medreader-offscreen/ DESTINATION "paraview/paraview-offscreen" USE_SOURCE_PERMISSIONS)
-
-    # librarys and include paths are added in
-    # vtkOnscreen/vtkOffscreen CMake includes
-    add_dependencies(vtkOffscreen medreader-offscreen)
-  endif()
+    # library and include path are added to the insightVtk target (CMake/vtkTargets)
+    add_dependencies(insightVtk medreader)
 
 endif()
 

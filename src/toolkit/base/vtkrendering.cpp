@@ -53,7 +53,7 @@ static_assert(insight::Surface==VTK_SURFACE, "DatasetRepresentation mismatch");
 
 #include "vtkPointData.h"
 #include "vtkExtractBlock.h"
-#include "vtkCompositePolyDataMapper2.h"
+#include "vtkCompositePolyDataMapper.h"
 #include "vtkAlgorithmOutput.h"
 #include "vtkMultiBlockDataSet.h"
 #include "vtkInformation.h"
@@ -342,12 +342,12 @@ public:
     void Print()
     {
         vtkCleanArrays::vtkArraySet::iterator iter;
-        cout << "Valid: " << this->Valid << endl;
+        std::cout << "Valid: " << this->Valid << std::endl;
         for (iter = this->begin(); iter != this->end(); ++iter)
         {
-            cout << iter->Name << ", " << iter->NumberOfComponents << ", " << iter->Type << endl;
+            std::cout << iter->Name << ", " << iter->NumberOfComponents << ", " << iter->Type << std::endl;
         }
-        cout << "-----------------------------------" << endl << endl;
+        std::cout << "-----------------------------------" << std::endl << std::endl;
     }
 };
 
@@ -1432,6 +1432,19 @@ MultiBlockDataSetExtractor::findObjectsBelowNode(
 }
 
 
+const std::string MultiBlockDataSetExtractor::PatchesBlockLabel{
+#if VTK_MAJOR_VERSION<9
+"Patches"
+#else
+"boundary"
+#endif
+};
+
+const std::string MultiBlockDataSetExtractor::InternalMeshBlockLabel{
+"internalMesh"
+};
+
+
 void MultiBlockDataSetExtractor::generateIndexMap()
 {
     CurrentExceptionContext ex("generating flat index list of vtkMultiBlockDataSet");
@@ -1536,7 +1549,7 @@ VTKOffscreenScene::~VTKOffscreenScene()
 
 void VTKOffscreenScene::addActor2D(vtkSmartPointer<vtkActor2D> actor)
 {
-  renderer_->AddActor2D(actor);
+  renderer_->AddViewProp(actor);
 }
 
 
@@ -1894,7 +1907,7 @@ void VTKOffscreenScene::clearScene()
   vtkActor2D *act2;
   for( acts2->InitTraversal(); (act2 = acts2->GetNextItem())!=nullptr; )
   {
-      renderer_->RemoveActor2D( act2 );
+      renderer_->RemoveViewProp( act2 );
   }
 
 //  renderer_->Clear();
@@ -1903,7 +1916,7 @@ void VTKOffscreenScene::clearScene()
 
 void VTKOffscreenScene::removeActor2D(vtkActor2D *act)
 {
-  renderer_->RemoveActor2D(act);
+  renderer_->RemoveViewProp(act);
 }
 
 
@@ -2038,7 +2051,7 @@ OpenFOAMCaseScene::OpenFOAMCaseScene(
   ofcase_->EnableAllLagrangianArrays();
 
   ofcase_->CacheMeshOn();
-  ofcase_->DecomposePolyhedraOn();
+  // DecomposePolyhedra has no setter any more since VTK 9.3: polyhedra are read natively
   ofcase_->ListTimeStepsByControlDictOff();
   if (readZones)
   {
@@ -2120,7 +2133,7 @@ vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMCaseScene::internalMeshFil
 {
   // auto internal = extractBlocks(
   //     MultiBlockDataSetExtractor(ofcase_->GetOutput()).flatIndices(
-  //         {"internalMesh"} ));
+  //         {MultiBlockDataSetExtractor::InternalMeshBlockLabel} ));
 
   // auto af = vtkSmartPointer<vtkCompositeDataToUnstructuredGridFilter>::New();
   // af->AddInputConnection(internal->GetOutputPort());
@@ -2160,7 +2173,8 @@ vtkPolyData* OpenFOAMCaseScene::patch(const std::string& name) const
   for (vtkIdType i=0; i<oo->GetNumberOfBlocks(); i++)
   {
     auto md=oo->GetMetaData(i);
-    if ( std::string(md->Get(vtkCompositeDataSet::NAME()))=="Patches" )
+    if ( std::string(md->Get(vtkCompositeDataSet::NAME())) ==
+        MultiBlockDataSetExtractor::PatchesBlockLabel )
     {
       auto pm = vtkMultiBlockDataSet::SafeDownCast(oo->GetBlock(i));
       for (vtkIdType j=0; j<pm->GetNumberOfBlocks(); j++)
@@ -2184,7 +2198,7 @@ vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMCaseScene::patchesFilter(
 
   // auto patches = extractBlock(
   //     MultiBlockDataSetExtractor(ofcase_->GetOutput()).flatIndices(
-  //         { "Patches", namePattern } ));
+  //         { MultiBlockDataSetExtractor::PatchesBlockLabel, namePattern } ));
 
   // auto pf = vtkSmartPointer<vtkCompositeDataToUnstructuredGridFilter>::New();
   // pf->AddInputConnection(patches->GetOutputPort());
@@ -2233,7 +2247,7 @@ vtkSmartPointer<vtkCompositeDataGeometryFilter> OpenFOAMCaseScene::extractBlock(
   return extractBlock(std::set<int>({blockIdx}));
 }
 
-vtkSmartPointer<vtkMultiBlockDataSetAlgorithm> OpenFOAMCaseScene::extractBlocks(
+vtkSmartPointer<vtkAlgorithm> OpenFOAMCaseScene::extractBlocks(
     const std::set<int>& blockIdxs) const
 {
   // insight::assertion(
@@ -2331,7 +2345,9 @@ void forEachUnconnectedPart(
                 0, 0, 0,
                 vtkDataObject::FIELD_ASSOCIATION_CELLS,
                 "RegionId" );
-            thr->ThresholdBetween(r, r);            
+            thr->SetLowerThreshold(r);
+            thr->SetUpperThreshold(r);
+            thr->SetThresholdFunction(vtkThreshold::THRESHOLD_BETWEEN);            
             thr->Update();
 
             regions[r]=thr;
@@ -2565,7 +2581,7 @@ arrowGlyphs(
 
 
 
-vtkSmartPointer<vtkMultiBlockDataSetAlgorithm>
+vtkSmartPointer<vtkAlgorithm>
 extractBlocks(vtkAlgorithmOutput *input, const std::set<int>& blockIdxs)
 {
     insight::assertion(
@@ -2598,7 +2614,10 @@ extractBlocks(vtkAlgorithmOutput *input, const std::vector<std::string>& groupNa
 vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMPatches(
     vtkAlgorithmOutput *input, const std::string& namePattern)
 {
-    return extractBlocks(input, { "Patches", namePattern } );
+    return extractBlocks(
+        input,
+        std::vector<std::string>{
+            MultiBlockDataSetExtractor::PatchesBlockLabel, namePattern } );
 }
 
 vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMPatch(
@@ -2610,7 +2629,7 @@ vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMPatch(
 vtkSmartPointer<vtkUnstructuredGridAlgorithm> OpenFOAMInternalMesh(
     vtkAlgorithmOutput *input )
 {
-    return extractBlocks(input, {"internalMesh"} );
+    return extractBlocks(input, {MultiBlockDataSetExtractor::InternalMeshBlockLabel} );
 }
 
 

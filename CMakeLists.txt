@@ -5,6 +5,11 @@ if(POLICY CMP0144)
   cmake_policy(SET CMP0144 NEW)
 endif()
 
+# use BoostConfig.cmake from the boost installation (FindBoost was removed)
+if(POLICY CMP0167)
+  cmake_policy(SET CMP0167 NEW)
+endif()
+
 project(InsightCAE)
 
 enable_language (C)
@@ -112,10 +117,6 @@ if (NOT ${INSIGHT_SUPERBUILD} STREQUAL "")
  include (${INSIGHT_SUPERBUILD}/InsightSuperbuildDependencies.cmake)
 ENDIF()
 
-if (NOT VTK_ONSCREEN_DIR)
-  message(STATUS "VTK_ONSCREEN_DIR not defined. Set to VTK_DIR")
-  set(VTK_ONSCREEN_DIR ${VTK_DIR})
-endif()
 
 
 ### determine combined git revision
@@ -231,8 +232,16 @@ endif()
 #     add_link_options(-pg)
 # endif()
 
+if (INSIGHT_BUILD_GUICOMPONENTS OR INSIGHT_BUILD_TOOLKIT)
+  find_package(Qt6 CONFIG REQUIRED COMPONENTS Core Gui Widgets)
+endif()
+
+# Qt6's moc evaluates __has_include and fails on armadillo's computed
+# SuperLU include (ARMA_INCFILE_WRAP). moc doesn't need SuperLU anyway.
+set(CMAKE_AUTOMOC_MOC_OPTIONS -DARMA_DONT_USE_SUPERLU)
+
 macro(target_enable_qt TARGET)
-  find_package(Qt5Widgets CONFIG REQUIRED)
+  find_package(Qt6 CONFIG REQUIRED COMPONENTS Widgets)
 
   set_target_properties(${TARGET} PROPERTIES
       AUTOMOC ON
@@ -268,8 +277,17 @@ if (INSIGHT_BUILD_TOOLKIT)
 
     find_package(GSL REQUIRED)
 
-    find_package(PythonLibs)
-    if (NOT PYTHONLIBS_FOUND)
+    find_package(Python3 COMPONENTS Interpreter Development)
+    if (Python3_Development_FOUND)
+        set(PYTHONLIBS_FOUND ON)
+        # variables of the former FindPythonLibs module, still used throughout the project
+        set(PYTHON_LIBRARY ${Python3_LIBRARIES})
+        set(PYTHON_LIBRARIES ${Python3_LIBRARIES})
+        set(PYTHON_INCLUDE_DIR ${Python3_INCLUDE_DIRS})
+        set(PYTHON_INCLUDE_DIRS ${Python3_INCLUDE_DIRS})
+        message(STATUS "Using Python ${Python3_VERSION}: ${Python3_LIBRARIES}")
+    else()
+        set(PYTHONLIBS_FOUND OFF)
         message(STATUS "No python libraries found - python analyses will be unavailable")
     endif()
 
@@ -278,7 +296,6 @@ if (INSIGHT_BUILD_TOOLKIT)
 
     set(BOOST_COMPONENTS
         regex
-        system
         filesystem
         date_time
         timer
@@ -287,13 +304,14 @@ if (INSIGHT_BUILD_TOOLKIT)
         program_options
         )
     if (PYTHONLIBS_FOUND)
-        list(APPEND BOOST_COMPONENTS python3)
+        list(APPEND BOOST_COMPONENTS python${Python3_VERSION_MAJOR}${Python3_VERSION_MINOR})
     endif()
 
     find_package(Boost COMPONENTS ${BOOST_COMPONENTS} REQUIRED)
+    # boost::process v1 API (v2 is the default since boost 1.88)
+    add_compile_definitions(BOOST_PROCESS_VERSION=1)
 
-    add_subdirectory(CMake/vtkTargets/vtkOffscreen)
-    add_subdirectory(CMake/vtkTargets/vtkOnscreen)
+    add_subdirectory(CMake/vtkTargets)
 
 endif()
 
@@ -390,6 +408,7 @@ ADD_DEFINITIONS(
     -ftemplate-depth=900
     -fpermissive 
     -Wno-deprecated
+    -Wno-deprecated-declarations # OCCT 8 deprecates most TCollection/TopTools typedefs and Standard_* aliases
     -Wno-register # lots of warnings from fx32
     # Other flags
 )
@@ -671,7 +690,7 @@ endmacro()
 
 macro (get_python_install_path PATHVARNAME INSTALL_PREFIX)
  execute_process(
-         COMMAND python3 -c "from distutils import sysconfig; print( sysconfig.get_python_lib( plat_specific=False, prefix='${INSTALL_PREFIX}' ) )"
+         COMMAND ${Python3_EXECUTABLE} -c "import sysconfig; print( sysconfig.get_path( 'purelib', 'posix_prefix', vars={'base': '${INSTALL_PREFIX}', 'platbase': '${INSTALL_PREFIX}'} ) )"
     OUTPUT_VARIABLE _ABS_PYTHON_MODULE_PATH
     OUTPUT_STRIP_TRAILING_WHITESPACE
  )
@@ -700,7 +719,6 @@ macro (add_pybindings TARGETNAME IFFILE LIBS)
       set_property(TARGET ${PYTARGET} PROPERTY SWIG_USE_SWIG_DEPENDENCIES TRUE)
     endif()
     target_link_libraries(${PYTARGET} ${LIBS})
-    #linkToolkitVtk(${PYTARGET} Offscreen) # causes clash in workbench (links onscreen and offscreen at the same time)
     set_target_properties(${PYTARGET}
         PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SWIG_OUTDIR}
         )
@@ -753,7 +771,11 @@ endmacro(install_package_script)
 add_subdirectory(src)
 add_subdirectory(share)
 add_subdirectory(test)
-add_subdirectory(doc)
+if (EXISTS ${CMAKE_SOURCE_DIR}/doc/CMakeLists.txt)
+  add_subdirectory(doc)
+else()
+  message(STATUS "doc submodule not checked out: documentation is not built")
+endif()
 
 
 SET(CPACK_PACKAGE_INSTALL_DIRECTORY "CMake ${CMake_VERSION_MAJOR}.${CMake_VERSION_MINOR}")

@@ -3,7 +3,12 @@
 
 #include "fielddataprovider.h"
 
+#pragma push_macro("Log")
+#undef Log // OpenFOAM macro clashes with vtkLogger::Log
+#include "vtkLogger.h"
 #include "vtkSmartPointer.h"
+#pragma pop_macro("Log")
+
 
 
 

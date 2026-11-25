@@ -6,8 +6,8 @@ export INSIGHT_CONFIGSCRIPT=${INSIGHT_BINDIR}/$(basename ${SCRPATH})
 export INSIGHT_INSTDIR=$(cd $INSIGHT_BINDIR; cd ..; pwd)
 # basic library directory
 export INSIGHT_LIBDIR=${INSIGHT_INSTDIR}/lib
-# all library directories, including pvoffscreen
-export INSIGHT_LIBDIRS=$INSIGHT_LIBDIR:${INSIGHT_INSTDIR}/paraview-offscreen/lib
+# all library directories
+export INSIGHT_LIBDIRS=$INSIGHT_LIBDIR
 
 export INSIGHT_USERSHAREDDIR=$HOME/.insight/share
 export INSIGHT_GLOBALSHAREDDIRS=$INSIGHT_INSTDIR/share/insight:/usr/share/insight
@@ -43,7 +43,7 @@ done
 
 if [ ! $INSIGHT_GLOBALPYTHONMODULES ]; then
     if which python3 >/dev/null 2>&1; then
-     export INSIGHT_PYTHONPATH=$(python3 -c "from distutils import sysconfig; print( sysconfig.get_python_lib( plat_specific=False, prefix='${INSIGHT_INSTDIR}' ) )")
+     export INSIGHT_PYTHONPATH=$(python3 -c "import sysconfig; print( sysconfig.get_path( 'purelib', 'posix_prefix', vars={'base': '${INSIGHT_INSTDIR}', 'platbase': '${INSIGHT_INSTDIR}'} ) )")
      export PYTHONPATH=$PYTHONPATH:${INSIGHT_PYTHONPATH}
     fi
 fi

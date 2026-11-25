@@ -321,7 +321,9 @@ arma::cube probes::readProbes
             os >> time;
 
             Instant cur_data;
-            while (!os.eof())
+            // skip whitespace first: lines may end with trailing blanks
+            // (e.g. OpenFOAM-v2506 for scalar fields)
+            while ( !(os >> std::ws).eof() )
             {
                 arma::mat v;
                 char c;
@@ -336,6 +338,8 @@ arma::cube probes::readProbes
                     v=arma::zeros(1);
                     os >> v(0);
                 }
+                if (os.fail())
+                    throw insight::Exception("invalid probes data in line \"%s\"", line.c_str());
 
                 if (ncmpt>0) // check num of compt
                 {

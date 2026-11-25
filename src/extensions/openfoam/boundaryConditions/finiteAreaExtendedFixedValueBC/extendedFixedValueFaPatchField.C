@@ -133,7 +133,7 @@ extendedFixedValueFaPatchField<Type>::extendedFixedValueFaPatchField
     const extendedFixedValueFaPatchField<Type>& ptf
 )
 :
-    fixedValueFaPatchField<Type>(ptf),
+    fixedValueFaPatchField<Type>(ptf, ptf.internalField()),
     vp_(ptf.vp_().clone())/*,
     rescaleMode_(ptf.rescaleMode_)*/
 {}

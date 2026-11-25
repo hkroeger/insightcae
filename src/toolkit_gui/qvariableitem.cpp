@@ -66,14 +66,14 @@ void QScalarVariableItem::showContextMenu(const QPoint& gpos) // this is a slot
 
 
 
-Handle_AIS_InteractiveObject QVectorVariableItem::createAIS(AIS_InteractiveContext& context)
+Handle(AIS_InteractiveObject) QVectorVariableItem::createAIS(AIS_InteractiveContext& context)
 {
   gp_Pnt p=insight::cad::to_Pnt(value_);
 
   return insight::cad::buildMultipleConnectedInteractive(context,
   {
-   Handle_AIS_InteractiveObject(new AIS_Shape( BRepBuilderAPI_MakeVertex(p))),
-   Handle_AIS_InteractiveObject(new insight::cad::InteractiveText
+   Handle(AIS_InteractiveObject)(new AIS_Shape( BRepBuilderAPI_MakeVertex(p))),
+   Handle(AIS_InteractiveObject)(new insight::cad::InteractiveText
      (
        boost::str(boost::format("PT:%s") % name_.toStdString()), insight::Vector(p.XYZ())
      ))

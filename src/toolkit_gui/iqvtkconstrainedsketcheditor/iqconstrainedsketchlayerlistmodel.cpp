@@ -60,9 +60,9 @@ QVariant IQConstrainedSketchLayerListModel::headerData(int section, Qt::Orientat
             switch (section)
             {
             case 0:
-                return _("Visible");
+                return QString(_("Visible"));
             case 1:
-                return _("Layer name");
+                return QString(_("Layer name"));
             }
         }
     }

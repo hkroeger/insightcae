@@ -1212,7 +1212,7 @@ void IQVTKCADModel3DViewer::connectBackgroundImageCommands(BackgroundImage *bgi)
 
     auto remAct = new QAction("Remove "+bgi->label(), bgi);
     connect(remAct, &QAction::triggered, remAct,
-            std::bind(&QList<BackgroundImage*>::removeOne, &backgroundImages_, bgi) );
+            [this,bgi]() { backgroundImages_.removeOne(bgi); } );
     connect(remAct, &QAction::triggered, bgi, &QObject::deleteLater);
     addBGBtn->addAction(remAct);
 

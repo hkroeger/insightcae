@@ -295,7 +295,7 @@ void Sketch::build()
         boost::algorithm::to_lower(ext);
         //   cout<<ext<<endl;
 
-        Handle_TopTools_HSequenceOfShape ws;
+        Handle(TopTools_HSequenceOfShape) ws;
 
         if (ext==".fcstd")
         {

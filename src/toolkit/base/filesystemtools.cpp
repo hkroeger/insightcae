@@ -270,8 +270,8 @@ void copyDirectoryRecursively(
         else if (is_regular_file(s))
         {
             copy_file(from, to,
-                      failIfTargetExists ? copy_option::fail_if_exists
-                                         : copy_option::overwrite_if_exists);
+                      failIfTargetExists ? copy_options::none
+                                         : copy_options::overwrite_existing);
         }
     }
 }

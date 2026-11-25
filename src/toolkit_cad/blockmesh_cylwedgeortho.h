@@ -141,7 +141,7 @@ protected:
 
     void insertBlocks
     (
-        Handle_Geom_Curve spine_rvs,  // first param: inside@r0, last param: outside@r1
+        Handle(Geom_Curve) spine_rvs,  // first param: inside@r0, last param: outside@r1
         double t0, double t1,
         double angle,
         gp_Vec ez, gp_Pnt center,

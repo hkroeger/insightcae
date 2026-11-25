@@ -7,7 +7,7 @@
 #include <fstream>
 #include <sstream>
 
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 
 using namespace insight;
 

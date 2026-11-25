@@ -91,7 +91,7 @@ void Ellipse::build()
   arma::mat axmin=axmin_->value();
 
   gp_Ax2 ecs ( to_Pnt ( *p0_ ), to_Vec ( arma::cross ( axmaj, axmin ) ), to_Vec ( axmaj ) );
-  Handle_Geom_Ellipse crv=GC_MakeEllipse ( gp_Elips(ecs, arma::norm ( axmaj, 2 ), arma::norm ( axmin,2 )) );
+  Handle(Geom_Ellipse) crv=GC_MakeEllipse ( gp_Elips(ecs, arma::norm ( axmaj, 2 ), arma::norm ( axmin,2 )) );
   
   BRepBuilderAPI_MakeEdge e(crv);
   BRepBuilderAPI_MakeWire w;

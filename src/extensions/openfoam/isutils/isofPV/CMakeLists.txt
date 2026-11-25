@@ -7,5 +7,5 @@ set(isofPV_SRCS
 
 add_executable(isofPV ${isofPV_SRCS})
 target_link_libraries(isofPV toolkit_remote)
-linkToolkitVtk(isofPV Offscreen)
+target_link_libraries(isofPV toolkit)
 install(TARGETS isofPV RUNTIME DESTINATION bin)

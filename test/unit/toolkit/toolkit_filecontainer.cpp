@@ -8,6 +8,7 @@
 #include "boost/thread.hpp"
 
 using namespace insight;
+using namespace std;
 
 void checkFileContent(const boost::filesystem::path& p, const std::string& content)
 {

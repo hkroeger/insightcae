@@ -92,7 +92,7 @@ SplineCurve::SplineCurve(const std::vector<VectorPtr>& pts, VectorPtr tan0, Vect
 void SplineCurve::build()
 {
 //     TColgp_Array1OfPnt pts_col ( 1, pts_.size() );
-    Handle_TColgp_HArray1OfPnt pts_col = new TColgp_HArray1OfPnt( 1, pts_.size() );
+    Handle(TColgp_HArray1OfPnt) pts_col = new TColgp_HArray1OfPnt( 1, pts_.size() );
     for ( int j=0; j<pts_.size(); j++ ) {
         arma::mat pi=pts_[j]->value();
         pts_col->SetValue ( j+1, to_Pnt ( pi ) );
@@ -105,7 +105,7 @@ void SplineCurve::build()
         splbuilder.Load(to_Vec(tan0_->value()), to_Vec(tan1_->value()));
     }
     splbuilder.Perform();
-    Handle_Geom_BSplineCurve crv=splbuilder.Curve();
+    Handle(Geom_BSplineCurve) crv=splbuilder.Curve();
     setShape ( BRepBuilderAPI_MakeEdge ( crv, crv->FirstParameter(), crv->LastParameter() ) );
 }
 
@@ -195,7 +195,7 @@ void RapproximatedCurve::build()
 
     // Extract underlying Geom_Curve for point projection
     Standard_Real pf, pl;
-    Handle_Geom_Curve geomCrv = BRep_Tool::Curve(e, pf, pl);
+    Handle(Geom_Curve) geomCrv = BRep_Tool::Curve(e, pf, pl);
 
     // Project the new endpoints onto the original curve to find the clipped range
     gp_Pnt gp0 = to_Pnt(p0_->value());
@@ -274,7 +274,7 @@ void RapproximatedCurve::build()
     // Debug: collect original-curve points and blended points as polylines
     // BRepBuilderAPI_MakePolygon poly_orig, poly_blend;
 
-    Handle_TColgp_HArray1OfPnt pts_col = new TColgp_HArray1OfPnt(1, N);
+    Handle(TColgp_HArray1OfPnt) pts_col = new TColgp_HArray1OfPnt(1, N);
     for (int i = 0; i < N; i++)
     {
         double s = (double)i / (N - 1);
@@ -347,7 +347,7 @@ void RapproximatedCurve::build()
     //     splbuilder.Load(eff_tan0, eff_tan1);
     // }
     splbuilder.Perform();
-    Handle_Geom_BSplineCurve crv = splbuilder.Curve();
+    Handle(Geom_BSplineCurve) crv = splbuilder.Curve();
     setShape(BRepBuilderAPI_MakeEdge(crv, crv->FirstParameter(), crv->LastParameter()));
 
     refpoints_["p0_proj"] = vec3(proj0.NearestPoint());

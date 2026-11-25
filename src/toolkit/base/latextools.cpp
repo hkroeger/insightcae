@@ -29,7 +29,7 @@
 #include "boost/algorithm/string.hpp"
 #include "base/tools.h"
 #include "base/casedirectory.h"
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 #include "base/externalprograms.h"
 
 #include <fstream>
@@ -215,7 +215,7 @@ struct LaTeXReplacements
   void appendImage(double width, const std::string& imagename) override
   {
     boost::filesystem::path fname = findSharedImageFile(imagename);
-    fname = boost::filesystem::change_extension(fname, "");
+    fname = boost::filesystem::path(fname).replace_extension("");
     reformatted_ += str(
         format("\\includegraphics[keepaspectratio,width=%d\\linewidth]{%s}")
         % width % fname.generic_string() );
@@ -224,7 +224,7 @@ struct LaTeXReplacements
   void appendSvgImage(double width, const std::string& imagename) override
   {
       boost::filesystem::path fname = findSharedImageFile(imagename);
-      fname = boost::filesystem::change_extension(fname, "");
+      fname = boost::filesystem::path(fname).replace_extension("");
       reformatted_ += str(
           format("\\includesvg[width=%d\\linewidth]{%s}")
           % width % fname.generic_string() );

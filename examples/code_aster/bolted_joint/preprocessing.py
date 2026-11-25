@@ -3,7 +3,7 @@
 from OCC.BRepAlgoAPI import *
 from OCC.BRepPrimAPI import *
 from OCC.BRepBuilderAPI import *
-import Insight.toolkitOffscreen
+import Insight.toolkit
 from Insight.Aster.geometry import *
 import pprint
     

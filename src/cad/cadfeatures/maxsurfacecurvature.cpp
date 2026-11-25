@@ -45,7 +45,7 @@ void MaxSurfaceCurvature::build()
   class Obj : public ObjectiveND
   {
   public:
-    Handle_Geom_Surface surf;
+    Handle(Geom_Surface) surf;
     mutable GeomLProp_SLProps props;
     double u1, u2, v1, v2;
 
@@ -268,7 +268,7 @@ void MaxSurfaceCurvature::build()
     {
       insight::dbg()<<"Performing interpolation over "<<pts.size()<<" points"<<endl;
 
-      Handle_TColgp_HArray1OfPnt2d pts2(new TColgp_HArray1OfPnt2d(1, pts.size()));
+      Handle(TColgp_HArray1OfPnt2d) pts2(new TColgp_HArray1OfPnt2d(1, pts.size()));
       for (size_t i=0; i<pts.size(); i++) pts2->SetValue(i+1, pts[i]);
       Geom2dAPI_Interpolate ip(pts2, false, 1e-3);
       ip.Perform();
@@ -280,7 +280,7 @@ void MaxSurfaceCurvature::build()
 //      cout<<"edge"<<endl;
       TopoDS_Edge ec = BRepBuilderAPI_MakeEdge(ip.Curve(), obj.surf).Edge();
       BRepLib::BuildCurve3d(ec);
-    //  Handle_Geom_Curve crv;
+    //  Handle(Geom_Curve) crv;
     //  setShape(BRepBuilderAPI_MakeEdge(crv));
 
 //      cout<<"done"<<endl;

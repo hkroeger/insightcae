@@ -1,30 +1,3 @@
-%pythonbegin %{
-def _insight_require_vtk_loaded():
-    try:
-        with open('/proc/self/maps') as f:
-            maps = f.read()
-    except OSError:
-        return  # not on Linux / can't check - fall through to normal import
-    import re
-    if not re.search(r'libvtkCommon.*\.so', maps):
-        import sys
-        vtk_lines = [l for l in maps.splitlines() if 'vtk' in l.lower()]
-        sys.stderr.write(
-            "DEBUG _insight_require_vtk_loaded: no libvtkCommon*.so match. "
-            "vtk-related /proc/self/maps lines (%d found):\n%s\n"
-            % (len(vtk_lines), "\n".join(vtk_lines[:20]))
-        )
-        sys.stderr.flush()
-        raise ImportError(
-            "This module requires a VTK support module to be imported first. "
-            "Before importing Insight.toolkit or Insight.cad, import one of:\n"
-            "    import Insight.toolkitOffscreen   # headless / batch use\n"
-            "    import Insight.toolkitOnscreen    # GUI use\n"
-        )
-_insight_require_vtk_loaded()
-del _insight_require_vtk_loaded
-%}
-
 %include <stl.i>
 %include <std_auto_ptr.i>
 %include <std_unique_ptr.i>

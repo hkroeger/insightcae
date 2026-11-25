@@ -221,7 +221,7 @@ isofCaseBuilderWindow::isofCaseBuilderWindow()
 
   connect
       (
-        ui->OFversion, QOverload<const QString&>::of(&QComboBox::currentIndexChanged),
+        ui->OFversion, &QComboBox::currentTextChanged,
         this, &isofCaseBuilderWindow::onOFVersionChanged
         );
 

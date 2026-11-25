@@ -1,7 +1,7 @@
 #include "linuxremoteserver.h"
 #include "base/boost_include.h"
 #include "base/tools.h"
-#include "boost/regex/v4/regex_fwd.hpp"
+#include "boost/regex.hpp"
 #include "base/cppextensions.h"
 #include <cstdio>
 #include "base/warningdispatcher.h"

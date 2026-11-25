@@ -151,9 +151,9 @@ std::pair<double,double> blockMeshDict_CylWedge::supplementedInputData::limit_an
 arma::mat blockMeshDict_CylWedge::supplementedInputData::point_on_spine(double r) const
 {
   cout<<"r="<<r<<endl;
-  Handle_Geom_Curve sp=spine_;
+  Handle(Geom_Curve) sp=spine_;
 
-  Handle_Geom_Surface cyl(new  Geom_CylindricalSurface(gp_Ax3(
+  Handle(Geom_Surface) cyl(new  Geom_CylindricalSurface(gp_Ax3(
         cad::to_Pnt(p0_), cad::to_Vec(ex_), cad::to_Vec(-er_)), r));
   GeomAPI_IntCS isec(sp, cyl);
   cout<<isec.NbPoints()<<endl;

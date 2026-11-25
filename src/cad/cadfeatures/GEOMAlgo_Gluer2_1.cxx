@@ -48,7 +48,7 @@
 #include <TopExp.hxx>
 
 #include <TopTools_MapOfShape.hxx>
-#include <TopTools_ListIteratorOfListOfShape.hxx>
+#include <TopTools_ListOfShape.hxx>
 #include <TopTools_ListOfShape.hxx>
 
 #include <BOPTools_AlgoTools.hxx>

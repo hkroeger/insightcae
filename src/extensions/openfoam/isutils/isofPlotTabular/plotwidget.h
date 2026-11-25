@@ -81,9 +81,9 @@ Q_SIGNALS:
 private:
   Ui::PlotWidget *ui;
 
-  QtCharts::QChartView* plot_;
-  QtCharts::QChart* plotData_;
-  QtCharts::QLineSeries *raw_crv_, *mean_crv_;
+  QChartView* plot_;
+  QChart* plotData_;
+  QLineSeries *raw_crv_, *mean_crv_;
 };
 
 #endif // PLOTWIDGET_H

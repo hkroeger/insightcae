@@ -117,7 +117,7 @@ createGetters
           ActionProgress& progress );
 
     arma::mat p0_, ex_, er_, ey_;
-    Handle_Geom_Curve spine_;
+    Handle(Geom_Curve) spine_;
 
     std::pair<double,double> limit_angles() const;
     arma::mat point_on_spine(double r) const;

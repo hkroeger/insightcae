@@ -356,7 +356,7 @@ IQISCADMainWindow::IQISCADMainWindow(QWidget* parent, bool nolog)
     connect(act, &QAction::triggered, this, &IQISCADMainWindow::loadModel);
 
     act_[save] = new QAction(_("&Save"), this);
-    act_[save]->setShortcut(Qt::ControlModifier + Qt::Key_S);
+    act_[save]->setShortcut(Qt::ControlModifier | Qt::Key_S);
     fmenu->addAction(act_[save]);
 
     act_[saveas] = new QAction(_("&Save as..."), this);
@@ -364,7 +364,7 @@ IQISCADMainWindow::IQISCADMainWindow(QWidget* parent, bool nolog)
 
     fmenu->addSeparator();
     act =new QAction(_("&Quit"), this);
-    act->setShortcut(Qt::AltModifier + Qt::Key_F4);
+    act->setShortcut(Qt::AltModifier | Qt::Key_F4);
     fmenu->addAction(act);
     connect(act, &QAction::triggered, this, &IQISCADMainWindow::close);
 
@@ -373,38 +373,38 @@ IQISCADMainWindow::IQISCADMainWindow(QWidget* parent, bool nolog)
     act_[settings_viewer]=act;
 
     act_[rebuild] = new QAction(_("&Rebuild model"), this);
-    act_[rebuild]->setShortcut(Qt::ControlModifier + Qt::Key_Return);
+    act_[rebuild]->setShortcut(Qt::ControlModifier | Qt::Key_Return);
     mmenu->addAction(act_[rebuild]);
 
     act_[rebuild_UTC] = new QAction(_("&Rebuild model up to cursor"), this);
-    act_[rebuild_UTC]->setShortcut(Qt::ControlModifier + Qt::ShiftModifier + Qt::Key_Return);
+    act_[rebuild_UTC]->setShortcut(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_Return);
     mmenu->addAction(act_[rebuild_UTC]);
 
     mmenu->addSeparator();
     
     act_[insert_feat] = new QAction(_("Insert &feature..."), this);
-    act_[insert_feat]->setShortcut(Qt::ControlModifier + Qt::Key_F);
+    act_[insert_feat]->setShortcut(Qt::ControlModifier | Qt::Key_F);
     mmenu->addAction(act_[insert_feat]);
 
     act_[insert_import] = new QAction(_("Insert &imported STEP, IGES, BREP..."), this);
-    act_[insert_import]->setShortcut(Qt::ControlModifier + Qt::Key_M);
+    act_[insert_import]->setShortcut(Qt::ControlModifier | Qt::Key_M);
     mmenu->addAction(act_[insert_import]);
 
     act_[insert_loadmodel] = new QAction(_("Insert &model from library..."), this);
-    act_[insert_loadmodel]->setShortcut(Qt::ControlModifier + Qt::Key_L);
+    act_[insert_loadmodel]->setShortcut(Qt::ControlModifier | Qt::Key_L);
     mmenu->addAction(act_[insert_loadmodel]);
 
     act_[insert_component_name] = new QAction(_("Inspect model &symbols..."), this);
-    act_[insert_component_name]->setShortcut(Qt::ControlModifier + Qt::Key_I);
+    act_[insert_component_name]->setShortcut(Qt::ControlModifier | Qt::Key_I);
     mmenu->addAction(act_[insert_component_name]);
 
     
     act_[insert_section_comment] = new QAction(_("Insert comment: new section..."), this);
-    act_[insert_section_comment]->setShortcut(Qt::AltModifier + Qt::Key_S);
+    act_[insert_section_comment]->setShortcut(Qt::AltModifier | Qt::Key_S);
     mmenu->addAction(act_[insert_section_comment]);
 
     act_[insert_drawing] = new QAction(_("Insert drawing..."), this);
-    act_[insert_drawing]->setShortcut(Qt::AltModifier + Qt::Key_D);
+    act_[insert_drawing]->setShortcut(Qt::AltModifier | Qt::Key_D);
     mmenu->addAction(act_[insert_drawing]);
 
     mmenu->addSeparator();
@@ -413,24 +413,24 @@ IQISCADMainWindow::IQISCADMainWindow(QWidget* parent, bool nolog)
     mmenu->addAction(act_[clear_cache]);
 
     act_[fit_all] = new QAction(_("Fit &all"), this);
-    act_[fit_all]->setShortcut(Qt::ControlModifier + Qt::Key_A);
+    act_[fit_all]->setShortcut(Qt::ControlModifier | Qt::Key_A);
     vmenu->addAction(act_[fit_all]);
 
     QMenu* directionmenu=vmenu->addMenu(_("Standard views"));
     directionmenu->addAction( act_[view_plusx] = new QAction(("+X"), this) );
-    act_[view_plusx]->setShortcut(Qt::ControlModifier + Qt::Key_X);
+    act_[view_plusx]->setShortcut(Qt::ControlModifier | Qt::Key_X);
     directionmenu->addAction( act_[view_minusx] = new QAction(("-X"), this) );
-    act_[view_minusx]->setShortcut(Qt::ControlModifier + Qt::ShiftModifier + Qt::Key_X);
+    act_[view_minusx]->setShortcut(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_X);
 
     directionmenu->addAction( act_[view_plusy] = new QAction(("+Y"), this) );
-    act_[view_plusy]->setShortcut(Qt::ControlModifier + Qt::Key_Y);
+    act_[view_plusy]->setShortcut(Qt::ControlModifier | Qt::Key_Y);
     directionmenu->addAction( act_[view_minusy] = new QAction(("-Y"), this) );
-    act_[view_minusy]->setShortcut(Qt::ControlModifier + Qt::ShiftModifier + Qt::Key_Y);
+    act_[view_minusy]->setShortcut(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_Y);
 
     directionmenu->addAction( act_[view_plusz] = new QAction(("+Z"), this) );
-    act_[view_plusz]->setShortcut(Qt::ControlModifier + Qt::Key_Z);
+    act_[view_plusz]->setShortcut(Qt::ControlModifier | Qt::Key_Z);
     directionmenu->addAction( act_[view_minusz] = new QAction(("-Z"), this) );
-    act_[view_minusz]->setShortcut(Qt::ControlModifier + Qt::ShiftModifier + Qt::Key_Z);
+    act_[view_minusz]->setShortcut(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_Z);
 
     act_[toggle_grid] = new QAction(_("Toggle &grid"), this);
     vmenu->addAction(act_[toggle_grid]);
@@ -452,15 +452,15 @@ IQISCADMainWindow::IQISCADMainWindow(QWidget* parent, bool nolog)
     act_[display_all_wire] = new QAction(_("Display all &wireframe"), this);
     vmenu->addAction(act_[display_all_wire]);
     act_[reset_shading] = new QAction(_("&Reset shading and visibility"), this);
-//     act->setShortcut(Qt::ControlModifier + Qt::Key_A);
+//     act->setShortcut(Qt::ControlModifier | Qt::Key_A);
     vmenu->addAction(act_[reset_shading]);
 
     act_[measure_pointcoordinates]=new QAction(_("Measure point coordinates"), this);
-    act_[measure_pointcoordinates]->setShortcut(Qt::ControlModifier + Qt::Key_P);
+    act_[measure_pointcoordinates]->setShortcut(Qt::ControlModifier | Qt::Key_P);
     msmenu->addAction(act_[measure_pointcoordinates]);
 
     act_[measure_distance]=new QAction(_("Distance between points"), this);
-    act_[measure_distance]->setShortcut(Qt::ControlModifier + Qt::Key_D);
+    act_[measure_distance]->setShortcut(Qt::ControlModifier | Qt::Key_D);
     msmenu->addAction(act_[measure_distance]);
 
     act_[measure_diameter]=new QAction(_("Curve diameter and center point"), this);
@@ -480,11 +480,11 @@ IQISCADMainWindow::IQISCADMainWindow(QWidget* parent, bool nolog)
 
 
     act_[editor_font_larger]=new QAction(_("&Increase font size"), this);
-    act_[editor_font_larger]->setShortcut(Qt::ControlModifier + Qt::Key_Plus);
+    act_[editor_font_larger]->setShortcut(Qt::ControlModifier | Qt::Key_Plus);
     emenu->addAction(act_[editor_font_larger]);
 
     act_[editor_font_smaller]=new QAction(_("&Decrease font size"), this);
-    act_[editor_font_smaller]->setShortcut(Qt::ControlModifier + Qt::Key_Minus);
+    act_[editor_font_smaller]->setShortcut(Qt::ControlModifier | Qt::Key_Minus);
     emenu->addAction(act_[editor_font_smaller]);
 
 

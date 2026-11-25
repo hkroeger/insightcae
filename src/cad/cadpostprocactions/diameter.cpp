@@ -97,7 +97,7 @@ void DiameterMeasurement::build()
       // dimension line towards start point of edge
       FeatureID i=*(edge_->data().begin());
       double c0, c1;
-      Handle_Geom_Curve crv(BRep_Tool::Curve(edge_->model()->edge(i), c0, c1));
+      Handle(Geom_Curve) crv(BRep_Tool::Curve(edge_->model()->edge(i), c0, c1));
       arma::mat d = vec3(crv->Value(c0)) - center_;
       d -= arma::dot(d, normal_)*normal_;
       if (arma::norm(d,2) > SMALL)

@@ -111,8 +111,8 @@ public:
       stop_angle( involute_intersect_angle (base_radius, outer_radius) )
     {
         
-        Handle_TColgp_HArray1OfPnt pts1 = new TColgp_HArray1OfPnt( 1, resolution );
-        Handle_TColgp_HArray1OfPnt pts2 = new TColgp_HArray1OfPnt( 1, resolution );
+        Handle(TColgp_HArray1OfPnt) pts1 = new TColgp_HArray1OfPnt( 1, resolution );
+        Handle(TColgp_HArray1OfPnt) pts2 = new TColgp_HArray1OfPnt( 1, resolution );
 
         TopTools_ListOfShape edgs;
         
@@ -167,8 +167,8 @@ public:
         ip1.Perform();
         ip2.Perform();
         
-        Handle_Geom_BSplineCurve crv1= ip1.Curve();
-        Handle_Geom_BSplineCurve crv2= ip2.Curve();
+        Handle(Geom_BSplineCurve) crv1= ip1.Curve();
+        Handle(Geom_BSplineCurve) crv2= ip2.Curve();
         
         edgs.Append( BRepBuilderAPI_MakeEdge ( crv1, crv1->FirstParameter(), crv1->LastParameter() ) );
         edgs.Append( BRepBuilderAPI_MakeEdge ( crv2, crv2->FirstParameter(), crv2->LastParameter() ) );
@@ -557,11 +557,11 @@ public:
 
 //         res=(involute_facets!=0)?involute_facets:($fn==0)?5:$fn/4;
         
-        Handle_TColgp_HArray1OfPnt pts1 = new TColgp_HArray1OfPnt( 1, resolution );
-        Handle_TColgp_HArray1OfPnt pts2 = new TColgp_HArray1OfPnt( 1, resolution );
+        Handle(TColgp_HArray1OfPnt) pts1 = new TColgp_HArray1OfPnt( 1, resolution );
+        Handle(TColgp_HArray1OfPnt) pts2 = new TColgp_HArray1OfPnt( 1, resolution );
 
-        Handle_TColgp_HArray1OfPnt pts1a = new TColgp_HArray1OfPnt( 1, resolution );
-        Handle_TColgp_HArray1OfPnt pts2a = new TColgp_HArray1OfPnt( 1, resolution );
+        Handle(TColgp_HArray1OfPnt) pts1a = new TColgp_HArray1OfPnt( 1, resolution );
+        Handle(TColgp_HArray1OfPnt) pts2a = new TColgp_HArray1OfPnt( 1, resolution );
         
         TopTools_ListOfShape e1, e2;
         
@@ -634,10 +634,10 @@ public:
         ip1a.Perform();
         ip2a.Perform();
         
-        Handle_Geom_BSplineCurve crv1= ip1.Curve();
-        Handle_Geom_BSplineCurve crv2= ip2.Curve();
-        Handle_Geom_BSplineCurve crv1a= ip1a.Curve();
-        Handle_Geom_BSplineCurve crv2a= ip2a.Curve();
+        Handle(Geom_BSplineCurve) crv1= ip1.Curve();
+        Handle(Geom_BSplineCurve) crv2= ip2.Curve();
+        Handle(Geom_BSplineCurve) crv1a= ip1a.Curve();
+        Handle(Geom_BSplineCurve) crv2a= ip2a.Curve();
         
         e1.Append( BRepBuilderAPI_MakeEdge ( crv1, crv1->FirstParameter(), crv1->LastParameter() ) );
         e1.Append( BRepBuilderAPI_MakeEdge ( crv2, crv2->FirstParameter(), crv2->LastParameter() ) );

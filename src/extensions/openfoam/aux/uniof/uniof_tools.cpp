@@ -2,6 +2,7 @@
 
 #include "fvCFD.H"
 #include "Tuple2.H"
+#include "triSurfaceSearch.H" // needed by surfaceToCell.H (refPtr) in newer OpenFOAM
 #include "surfaceToCell.H"
 #include "cellSet.H"
 #include "faceSet.H"

@@ -2,8 +2,8 @@
 #define INSIGHT_LINUXREMOTESERVER_H
 
 #include "remoteserver.h"
-#include "boost/process/detail/child_decl.hpp"
-#include "boost/process/pipe.hpp"
+#include "boost/process/v1/detail/child_decl.hpp"
+#include "boost/process/v1/pipe.hpp"
 #include <functional>
 #include <memory>
 

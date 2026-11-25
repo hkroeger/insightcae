@@ -43,21 +43,21 @@ PlotWidget::PlotWidget(QWidget *parent) :
   QVBoxLayout *layout=new QVBoxLayout(ui->plotcanvas);
   ui->plotcanvas->setLayout(layout);
 
-  plotData_=new QtCharts::QChart();
+  plotData_=new QChart();
 
-  plot_=new /*QwtPlot*/QtCharts::QChartView(plotData_, this);
+  plot_=new /*QwtPlot*/QChartView(plotData_, this);
   layout->addWidget(plot_);
 
 
   plotData_->setBackgroundBrush( Qt::white );
-  plotData_->addAxis(new QtCharts::QValueAxis, Qt::AlignLeft);
-  plotData_->addAxis(new QtCharts::QValueAxis, Qt::AlignBottom);
+  plotData_->addAxis(new QValueAxis, Qt::AlignLeft);
+  plotData_->addAxis(new QValueAxis, Qt::AlignBottom);
 
   plotData_->axes(Qt::Horizontal)[0]->setGridLineVisible(true);
   plotData_->axes(Qt::Vertical)[0]->setGridLineVisible(true);
 
 
-  raw_crv_=new QtCharts::QLineSeries();
+  raw_crv_=new QLineSeries();
   raw_crv_->setName("raw");
   raw_crv_->setPen(QPen(Qt::red, 2.0));
   plotData_->addSeries(raw_crv_);
@@ -65,7 +65,7 @@ PlotWidget::PlotWidget(QWidget *parent) :
   raw_crv_->attachAxis(plotData_->axes(Qt::Vertical)[0]);
 
 
-  mean_crv_=new QtCharts::QLineSeries();
+  mean_crv_=new QLineSeries();
   mean_crv_->setName("mean");
   mean_crv_->setPen(QPen(Qt::black, 3.0));
   plotData_->addSeries(mean_crv_);
@@ -222,8 +222,8 @@ void PlotWidget::onChangeXRange(const QString& v0, const QString& v1)
 
 void PlotWidget::onToggleY0(bool)
 {
-  double x0=dynamic_cast<const QtCharts::QValueAxis&>(*plotData_->axisX()).min();
-  double x1=dynamic_cast<const QtCharts::QValueAxis&>(*plotData_->axisX()).max();
+  double x0=dynamic_cast<const QValueAxis&>(*plotData_->axisX()).min();
+  double x1=dynamic_cast<const QValueAxis&>(*plotData_->axisX()).max();
   QString sx0="";
   QString sx1="";
   if ( fabs(x1-x0)>0 )

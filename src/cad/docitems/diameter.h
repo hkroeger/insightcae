@@ -44,7 +44,7 @@ public:
 
   virtual void build();
   
-  virtual Handle_AIS_InteractiveObject createAISRepr(const Handle_AIS_InteractiveContext& context) const;
+  virtual Handle(AIS_InteractiveObject) createAISRepr(const Handle(AIS_InteractiveContext)& context) const;
 };
 
 }

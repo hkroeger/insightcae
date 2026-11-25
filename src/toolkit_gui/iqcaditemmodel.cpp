@@ -57,7 +57,8 @@ TreeNode::childrenList() const
                     childrenInOrder_.end(),
                     [&](const decltype(childrenInOrder_)::value_type& v)
                     { return v.second==o; });
-                childrenInOrder_.erase(i);
+                if (i!=childrenInOrder_.end())
+                    childrenInOrder_.erase(i);
             }
             );
         tbd_.clear();
@@ -92,7 +93,24 @@ int TreeNode::nChildNodes() const
 TreeNode::TreeNode(QString l, TreeNode *parent)
     :QObject(parent),
     label(l)
-{}
+{
+    // register explicitly: Qt6 delivers QChildEvent only,
+    // if a QCoreApplication instance exists
+    if (parent)
+    {
+        parent->tba_.insert(this);
+    }
+}
+
+
+TreeNode::~TreeNode()
+{
+    if (auto *p=dynamic_cast<TreeNode*>(parent()))
+    {
+        p->tba_.erase(this);
+        p->tbd_.insert(this);
+    }
+}
 
 
 QString SectionNode::valueString() const
@@ -1271,8 +1289,8 @@ void IQCADItemModel::addSymbolsToSubmenu(
 //      connect(a, &QAction::hovered,
 //              [=]() {
 //        gp_Pnt p=to_Pnt(i.second);
-//        Handle_AIS_Point ip(new AIS_Point(
-//           Handle_Geom_Point(new Geom_CartesianPoint(p) )
+//        Handle(AIS_Point) ip(new AIS_Point(
+//           Handle(Geom_Point)(new Geom_CartesianPoint(p) )
 //                                             ));
 //        ip->SetMarker(Aspect_TOM_O_PLUS);
 //        ip->SetWidth(5);

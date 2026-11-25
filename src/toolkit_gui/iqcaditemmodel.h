@@ -76,6 +76,7 @@ public:
     virtual QVariant valueAsVariant() const =0;
 
     TreeNode(QString label, TreeNode *parent=nullptr);
+    ~TreeNode();
 };
 
 

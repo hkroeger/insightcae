@@ -212,7 +212,7 @@ public:
   CREATE_FUNCTION(SnappyHexMesh);
   
 
-//  virtual Handle_AIS_InteractiveObject createAISRepr() const;
+//  virtual Handle(AIS_InteractiveObject) createAISRepr() const;
   virtual void write(std::ostream& ) const;
 
   static void insertrule(parser::ISCADParser& ruleset);

@@ -4,6 +4,7 @@
 #include "toolkit_gui_export.h"
 
 #include <QMetaType>
+#include "qtboosttypetraits.h"
 #include <QVector>
 
 #include <boost/variant.hpp>

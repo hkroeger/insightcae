@@ -120,7 +120,7 @@ int main ( int argc, char** argv )
       {
         success=insight::cad::parseISCADModelStream ( std::cin, model.get() );
       }
-      else if ( boost::filesystem::extension(filename) == ".iscad" )
+      else if ( boost::filesystem::path(filename).extension().string() == ".iscad" )
       {
         success=insight::cad::parseISCADModelFile ( filename, model.get() );
       }
@@ -176,7 +176,7 @@ int main ( int argc, char** argv )
         for (auto& ip: vm["input-file"].as<std::vector<std::string> >())
         {
             boost::filesystem::path filename ( ip );
-            if ( boost::filesystem::extension(filename) == ".iscad" )
+            if ( boost::filesystem::path(filename).extension().string() == ".iscad" )
             {
               window.insertModel ( filename, dobgparsing );
             }

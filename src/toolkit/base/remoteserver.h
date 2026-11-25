@@ -7,9 +7,9 @@
 #include <boost/optional.hpp>
 #include "base/exception.h"
 
-#include "boost/process.hpp"
-#include "boost/process/child.hpp"
-#include "boost/process/async.hpp"
+#include "boost/process/v1.hpp"
+#include "boost/process/v1/child.hpp"
+#include "boost/process/v1/async.hpp"
 
 #include "rapidxml/rapidxml.hpp"
 namespace insight {

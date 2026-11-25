@@ -64,7 +64,7 @@ std::unique_ptr<ParameterSet> PythonAnalysis::defaultParameters(
         object main_namespace = main_module.attr("__dict__");
         handle<> ignore(PyRun_String(
             boost::str( boost::format(
-                           "import imp; mod = imp.load_source('module', '%s'); ps=mod.defaultParameters()"
+                           "import sys, importlib.util, importlib.machinery;_ldr = importlib.machinery.SourceFileLoader('module', '%s');mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('module', _ldr));sys.modules['module'] = mod;_ldr.exec_module(mod); ps=mod.defaultParameters()"
                            ) % scriptfile.string() ).c_str(),
             Py_file_input,
             main_namespace.ptr(),
@@ -107,7 +107,7 @@ std::string PythonAnalysis::category(
         object main_namespace = main_module.attr("__dict__");
         handle<> ignore(PyRun_String(
             boost::str( boost::format(
-                           "import imp; mod = imp.load_source('module', '%s'); cat=mod.category()"
+                           "import sys, importlib.util, importlib.machinery;_ldr = importlib.machinery.SourceFileLoader('module', '%s');mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('module', _ldr));sys.modules['module'] = mod;_ldr.exec_module(mod); cat=mod.category()"
                            ) % scriptfile.string() ).c_str(),
             Py_file_input,
             main_namespace.ptr(),
@@ -160,8 +160,7 @@ ResultSetPtr PythonAnalysis::operator() ( ProgressDisplayer& )
         
         handle<> ignore(PyRun_String(
             boost::str( boost::format(
-                "import imp;"
-                "mod = imp.load_source('module', '%s');"
+                "import sys, importlib.util, importlib.machinery;_ldr = importlib.machinery.SourceFileLoader('module', '%s');mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('module', _ldr));sys.modules['module'] = mod;_ldr.exec_module(mod);" // imp was removed in python 3.12
                 "result=mod.executeAnalysis(parameters,workdir)"
             ) % scriptfile_.string() ).c_str(),
             Py_file_input,

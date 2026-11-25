@@ -1,0 +1,7 @@
+# OpenFOAM-v2506 (ESI)
+insight_define_openfoam(OFesi2506
+  FAMILY openfoam  FORK esi  OF_VERSION 060600
+  SHORTCUT of2506  ENV_ID 660
+  DIRS OpenFOAM/OpenFOAM-v2506
+  LIBRARIES_LIKE OFesi2112
+)

@@ -1,6 +1,6 @@
 project(test_convergencebyvariance)
 
-find_package(Qt5Charts CONFIG REQUIRED)
+find_package(Qt6 CONFIG REQUIRED COMPONENTS Charts)
 
 add_executable(test_convergencebyvariance
     main.cpp
@@ -12,7 +12,7 @@ add_executable(test_convergencebyvariance
     convergenceplotwidget.h convergenceplotwidget.cpp
     )
 target_enable_qt(test_convergencebyvariance)
-linkToolkitVtk(test_convergencebyvariance Onscreen)
+target_link_libraries(test_convergencebyvariance toolkit)
 
 target_include_directories(test_convergencebyvariance
     PUBLIC ${CMAKE_CURRENT_BINARY_DIR}
@@ -20,6 +20,6 @@ target_include_directories(test_convergencebyvariance
 )
 target_link_libraries(test_convergencebyvariance
     toolkit_gui
-    Qt5::Widgets
-    Qt5::Charts
+    Qt6::Widgets
+    Qt6::Charts
 )

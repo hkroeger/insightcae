@@ -44,12 +44,12 @@ void ChartBounds::update(const ChartBounds &o)
 
 IQLineSeriesData::IQLineSeriesData(
     const QString& name,
-    QtCharts::QChart* chart,
+    QChart* chart,
     IQChartInteractiveLegend *legend
     )
     : legend_(legend)
 {
-    crv=new QtCharts::QLineSeries(this);
+    crv=new QLineSeries(this);
 
     crv->setName(name);
     QColor c(
@@ -66,7 +66,7 @@ IQLineSeriesData::IQLineSeriesData(
     legend_->addEntry(name, this);
 
     QString n(name);
-    connect(crv, &QtCharts::QLineSeries::hovered, this,
+    connect(crv, &QLineSeries::hovered, this,
         [this,n](const QPointF &point, bool state)
         {
             if (state)

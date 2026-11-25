@@ -2,7 +2,7 @@ project(webworkbench)
 cmake_minimum_required(VERSION 2.8)
 
 find_package(Wt REQUIRED)
-find_package(Boost COMPONENTS system filesystem REQUIRED)
+find_package(Boost COMPONENTS filesystem REQUIRED)
 
 set(webworkbench_SRCS
  webworkbench.cpp 

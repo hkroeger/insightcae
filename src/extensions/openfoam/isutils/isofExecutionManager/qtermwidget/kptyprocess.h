@@ -146,7 +146,10 @@ protected:
     /**
      * @reimp
      */
-    void setupChildProcess() override;
+    /**
+     * executed in the child process before exec (via QProcess::setChildProcessModifier)
+     */
+    virtual void setupChildProcessImpl();
 
 private:
     Q_PRIVATE_SLOT(d_func(), void _k_onStateChanged(QProcess::ProcessState))

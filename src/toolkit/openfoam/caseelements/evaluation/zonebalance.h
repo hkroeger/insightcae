@@ -1,7 +1,7 @@
 #ifndef ZONEBALANCE_H
 #define ZONEBALANCE_H
 
-#include "boost/regex/v4/regex.hpp"
+#include "boost/regex.hpp"
 #include "openfoam/caseelements/analysiscaseelements.h"
 #include "openfoam/outputsectionreader.h"
 

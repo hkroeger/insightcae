@@ -91,11 +91,11 @@ class TOOLKIT_GUI_EXPORT QDisplayableModelTreeItem
     Q_OBJECT
 
 protected:
-    Handle_AIS_InteractiveObject ais_;
+    Handle(AIS_InteractiveObject) ais_;
     AIS_DisplayMode shadingMode_;
     double r_, g_, b_;
 
-    virtual Handle_AIS_InteractiveObject createAIS(AIS_InteractiveContext& context) =0;
+    virtual Handle(AIS_InteractiveObject) createAIS(AIS_InteractiveContext& context) =0;
 
 public:
     QDisplayableModelTreeItem
@@ -110,8 +110,8 @@ public:
     bool isVisible() const;
     bool isHidden() const;
 
-    Handle_AIS_InteractiveObject ais(AIS_InteractiveContext& context);
-    Handle_AIS_InteractiveObject existingAis() const;
+    Handle(AIS_InteractiveObject) ais(AIS_InteractiveContext& context);
+    Handle(AIS_InteractiveObject) existingAis() const;
     inline AIS_DisplayMode shadingMode() const { return shadingMode_; }
     void setShadingMode(AIS_DisplayMode ds);
     inline double red() const { return r_; }
@@ -141,7 +141,7 @@ Q_SIGNALS:
     void setColor(QDisplayableModelTreeItem* di, Quantity_Color c);
     void setItemResolution(QDisplayableModelTreeItem* di, double res);
 
-    void focus(Handle_AIS_InteractiveObject ais);
+    void focus(Handle(AIS_InteractiveObject) ais);
     void unfocus();
 };
 
@@ -301,7 +301,7 @@ Q_SIGNALS:
     void insertIntoNotebook(const QString& statement);
     void jumpTo(const QString& name);
 
-    void focus(Handle_AIS_InteractiveObject ais);
+    void focus(Handle(AIS_InteractiveObject) ais);
     void unfocus();
 };
 

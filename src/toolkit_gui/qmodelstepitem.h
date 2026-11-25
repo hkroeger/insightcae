@@ -56,7 +56,7 @@ Q_SIGNALS:
   void addEvaluation(const QString& name, insight::cad::PostprocActionPtr em, bool visible);
 
 protected:
-  virtual Handle_AIS_InteractiveObject createAIS(AIS_InteractiveContext& context);
+  virtual Handle(AIS_InteractiveObject) createAIS(AIS_InteractiveContext& context);
   void addSymbolsToSubmenu(const QString& name, QMenu *menu, insight::cad::FeaturePtr feat, bool *someSubMenu=NULL, bool *someHoverDisplay=NULL);
 
 public:

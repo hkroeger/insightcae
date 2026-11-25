@@ -6,6 +6,8 @@
 #include "BRepExtrema_DistShapeShape.hxx"
 #include "Poly_Triangulation.hxx"
 #include "Poly.hxx"
+#include "NCollection_List.hxx"
+#include "Standard_Version.hxx"
 
 #include "code_aster/codeastermeshfile.h"
 #include "cadfeatures/booleanintersection.h"
@@ -203,7 +205,7 @@ void writeMED(
 // otherwise std::less can't find it through ADL
 bool operator<(const TopoDS_Shape& s1, const TopoDS_Shape& s2)
 {
-    return s1.HashCode(INT_MAX) < s2.HashCode(INT_MAX);
+    return std::hash<TopoDS_Shape>{}(s1) < std::hash<TopoDS_Shape>{}(s2);
 }
 
 bool operator<(const gp_Pnt& v1, const gp_Pnt& v2)
@@ -301,7 +303,7 @@ void FrameMesh::splitEdge(
     {
         std::set<double> splt;
 
-        Handle_Geom_Curve crv;
+        Handle(Geom_Curve) crv;
         {
             double fp, lp;
             crv = BRep_Tool::Curve(e, fp, lp);
@@ -344,7 +346,11 @@ void applyLocation(Poly_Triangulation& pt, const TopLoc_Location& loc)
 {
     for (int i=1; i<=pt.NbNodes(); ++i)
     {
+#if OCC_VERSION_HEX >= 0x070600
+        pt.SetNode(i, pt.Node(i).Transformed(loc));
+#else
         pt.ChangeNodes().ChangeValue(i)=pt.Nodes().Value(i).Transformed(loc);
+#endif
     }
 }
 #endif
@@ -518,7 +524,7 @@ void FrameMesh::write(std::ostream& console) const
                         );
 
 
-            Poly_ListOfTriangulation triangulations;
+            NCollection_List<Handle(Poly_Triangulation)> triangulations;
             TopoDS_Shape s = xsec->shape();
             for (TopExp_Explorer ex(s, TopAbs_FACE); ex.More(); ex.Next())
             {
@@ -527,11 +533,12 @@ void FrameMesh::write(std::ostream& console) const
 
                 TopLoc_Location loc;
                 auto mesh = BRep_Tool::Triangulation(f,loc);
-                applyLocation(*mesh, loc);
 
                 insight::assertion(
                             !mesh.IsNull(),
                             "shape has no triangulation!" );
+
+                applyLocation(*mesh, loc);
 
                 std::cout<<"add mesh with nodes="
                         << mesh->NbNodes()<<" / faces="

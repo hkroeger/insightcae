@@ -39,7 +39,7 @@
 #include "TDF_LabelSequence.hxx"
 #if (OCC_VERSION_MAJOR>=7)
 #else
-#include "Handle_StepRepr_RepresentationItem.hxx"
+#include "Handle(StepRepr_RepresentationItem).hxx"
 #endif
 #include "STEPConstruct.hxx"
 #include "STEPCAFControl_Writer.hxx"

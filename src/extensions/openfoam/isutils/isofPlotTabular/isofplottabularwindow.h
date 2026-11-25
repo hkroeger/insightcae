@@ -41,7 +41,7 @@ class IsofPlotTabularWindow : public QMainWindow
     std::vector<boost::filesystem::path> files_;
     arma::mat data_;
 
-    std::vector<QtCharts::QLineSeries*> curve_;
+    std::vector<QLineSeries*> curve_;
 
     void readFiles();
 

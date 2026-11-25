@@ -132,7 +132,7 @@ void BooleanIntersection::build()
                 BRep_Builder builder;
                 builder.MakeCompound( res );
 
-                Handle_Geom_Surface pln(new Geom_Plane( (*pl)->plane() ));
+                Handle(Geom_Surface) pln(new Geom_Plane( (*pl)->plane() ));
                 for (TopExp_Explorer ex(*baseFeature(), TopAbs_EDGE); ex.More(); ex.Next())
                 {
                     TopoDS_Edge e=TopoDS::Edge(ex.Current());

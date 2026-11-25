@@ -29,7 +29,7 @@ namespace cad {
 
 gp_Pnt2d faceUV(const TopoDS_Face& f, const TopoDS_Vertex& v);
 gp_Pnt2d faceUV(const TopoDS_Face& f, const gp_Pnt& p);
-gp_Pnt2d faceUV(const Handle_Geom_Surface& f, const gp_Pnt& p);
+gp_Pnt2d faceUV(const Handle(Geom_Surface)& f, const gp_Pnt& p);
 std::vector<gp_XY> faceUV
     (
         const TopoDS_Face& f,

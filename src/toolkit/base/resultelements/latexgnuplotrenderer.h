@@ -15,7 +15,7 @@
 #include "gnuplot-iostream.h"
 
 #include "boost/filesystem.hpp"
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 
 namespace insight
 {

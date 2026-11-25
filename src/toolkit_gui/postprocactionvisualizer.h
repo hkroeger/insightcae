@@ -16,15 +16,15 @@ public:
 
   declareStaticFunctionTableWithArgs(
       createAISReprByTypeName,
-      Handle_AIS_InteractiveObject,
+      Handle(AIS_InteractiveObject),
       LIST(insight::cad::PostprocActionPtr ppa),
       LIST(insight::cad::PostprocActionPtr ppa)
       );
 
 public:
-  Handle_AIS_InteractiveObject createAISRepr( insight::cad::PostprocActionPtr ppa );
+  Handle(AIS_InteractiveObject) createAISRepr( insight::cad::PostprocActionPtr ppa );
 
-  static Handle_AIS_InteractiveObject createAISReprByTypeName(insight::cad::PostprocActionPtr ppa);
+  static Handle(AIS_InteractiveObject) createAISReprByTypeName(insight::cad::PostprocActionPtr ppa);
 };
 
 extern PostProcActionVisualizers postProcActionVisualizers;

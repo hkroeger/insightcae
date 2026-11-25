@@ -38,8 +38,9 @@
 #include <QDebug>
 
 #include <iostream>
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 #include "boost/lexical_cast.hpp"
+#include "boost/algorithm/string/trim.hpp"
 
 KPtyProcess::KPtyProcess(QObject *parent) :
     KProcess(new KPtyProcessPrivate, parent)
@@ -50,6 +51,7 @@ KPtyProcess::KPtyProcess(QObject *parent) :
     d->pty->open();
     connect(this, SIGNAL(stateChanged(QProcess::ProcessState)),
             SLOT(_k_onStateChanged(QProcess::ProcessState)));
+    setChildProcessModifier([this]() { setupChildProcessImpl(); });
 }
 
 KPtyProcess::KPtyProcess(int ptyMasterFd, QObject *parent) :
@@ -61,6 +63,7 @@ KPtyProcess::KPtyProcess(int ptyMasterFd, QObject *parent) :
     d->pty->open(ptyMasterFd);
     connect(this, SIGNAL(stateChanged(QProcess::ProcessState)),
             SLOT(_k_onStateChanged(QProcess::ProcessState)));
+    setChildProcessModifier([this]() { setupChildProcessImpl(); });
 }
 
 void KPtyProcess::killChildren()
@@ -199,7 +202,7 @@ KPtyDevice *KPtyProcess::pty() const
     return d->pty;
 }
 
-void KPtyProcess::setupChildProcess()
+void KPtyProcess::setupChildProcessImpl()
 {
     Q_D(KPtyProcess);
 
@@ -217,8 +220,6 @@ void KPtyProcess::setupChildProcess()
 
     if (d->ptyChannels & StderrChannel)
         dup2(d->pty->slaveFd(), 2);
-
-    KProcess::setupChildProcess();
 }
 
 //#include "kptyprocess.moc"

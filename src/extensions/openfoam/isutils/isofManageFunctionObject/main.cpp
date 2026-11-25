@@ -202,7 +202,7 @@ int editFunctionObjects(
                 backup += ".bak";
                 boost::filesystem::copy_file(
                     controlDictPath, backup,
-                    boost::filesystem::copy_option::overwrite_if_exists );
+                    boost::filesystem::copy_options::overwrite_existing );
 
                 OFDictData::dictFile df;
                 static_cast<OFDictData::dict&>(df) = model.controlDict();

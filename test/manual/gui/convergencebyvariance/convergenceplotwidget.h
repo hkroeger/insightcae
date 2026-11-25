@@ -18,7 +18,7 @@
  * Chart view, in which a time window can be selected by dragging
  * with the left mouse button. Double click resets the window.
  */
-class TimeWindowChartView : public QtCharts::QChartView
+class TimeWindowChartView : public QChartView
 {
   Q_OBJECT
 
@@ -29,7 +29,7 @@ class TimeWindowChartView : public QtCharts::QChartView
   double xValue(const QPoint& p) const;
 
 public:
-  TimeWindowChartView(QtCharts::QChart* chart, QWidget* parent=nullptr);
+  TimeWindowChartView(QChart* chart, QWidget* parent=nullptr);
 
 protected:
   void mousePressEvent(QMouseEvent* e) override;
@@ -53,11 +53,11 @@ class ConvergencePlotWidget : public QWidget
 
   arma::mat tx_; // time, value
 
-  QtCharts::QChart *signalChart_, *covChart_;
-  QtCharts::QLineSeries *raw_, *selected_, *startMarker_, *endMarker_, *cov_, *threshold_;
-  QtCharts::QValueAxis *sx_, *sy_, *cx_;
-  QtCharts::QLogValueAxis *cy_;
-  QtCharts::QLineSeries *convergedMarker_;
+  QChart *signalChart_, *covChart_;
+  QLineSeries *raw_, *selected_, *startMarker_, *endMarker_, *cov_, *threshold_;
+  QValueAxis *sx_, *sy_, *cx_;
+  QLogValueAxis *cy_;
+  QLineSeries *convergedMarker_;
   double convergedTime_;
   QLabel *info_;
 

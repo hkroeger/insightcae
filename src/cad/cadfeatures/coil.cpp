@@ -91,7 +91,7 @@ CoilPath::CoilPath
 
 
 
-Handle_Geom_TrimmedCurve MakeArc_Projected ( gp_Pnt p1, gp_Vec n1, gp_Pnt p2, double R1, double R2, gp_Pnt pc, gp_Vec el, double rmin )
+Handle(Geom_TrimmedCurve) MakeArc_Projected ( gp_Pnt p1, gp_Vec n1, gp_Pnt p2, double R1, double R2, gp_Pnt pc, gp_Vec el, double rmin )
 {
     TopTools_ListOfShape ocrvs;
     gp_Vec eel = gp_Vec(p2.XYZ()-p1.XYZ()).Normalized(); // direction vector p1 => p2
@@ -138,7 +138,7 @@ Handle_Geom_TrimmedCurve MakeArc_Projected ( gp_Pnt p1, gp_Vec n1, gp_Pnt p2, do
     }
     
     GeomAPI_PointsToBSpline ipol ( pts, 2, 3 );
-    return Handle_Geom_TrimmedCurve ( new Geom_TrimmedCurve ( ipol.Curve(), ipol.Curve()->FirstParameter(), ipol.Curve()->LastParameter() ) );
+    return Handle(Geom_TrimmedCurve) ( new Geom_TrimmedCurve ( ipol.Curve(), ipol.Curve()->FirstParameter(), ipol.Curve()->LastParameter() ) );
 }
 
 

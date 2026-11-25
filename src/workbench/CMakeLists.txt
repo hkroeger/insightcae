@@ -4,7 +4,7 @@ project(workbench)
 
 set(workbench_LIBS
     toolkit_gui
-    Qt5::Widgets
+    Qt6::Widgets
 )
 if (wt_FOUND)
     message(STATUS "Found wt")
@@ -75,7 +75,7 @@ add_executable(workbench
 )
 target_enable_qt(workbench)
 target_link_libraries(workbench workbench_core)
-linkToolkitVtk(workbench Onscreen)
+target_link_libraries(workbench toolkit)
 
 target_include_directories(workbench
   PUBLIC ${QT_INCLUDES}

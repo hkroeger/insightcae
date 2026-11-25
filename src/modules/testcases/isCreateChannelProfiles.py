@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 
-import imp, os, sys
+import os, sys, importlib.util
 import numpy as np
 import scipy.interpolate as ip
 from optparse import OptionParser
@@ -12,7 +12,9 @@ parser.add_option("-R", "--retau", dest="Retau", metavar='Re_tau', default=395.0
                   help="friction velocity reynolds number")
 (opts, args) = parser.parse_args()
 
-c=imp.load_source('c', os.getenv("HOME")+"/Referenzdaten/MKM_Channel/__init__.py")
+_spec=importlib.util.spec_from_file_location('c', os.getenv("HOME")+"/Referenzdaten/MKM_Channel/__init__.py")
+c=importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(c)
 
 def cinterp(x, y):
   xv=list(x)+[1e10]

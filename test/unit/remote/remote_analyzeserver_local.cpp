@@ -7,7 +7,7 @@
 #include <iostream>
 #include <mutex>
 
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 
 #include "analyzeclient.h"
 #include "base/remotecommand.h"

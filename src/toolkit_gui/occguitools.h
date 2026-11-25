@@ -6,20 +6,20 @@
 namespace insight {
 namespace cad {
 
-Handle_AIS_MultipleConnectedInteractive
+Handle(AIS_MultipleConnectedInteractive)
 buildMultipleConnectedInteractive
 (
     AIS_InteractiveContext& context,
-    std::vector<Handle_AIS_InteractiveObject> objs
+    std::vector<Handle(AIS_InteractiveObject)> objs
 );
 
 
-Handle_AIS_InteractiveObject createArrow(const TopoDS_Shape& shape, const std::string& text);
-Handle_AIS_InteractiveObject createLengthDimension
+Handle(AIS_InteractiveObject) createArrow(const TopoDS_Shape& shape, const std::string& text);
+Handle(AIS_InteractiveObject) createLengthDimension
 (
   const TopoDS_Vertex& from,
   const TopoDS_Vertex& to,
-  const Handle_Geom_Plane& pln,
+  const Handle(Geom_Plane)& pln,
   double L,
   const std::string& text
 );
@@ -98,29 +98,29 @@ public:
 // -------------------------- Implementation ---------------------------
 private:
 //! -- from PrsMgr_PresentableObject.
-    void Compute (const Handle_PrsMgr_PresentationManager3d& pm,
+    void Compute (const Handle(PrsMgr_PresentationManager)& pm,
                   const Handle(Prs3d_Presentation)& pres,
-                  const Standard_Integer mode);
+                  const Standard_Integer mode) override;
 
 //! -- from PrsMgr_PresentableObject.
-//     void Compute (const Handle_Prs3d_Projector& proj,
-//                   const Handle_Prs3d_Presentation& pres);
+//     void Compute (const Handle(Prs3d_Projector)& proj,
+//                   const Handle(Prs3d_Presentation)& pres);
 #if ((OCC_VERSION_MAJOR<7)&&(OCC_VERSION_MINOR<6))
 //! -- from PrsMgr_PresentableObject.
-    void Compute (const Handle_PrsMgr_PresentationManager2d& pres,
-                  const Handle_Graphic2d_GraphicObject& gr_obj,
+    void Compute (const Handle(PrsMgr_PresentationManager2d)& pres,
+                  const Handle(Graphic2d_GraphicObject)& gr_obj,
                   const Standard_Integer mode) ;
 #endif
 //! -- from SelectMgr_SelectableObject.
-    void ComputeSelection (const Handle_SelectMgr_Selection& sel,
-                           const Standard_Integer mode);
+    void ComputeSelection (const Handle(SelectMgr_Selection)& sel,
+                           const Standard_Integer mode) override;
 
 // ---------------------------- Attributes -----------------------------
 
 };
 
-void ActivateAll(Handle_AIS_InteractiveContext context, TopAbs_ShapeEnum mode);
-void DeactivateAll(Handle_AIS_InteractiveContext context, TopAbs_ShapeEnum mode);
+void ActivateAll(Handle(AIS_InteractiveContext) context, TopAbs_ShapeEnum mode);
+void DeactivateAll(Handle(AIS_InteractiveContext) context, TopAbs_ShapeEnum mode);
 
 }
 }

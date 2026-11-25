@@ -616,9 +616,9 @@ void setStdLayerCtrls(OFDictData::dict& layerCtrls)
   layerCtrls["nSmoothSurfaceNormals"]=1;  
   layerCtrls["nSmoothNormals"]=3;  
   layerCtrls["nSmoothThickness"]=10;  
-  layerCtrls["maxFaceThicknessRatio"]=10.0;  
-  layerCtrls["maxThicknessToMedialRatio"]=0.75;  
-  layerCtrls["minMedianAxisAngle"]=130.0;  
+  layerCtrls["maxFaceThicknessRatio"]=10.0;
+  layerCtrls["maxThicknessToMedialRatio"]=0.75;
+  layerCtrls["minMedialAxisAngle"]=130.0; // since OF2.3.0 / ESI 1712 no longer minMedianAxisAngle
   layerCtrls["nBufferCellsNoExtrude"]=0;  
   layerCtrls["nLayerIter"]=2;  //OCFD
   layerCtrls["maxLayerIter"]=2;  // engys

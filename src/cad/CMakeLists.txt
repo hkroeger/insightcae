@@ -277,6 +277,8 @@ add_library(insightcad SHARED
   cadfeatures/line.h
   cadfeatures/maxsurfacecurvature.cpp
   cadfeatures/maxsurfacecurvature.h
+  cadfeatures/maxcurvatureridge.cpp
+  cadfeatures/maxcurvatureridge.h
   cadfeatures/mirror.cpp
   cadfeatures/mirror.h
   cadfeatures/modelfeature.cpp

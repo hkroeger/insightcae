@@ -431,12 +431,15 @@ void Feature::setShapeFromFile(const boost::filesystem::path& filename)
 
         for (auto& e: emd.edges())
         {
-            bb.Add(
-                result,
-                BRepBuilderAPI_MakeEdge(
-                    to_Pnt(emd.points()[e.first]),
-                    to_Pnt(emd.points()[e.second]) ).Edge()
-                );
+            if (e.first!=e.second)
+            {
+                bb.Add(
+                    result,
+                    BRepBuilderAPI_MakeEdge(
+                        to_Pnt(emd.points()[e.first]),
+                        to_Pnt(emd.points()[e.second]) ).Edge()
+                    );
+            }
         }
 
         setShape(result);
@@ -1934,10 +1937,18 @@ void Feature::performTriangulationBuilding(TesselationResolution res) const
     //     m.Perform(shape_);
 
     std::lock_guard<std::recursive_mutex> lock(shapeModificationMutex());
-    BRepTools::Clean(shape_);
-    BRepMesh_IncrementalMesh aMesher(
-        shape_, res.value->value(),
-        res.specification==TesselationResolution::Relative );
+    try
+    {
+        double resval=res.value->value();
+        BRepTools::Clean(shape_);
+        BRepMesh_IncrementalMesh aMesher(
+            shape_, resval,
+            res.specification==TesselationResolution::Relative );
+    }
+    catch (...)
+    {
+        throw insight::CADException({{"shape", shape_}}, "failed to build triangulation");
+    }
 }
 
 

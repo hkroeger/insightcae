@@ -12,9 +12,10 @@ class MaxSurfaceCurvature
     : public Feature
 {
     FeatureSetPtr faces_;
+    VectorPtr startPoint_;
 
     MaxSurfaceCurvature(const MaxSurfaceCurvature&o, TreeCloneMap& tcm);
-    MaxSurfaceCurvature(FeatureSetPtr faces);
+    MaxSurfaceCurvature(FeatureSetPtr faces, VectorPtr startPoint = VectorPtr());
 
 protected:
     size_t calcHash() const override;
@@ -23,12 +24,10 @@ protected:
 public:
     declareType("MaxSurfaceCurvature");
 #ifndef SWIG
-    DEPENDS((faces_));
+    DEPENDS((faces_, startPoint_));
 #endif
     CREATE_FUNCTION(MaxSurfaceCurvature);
     CLONEABLE(MaxSurfaceCurvature);
-
-    operator const TopoDS_Edge& () const;
 
     static void insertrule(parser::ISCADParser& ruleset) ;
     static FeatureCmdInfoList ruleDocumentation();

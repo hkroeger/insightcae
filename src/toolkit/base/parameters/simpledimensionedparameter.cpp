@@ -3,7 +3,6 @@
 namespace insight {
 
 
-defineDimensionedParameters(double, scalar);
-//defineDimensionedParameters(arma::mat, vector);
+defineDimensionedParameters()
 
 } // namespace insight

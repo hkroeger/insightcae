@@ -140,7 +140,7 @@ add_library(toolkit SHARED
     base/vtkobjectsize.cpp base/vtkobjectsize.h
     base/caseelement.cpp base/caseelement.h
     base/case.cpp base/case.h
-    base/units.cpp base/units.h
+    base/units.cpp base/units.h base/unitalternatives.h
     base/vtkrendering.cpp base/vtkrendering.h base/datasetrepresentation.h
     base/remotelocation.cpp base/remotelocation.h
     base/remoteexecution.cpp base/remoteexecution.h

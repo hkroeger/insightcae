@@ -4,7 +4,7 @@
 /**
  * register an editor for each instantiation of
  * insight::SimpleDimensionedParameter
- * (see declareDimensionedParameters in simpledimensionedparameter.h)
+ * (see INSIGHT_SCALAR_QUANTITIES in base/units.h)
  */
 #define defineIQDimensionedParameter(PT) \
   typedef IQSimpleDimensionedParameter<insight::PT##Parameter> IQ##PT##Parameter; \
@@ -12,5 +12,4 @@
   addToFactoryTable(IQParameter, IQ##PT##Parameter)
 
 
-defineIQDimensionedParameter(scalarLength);
-defineIQDimensionedParameter(scalarVelocity);
+INSIGHT_FOR_EACH_SCALAR_DIMENSIONED_PARAMETER(defineIQDimensionedParameter)

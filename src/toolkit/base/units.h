@@ -52,6 +52,56 @@
 #include "boost/units/cmath.hpp"
 #include "base/linearalgebra.h"
 
+#include <type_traits>
+#include <boost/preprocessor/seq/for_each.hpp>
+#include <boost/preprocessor/tuple/elem.hpp>
+#include <boost/preprocessor/cat.hpp>
+
+
+
+/**
+ * Central list of all scalar physical quantities.
+ *
+ * Each entry is (TypeName, unit type in namespace boost::units::si).
+ * From this list are generated:
+ *  - the typedefs boost::units::si::TypeName = quantity<unit, double> (below)
+ *  - the parameter types insight::scalarTypeNameParameter
+ *    (base/parameters/simpledimensionedparameter.h)
+ *  - the GUI editors for these parameters
+ *    (toolkit_gui/iqparameters/iqsimpledimensionedparameter.cpp)
+ *
+ * To add a quantity, add one line here. The unit type must not contain
+ * commas; define a named unit typedef in namespace boost::units::si if required.
+ * Alternative units for the GUI are taken from base/unitalternatives.h.
+ */
+#define INSIGHT_SCALAR_QUANTITIES \
+  ((Length,                   length)) \
+  ((Mass,                     mass)) \
+  ((Density,                  mass_density)) \
+  ((Time,                     time)) \
+  ((Area,                     area)) \
+  ((Volume,                   volume)) \
+  ((Velocity,                 velocity)) \
+  ((Acceleration,             acceleration)) \
+  ((Angle,                    plane_angle)) \
+  ((Pressure,                 pressure)) \
+  ((TemperatureDifference,    temperature)) \
+  ((Energy,                   energy)) \
+  ((Power,                    power)) \
+  ((MassFlux,                 mass_flux_unit)) \
+  ((VolumeFlux,               volume_flux_unit)) \
+  ((TemperatureGradient,      temperature_gradient_unit)) \
+  ((HeatCapacity,             heat_capacity_unit)) \
+  ((MolarWeight,              molar_weight_unit)) \
+  ((SpecificHeatCapacity,     specific_heat_capacity_unit)) \
+  ((HeatTransferCoefficient,  heat_transfer_coefficient_unit)) \
+  ((ThermalConductivity,      thermal_conductivity)) \
+  ((ThermalCapacitance,       thermal_capacitance_unit)) \
+  ((SecondAreaMoment,         second_area_moment_unit))
+
+#define INSIGHT_QUANTITY_NAME(q) BOOST_PP_TUPLE_ELEM(2, 0, q)
+#define INSIGHT_QUANTITY_UNIT(q) BOOST_PP_TUPLE_ELEM(2, 1, q)
+
 namespace insight {
 namespace si = boost::units::si;
 namespace cgs = boost::units::cgs;
@@ -180,57 +230,35 @@ namespace si {
 
  typedef matQuantity<dimensionless, arma::mat> DimlessVector;
 
- typedef quantity<length, double> Length;
  typedef matQuantity<length, arma::mat> LengthVector;
 
- typedef quantity<mass, double> Mass;
-
- typedef quantity<mass_density, double> Density;
-
- typedef quantity<time, double> Time;
-
- typedef quantity<area, double> Area;
-
- typedef quantity<volume, double> Volume;
-
- typedef quantity<velocity, double> Velocity;
-
- typedef quantity<acceleration, double> Acceleration;
-
- typedef quantity<plane_angle, double> Angle;
-
- typedef quantity<pressure, double> Pressure;
-
-
- typedef quantity<temperature, double> TemperatureDifference;
  typedef quantity<absolute<temperature>, double> Temperature;
+
+
+ // named unit types for quantities, whose unit is a compound expression
+ // (required, because entries in INSIGHT_SCALAR_QUANTITIES must not contain commas)
+ typedef decltype(kilogram/second)::unit_type mass_flux_unit;
+ typedef decltype(cubic_meter_per_second)::unit_type volume_flux_unit;
+ typedef decltype(kelvin_per_meter)::unit_type temperature_gradient_unit;
+ typedef unit<heat_capacity_dimension,system> heat_capacity_unit;
+ typedef decltype(kilogram/(1000.*mole))::unit_type molar_weight_unit;
+ typedef decltype(joule/kilogram/kelvin) specific_heat_capacity_unit;
+ typedef std::decay_t<decltype(kilojoule_per_hour_squaremeter_kelvin)> heat_transfer_coefficient_unit;
+ typedef unit<thermal_capacitance_dimension,system> thermal_capacitance_unit;
+ typedef decltype(square_meter*square_meter)::unit_type second_area_moment_unit;
+
+
+ // typedefs quantity<UNIT, double> NAME; for all INSIGHT_SCALAR_QUANTITIES
+#define INSIGHT_DEFINE_QUANTITY_TYPEDEF(r, data, q) \
+ typedef quantity<INSIGHT_QUANTITY_UNIT(q), double> INSIGHT_QUANTITY_NAME(q);
+
+ BOOST_PP_SEQ_FOR_EACH(INSIGHT_DEFINE_QUANTITY_TYPEDEF, _, INSIGHT_SCALAR_QUANTITIES)
+
+#undef INSIGHT_DEFINE_QUANTITY_TYPEDEF
+
 
  Temperature tempDiff2Abs(TemperatureDifference deltaT);
  TemperatureDifference tempDiffToZero(Temperature T);
-
-
- typedef quantity<energy, double> Energy;
-
- typedef quantity<power, double> Power;
-
- typedef quantity<decltype(kilogram/second)::unit_type, double> MassFlux;
- typedef quantity<decltype(cubic_meter_per_second)::unit_type, double> VolumeFlux;
-
- typedef quantity<decltype(kelvin_per_meter)::unit_type, double> TemperatureGradient;
-
- typedef quantity<unit<heat_capacity_dimension,system>, double> HeatCapacity;
-
- typedef quantity<decltype(si::kilogram/(1000.*si::mole))::unit_type, double> MolarWeight;
-
- typedef quantity<decltype(joule/kilogram/kelvin), double> SpecificHeatCapacity;
-
- typedef quantity<decltype(kilojoule_per_hour_squaremeter_kelvin), double> HeatTransferCoefficient;
-
- typedef quantity<unit<thermal_conductivity_dimension,system>, double> ThermalConductivity;
-
- typedef quantity<unit<thermal_capacitance_dimension,system>, double> ThermalCapacitance;
-
- typedef quantity<decltype(square_meter*square_meter)::unit_type, double> SecondAreaMoment;
 
 }}}
 

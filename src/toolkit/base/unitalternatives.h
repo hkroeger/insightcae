@@ -226,6 +226,13 @@ std::vector<UnitAlternative> alternativeUnits()
     // temperature difference
     c.add( si::kelvin, "K" );
 
+    // flow rate
+    c.add( si::cubic_meter_per_second, "m³/s" );
+    c.add( si::cubic_meter/si::hour, "m³/hr" );
+    c.add( bm::liter_base_unit::unit_type()/si::hour, "l/hr" );
+    c.add( bm::liter_base_unit::unit_type()/si::second, "l/s" );
+
+
     return c.result();
 }
 

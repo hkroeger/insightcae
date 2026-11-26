@@ -52,6 +52,11 @@ dimensionedScalarGenerator::dimensionedScalarGenerator
 {}
 
 
+void dimensionedScalarGenerator::cppAddRequiredInclude(std::set<std::string>& headers) const
+{
+  headers.insert("\"base/parameters/simpledimensionedparameter.h\"");
+}
+
 std::string dimensionedScalarGenerator::cppInsightType() const
 {
     return "insight::scalar"+dimensionTypeName_+"Parameter";
@@ -64,6 +69,6 @@ std::string dimensionedScalarGenerator::cppStaticType() const
 
 std::string dimensionedScalarGenerator::cppDefaultValueExpression() const
 {
-  return cppStaticType()+"("+cppInsightType()+"::base_value_type("+boost::lexical_cast<std::string>(value)+") * boost::units::si::"+defaultUnit_+")";
+  return cppStaticType()+"("+cppInsightType()+"::base_value_type("+boost::lexical_cast<std::string>(value)+") * "+defaultUnit_+")";
 }
 

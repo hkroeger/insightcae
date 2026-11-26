@@ -45,6 +45,8 @@ struct dimensionedScalarGenerator
     dimensionedScalarGenerator(
         const std::string& dimensionTypeName, const std::string& defaultUnit, double v, const std::string& d);
 
+    void cppAddRequiredInclude(std::set<std::string>& headers) const override;
+
     std::string cppInsightType() const override;
     std::string cppStaticType() const override;
     std::string cppDefaultValueExpression() const override;
@@ -58,7 +60,7 @@ struct dimensionedScalarGenerator
       typeName,
       std::make_shared<PDLParserRuleset::ParameterDataRule>(
 
-        ( ruleset.r_identifier >> ruleset.r_identifier >> qi::double_ >> ruleset.r_description_string )
+        ( ruleset.r_identifier >> ruleset.r_string >> qi::double_ >> ruleset.r_description_string )
          [ qi::_val = phx::construct<ParameterGeneratorPtr>(
                        phx::new_<dimensionedScalarGenerator>(qi::_1, qi::_2, qi::_3, qi::_4)) ]
 

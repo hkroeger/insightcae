@@ -178,7 +178,7 @@ if not statefile is None and not opts.statefileunchanged:
 if not statefile is None:
   if opts.batch:
     scrp=writeloadscript(statefile, os.getcwd(), opts.batch, loadcmd=True, appendFile=opts.loadscript);
-    subprocess.call(["pvbatch", "--use-offscreen-rendering", scrp])
+    subprocess.call(["pvbatch", "--force-offscreen-rendering", scrp])
   else:
     scrp=writeloadscript(statefile, os.getcwd(), opts.batch, loadcmd=False, appendFile=opts.loadscript);
     subprocess.call(["paraview", "--title", casename, "--state="+statefile, "--script="+scrp])

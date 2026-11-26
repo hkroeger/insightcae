@@ -104,7 +104,7 @@ function cleanup() {
 trap 'cleanup' SIGINT
 
 echo "Launching PV server..."
-ssh -L$LOCALPORT:127.0.0.1:$PORT $SSHTARGET -t "bash -lc \"cd $DIR ; pvserver-offscreen --use-offscreen-rendering --server-port=$PORT\"" > $LOG 2>&1 &
+ssh -L$LOCALPORT:127.0.0.1:$PORT $SSHTARGET -t "bash -lc \"cd $DIR ; pvserver-offscreen --server-port=$PORT\"" > $LOG 2>&1 &
 PVSERVERPID=$!
 
 #tail -f -n+0 $LOG | grep -qe "Accepting connection(s)"

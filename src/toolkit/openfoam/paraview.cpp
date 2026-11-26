@@ -193,7 +193,7 @@ Paraview::Paraview(
         process_=std::make_unique<boost::process::child>(
                     boost::process::search_path("pvbatch"),
                     boost::process::args({
-                       "--use-offscreen-rendering",
+                       "--force-offscreen-rendering",
                        loadScript_->path().string()
                                          })
                     );

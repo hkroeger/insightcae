@@ -1444,6 +1444,16 @@ const std::string MultiBlockDataSetExtractor::InternalMeshBlockLabel{
 "internalMesh"
 };
 
+const std::string MultiBlockDataSetExtractor::ZonesBlockLabel{
+#if VTK_MAJOR_VERSION<9
+    "Zones"
+#else
+    "zones"
+#endif
+};
+const std::string MultiBlockDataSetExtractor::CellZonesBlockLabel{"cellZones"};
+const std::string MultiBlockDataSetExtractor::FaceZonesBlockLabel{"faceZones"};
+
 
 void MultiBlockDataSetExtractor::generateIndexMap()
 {

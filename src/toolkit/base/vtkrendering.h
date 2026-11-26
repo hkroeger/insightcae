@@ -287,7 +287,12 @@ public:
           vtkDataObject* input,
           std::set<int>& res) const;
 
-  static const std::string PatchesBlockLabel, InternalMeshBlockLabel;
+  static const std::string
+      PatchesBlockLabel,
+      InternalMeshBlockLabel,
+      ZonesBlockLabel,
+      CellZonesBlockLabel,
+      FaceZonesBlockLabel;
 };
 
 

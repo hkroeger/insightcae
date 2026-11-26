@@ -121,6 +121,9 @@ namespace si {
  static const auto kilojoule_per_hour_squaremeter_kelvin
      = kilojoule/hour/square_meter/kelvin;
 
+ static const quantity<si::power> hp = 745.69987158227022 * si::watts; // imperial mechanical horsepower
+ // metric horsepower (PS): 75 kgf·m/s
+ static const quantity<si::power> PS = 735.49875 * si::watts; // metric horsepower
 
  template<class Dimension, class Type, class Unit>
  Type toValue(const quantity<Dimension,Type>& q, const Unit& u)

@@ -64,6 +64,17 @@ class Collector
     std::vector<UnitAlternative> list_;
 
 public:
+    void addFactor(double f, const std::string& label)
+    {
+        for (const auto& e: list_)
+        {
+            if ( std::fabs(e.factor-f) <= 1e-12*std::fabs(f) )
+                return; // same unit already present
+        }
+        list_.push_back({label, f});
+    }
+
+    // a unit (e.g. si::watt, si::kilo*si::watt)
     template<class U>
     void add(const U&, const std::string& label)
     {
@@ -71,13 +82,23 @@ public:
                          typename U::dimension_type,
                          typename Unit::dimension_type >::value)
         {
-            double f = boost::units::quantity<Unit, double>( 1.0*U() ).value();
-            for (const auto& e: list_)
-            {
-                if ( std::fabs(e.factor-f) <= 1e-12*std::fabs(f) )
-                    return; // same unit already present
-            }
-            list_.push_back({label, f});
+            addFactor(
+                boost::units::quantity<Unit, double>( 1.0*U() ).value(),
+                label );
+        }
+    }
+
+    // a quantity, which represents one unit (e.g. si::hp = 745.7 W)
+    template<class U, class Y>
+    void add(const boost::units::quantity<U, Y>& q, const std::string& label)
+    {
+        if constexpr (std::is_same<
+                         typename U::dimension_type,
+                         typename Unit::dimension_type >::value)
+        {
+            addFactor(
+                boost::units::quantity<Unit, double>( q ).value(),
+                label );
         }
     }
 
@@ -198,6 +219,9 @@ std::vector<UnitAlternative> alternativeUnits()
     c.add( si::watt, "W" );
     c.add( si::kilo*si::watt, "kW" );
     c.add( si::mega*si::watt, "MW" );
+    c.add( si::kilo*si::joule/si::hour, "kJ/h" );
+    c.add( si::hp, "hp" );
+    c.add( si::PS, "PS" );
 
     // temperature difference
     c.add( si::kelvin, "K" );

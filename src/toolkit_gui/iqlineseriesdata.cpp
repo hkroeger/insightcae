@@ -89,26 +89,34 @@ void IQLineSeriesData::append(double x, double y)
 {
     values.append(QPointF(x,y));
     b_.update(x, y);
+    if (y>0.0)
+        bPos_.update(x, y);
 }
 
 
 
 
-void IQLineSeriesData::updateLineSeries(int maxResolution)
+void IQLineSeriesData::updateLineSeries(int maxResolution, bool positiveOnly)
 {
     QList<QPointF> ptDisplay;
+
+    auto add = [&](const QPointF& p)
+    {
+        if (!positiveOnly || (p.y()>0.0)) // log axis cannot display y<=0
+            ptDisplay.append(p);
+    };
 
     int nv=values.size();
     int i=0;
     if (nv>maxRecent)
     {
         int nx = nv-1-maxRecent;
-        int spc = std::max<int>(1, floor(double(nx)/double(maxResolution-maxRecent)));
+        int spc = std::max<int>(1, floor(double(nx)/double(std::max(1, maxResolution-maxRecent))));
         for (;i<nx;i+=spc)
-            ptDisplay.append(values.at(i));
+            add(values.at(i));
     }
     for(;i<nv;++i)
-        ptDisplay.append(values.at(i));
+        add(values.at(i));
 
     crv->replace(ptDisplay);
 }

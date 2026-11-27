@@ -15,8 +15,13 @@ export INSIGHT_GLOBALSHAREDDIRS=$INSIGHT_INSTDIR/share/insight:/usr/share/insigh
 
 ## check if thirdparty config exists, load if yes
 INSIGHT_THIRDPARTY_CONFIGSCRIPT=${INSIGHT_BINDIR}/insight_setthirdpartyenv.sh
-if [ -e ${INSIGHT_THIRDPARTY_CONFIGSCRIPT} ]; then
- source ${INSIGHT_THIRDPARTY_CONFIGSCRIPT}
+if [ ! -e "${INSIGHT_THIRDPARTY_CONFIGSCRIPT}" ] && [ -z "$INSIGHT_THIRDPARTY_DIR" ]; then
+ # not located inside the dependency tree (e.g. build directory or unpacked archive)
+ # and no dependency environment loaded yet: use the dependency tree this was built against
+ INSIGHT_THIRDPARTY_CONFIGSCRIPT="@INSIGHT_THIRDPARTY_CONFIGSCRIPT@"
+fi
+if [ -n "${INSIGHT_THIRDPARTY_CONFIGSCRIPT}" ] && [ -e "${INSIGHT_THIRDPARTY_CONFIGSCRIPT}" ]; then
+ source "${INSIGHT_THIRDPARTY_CONFIGSCRIPT}"
 fi
 
 

@@ -36,12 +36,17 @@
 #include "base/parameters/labeledarrayparameter.h"
 #include "base/cppextensions.h"
 #include "base/translations.h"
+#include "base/installationenvironment.h"
+#include "openfoam/ofes.h"
 
 #include <iostream>
 #include <fstream>
 #include <vector>
 #include <string>
 #include <memory>
+#include <iomanip>
+#include <boost/algorithm/string.hpp>
+#include <map>
 #include <atomic>
 #include "rapidxml/rapidxml.hpp"
 #include "rapidxml/rapidxml_print.hpp"
@@ -64,6 +69,185 @@
 using namespace std;
 using namespace insight;
 using namespace boost;
+
+
+
+
+namespace {
+
+
+void listLibraries(std::ostream& os)
+{
+  const auto& loader = AnalysisLibraryLoader::analysisLibraries();
+
+  os << _("Searched module directories:") << "\n";
+  for (const auto& d: loader.searchedModuleDirectories())
+  {
+    os << "  " << d.string();
+    if (!boost::filesystem::is_directory(d)) os << "  (" << _("not existing") << ")";
+    os << "\n";
+  }
+  os << "\n";
+
+  os << _("Add-on libraries:") << "\n";
+  if (loader.libraryLoadInfo().empty())
+  {
+    os << "  (" << _("none") << ")\n";
+  }
+  for (const auto& li: loader.libraryLoadInfo())
+  {
+    std::string status;
+    switch (li.status)
+    {
+      case AnalysisLibraryLoader::LibraryLoadInfo::Loaded: status="loaded"; break;
+      case AnalysisLibraryLoader::LibraryLoadInfo::Failed: status="FAILED"; break;
+      case AnalysisLibraryLoader::LibraryLoadInfo::Filtered: status="filtered"; break;
+    }
+    os << "  " << std::left << std::setw(11) << ("["+status+"]")
+       << std::setw(28) << (li.module.empty() ? std::string("(--libs)") : li.module)
+       << " " << li.library.string() << "\n";
+    if (!li.configFile.empty())
+      os << "             " << _("config") << ": " << li.configFile.string() << "\n";
+    if (!li.message.empty())
+      os << "             " << _("reason") << ": " << li.message << "\n";
+    if (!li.analyses.empty())
+      os << "             " << _("analyses") << ": " << boost::join(li.analyses, ", ") << "\n";
+  }
+  os << "\n";
+}
+
+
+
+
+// locate a bashrc the way "source" does: absolute path, or search in PATH
+boost::filesystem::path resolveBashrc(const boost::filesystem::path& bashrc)
+{
+  if (bashrc.is_absolute())
+  {
+    return boost::filesystem::exists(bashrc) ? bashrc : boost::filesystem::path();
+  }
+  if (const char* pathvar = getenv("PATH"))
+  {
+    std::vector<std::string> dirs;
+    boost::split(dirs, pathvar, boost::is_any_of(":"));
+    for (const auto& d: dirs)
+    {
+      if (d.empty()) continue;
+      auto candidate = boost::filesystem::path(d)/bashrc;
+      if (boost::filesystem::is_regular_file(candidate)) return candidate;
+    }
+  }
+  return boost::filesystem::path();
+}
+
+
+
+
+void listOFEs(std::ostream& os)
+{
+  // bashrc names are looked up in the PATH of this InsightCAE tree
+  ensureInstallationEnvironment();
+
+  std::string current;
+  try
+  {
+    bool currentDefined=false;
+    current = OFEs::detectCurrentOFE(&currentDefined);
+  }
+  catch (const std::exception& e)
+  {
+    os << _("Note") << ": " << e.what() << "\n";
+  }
+  std::string preferred = OFEs::preferredOFE();
+
+  os << _("OpenFOAM environments") << " (* " << _("current")
+     << ", + " << _("preferred") << "):\n";
+
+  if (OFEs::list().empty())
+  {
+    os << "  (" << _("none") << ")\n";
+  }
+  for (const auto& ofe: OFEs::list())
+  {
+    std::string mark = std::string(ofe.first==current ? "*" : " ")
+                       + (ofe.first==preferred ? "+" : " ");
+    os << " " << mark << " " << std::left << std::setw(14) << ofe.first
+       << " " << _("version") << " " << std::setw(5) << ofe.second->version() << " ";
+
+    boost::filesystem::path bashrc;
+    try
+    {
+      bashrc = ofe.second->bashrc();
+    }
+    catch (...) {}
+
+    if (bashrc.empty())
+    {
+      os << "(" << _("not configured") << ")";
+    }
+    else
+    {
+      auto resolved = resolveBashrc(bashrc);
+      os << bashrc.string() << " -> "
+         << ( resolved.empty() ? std::string(_("NOT FOUND")) : resolved.string() );
+    }
+    os << "\n";
+  }
+  os << "\n";
+}
+
+
+
+
+void listAnalyses(std::ostream& os)
+{
+  const auto& loader = AnalysisLibraryLoader::analysisLibraries();
+
+  std::map<std::string, std::string> provider;
+  for (const auto& li: loader.libraryLoadInfo())
+  {
+    for (const auto& a: li.analyses)
+      provider[a] = li.module.empty() ? li.library.filename().string() : li.module;
+  }
+
+  std::map<std::string, std::vector<std::string> > byCategory;
+  for (const auto& t: Analysis::availableAnalysisTypes())
+  {
+    std::string cat;
+    try { cat = Analysis::categories()(t); }
+    catch (...) {}
+    byCategory[cat].push_back(t);
+  }
+
+  os << _("Available analysis types:") << "\n";
+  if (byCategory.empty())
+  {
+    os << "  (" << _("none") << ")\n";
+  }
+  for (const auto& c: byCategory)
+  {
+    os << "\n  " << (c.first.empty() ? std::string("("+std::string(_("uncategorized"))+")") : c.first) << "\n";
+    for (const auto& t: c.second)
+    {
+      os << "    " << std::left << std::setw(40) << t;
+      auto p = provider.find(t);
+      os << " [" << (p==provider.end() ? std::string(_("built-in")) : p->second) << "]\n";
+      try
+      {
+        auto d = Analysis::descriptions()(t);
+        if (!d.name.empty() && d.name!=t)
+          os << "      " << d.name << "\n";
+        if (!d.description.empty())
+          os << "      " << d.description << "\n";
+      }
+      catch (...) {}
+    }
+  }
+  os << "\n";
+}
+
+
+}
 
 int main(int argc, char *argv[])
 {
@@ -98,6 +282,9 @@ int main(int argc, char *argv[])
       ("add-to-labeledarray", po::value<StringList>(), _("add item to labelled array"))
       ("merge,m", po::value<StringList>(), _("additional input file to merge into analysis parameters before variable assignments"))
       ("libs", po::value< StringList >(), _("Additional libraries with analysis modules to load"))
+      ("list-libraries", _("list the add-on libraries, which were found and loaded, and exit"))
+      ("list-ofes", _("list the available OpenFOAM environments and exit"))
+      ("list-analyses", _("list the available analysis types and exit"))
       ("input-file,f", po::value< std::string >(),_("Specifies input file."))
       ("output-file,o", po::value< std::string >(),_("Specifies output file. May be a PDF report or an ISR InsightCAE XML result set."))
 #ifdef HAVE_WT
@@ -241,6 +428,14 @@ int main(int argc, char *argv[])
                 }
                 AnalysisLibraryLoader::analysisLibraries().addLibrary(l);
             }
+        }
+
+        if ( vm.count("list-libraries") || vm.count("list-ofes") || vm.count("list-analyses") )
+        {
+            if (vm.count("list-libraries")) listLibraries(std::cout);
+            if (vm.count("list-ofes")) listOFEs(std::cout);
+            if (vm.count("list-analyses")) listAnalyses(std::cout);
+            exit(0);
         }
         
         boost::filesystem::path fn;

@@ -21,6 +21,7 @@
 
 #include "base/shelltools.h"
 #include "base/softwareenvironment.h"
+#include "base/installationenvironment.h"
 
 #include <boost/asio.hpp>
 #include <boost/process/v1/async.hpp>
@@ -183,7 +184,27 @@ JobPtr SoftwareEnvironment::forkCommand
     cmd = "cd \""+boost::filesystem::absolute(cwd).string()+"\";" + cmd;
   }
 
-  if (char* cfgpath=getenv("INSIGHT_CONFIGSCRIPT"))
+  if (machine=="")
+  {
+    // local execution: always use the configuration of the tree
+    // we are running from, independent of the inherited environment
+    auto cfgpath = installationConfigScript();
+    if (!cfgpath.empty() && boost::filesystem::exists(cfgpath))
+    {
+      cmd = "source \""+cfgpath.string()+"\";" + cmd;
+    }
+    else if (char* cfgpathvar=getenv("INSIGHT_CONFIGSCRIPT"))
+    {
+      cmd = "source "+std::string(cfgpathvar)+";" + cmd;
+    }
+    else
+    {
+      insight::Warning("Could not find the InsightCAE configuration script "
+                       "and there is no INSIGHT_CONFIGSCRIPT variable defined! "
+                       "Please check environment configuration.");
+    }
+  }
+  else if (char* cfgpath=getenv("INSIGHT_CONFIGSCRIPT"))
   {
       cmd = "source "+std::string(cfgpath)+";" + cmd;
   }

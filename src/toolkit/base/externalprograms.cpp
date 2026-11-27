@@ -1,6 +1,7 @@
 #include "externalprograms.h"
 
 #include "base/tools.h"
+#include "base/installationenvironment.h"
 #include "boost/process/v1.hpp"
 
 #include "base/rapidxml.h"
@@ -55,6 +56,9 @@ std::map<std::string, std::set<boost::filesystem::path> > requiredPrograms_hints
 
 ExternalPrograms::ExternalPrograms()
 {
+    // search the programs in the PATH as configured for this InsightCAE tree
+    ensureInstallationEnvironment();
+
     dbg() << "checking required exe files"<<std::endl;
 
     for (const auto& exe: requiredPrograms_hints)

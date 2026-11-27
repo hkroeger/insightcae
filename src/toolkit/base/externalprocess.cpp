@@ -2,6 +2,7 @@
 #include "base/exception.h"
 #include "base/translations.h"
 #include "base/insightthread.h"
+#include "base/installationenvironment.h"
 
 #include <boost/process/v1/async.hpp>
 #include <boost/asio/steady_timer.hpp>
@@ -75,6 +76,10 @@ Job::Job(
          +boost::join(argv, "', '")+
          (argv.size()?"'":"")).c_str()
         );
+  // make sure, that PATH etc. are set up for this InsightCAE tree,
+  // even if the process was not started from a configured shell
+  ensureInstallationEnvironment();
+
   auto exe = searchCmdInPath ? bp::search_path(cmd) : boost::filesystem::path(cmd);
 
 #ifndef WIN32

@@ -105,6 +105,7 @@ add_library(toolkit SHARED
     base/temporaryfile.cpp base/temporaryfile.h
     base/remotecommand.cpp base/remotecommand.h
     base/sharedpathlist.cpp base/sharedpathlist.h
+    base/installationenvironment.cpp base/installationenvironment.h
     base/exectimer.cpp base/exectimer.h
     base/stringconv.cpp base/stringconv.h
     base/boundingbox.cpp base/boundingbox.h
@@ -433,6 +434,9 @@ target_compile_definitions(toolkit
         BOOST_SPIRIT_USE_PHOENIX_V3
         BOOST_PROCESS_VERSION=1 # boost::process v1 API (v2 is the default since boost 1.88)
 )
+# location of the python modules relative to the tree root (same in build dir and installation)
+set_property(SOURCE base/pythoninterface.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+    "INSIGHT_PYTHON_MODULE_RELPATH=\"${INSIGHT_INSTALL_PYTHON_PATH_REL}\"")
 
 target_link_libraries(toolkit PUBLIC ${Intl_LIBRARY})
 target_link_libraries(toolkit PUBLIC ${ARMADILLO_LIBRARY})

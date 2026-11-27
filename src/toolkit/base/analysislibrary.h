@@ -26,6 +26,7 @@
 
 #include <boost/filesystem.hpp>
 #include <vector>
+#include <string>
 
 
 
@@ -43,11 +44,30 @@ public:
     AnalysisVisualizationLibrary
   };
 
+  /**
+   * information about a module library, which was requested for loading
+   */
+  struct LibraryLoadInfo
+  {
+    enum Status { Loaded, Failed, Filtered };
+
+    std::string module;                    ///< label of the .module file, empty if added directly
+    boost::filesystem::path configFile;    ///< the .module file, empty if added directly
+    boost::filesystem::path library;       ///< library file passed to the loader
+    Status status = Failed;
+    std::string message;                   ///< reason of failure
+    std::vector<std::string> analyses;     ///< analysis types registered while loading
+  };
+
 private:
     LoadableItem item_;
     bool modulesLoaded_;
+    std::vector<LibraryLoadInfo> libraryLoadInfo_;
+    std::vector<boost::filesystem::path> searchedModuleDirectories_;
 
     void loadConfiguredModules();
+
+    void addLibrary(const boost::filesystem::path& lib, LibraryLoadInfo info);
 
 protected:
     std::vector<void*> handles_;
@@ -66,6 +86,17 @@ public:
     void ensureModulesLoaded();
 
     void addLibrary(const boost::filesystem::path& lib);
+
+    /**
+     * all libraries, which were requested for loading so far,
+     * in the order of the requests
+     */
+    const std::vector<LibraryLoadInfo>& libraryLoadInfo() const;
+
+    /**
+     * the modules.d directories, which were searched for .module files
+     */
+    const std::vector<boost::filesystem::path>& searchedModuleDirectories() const;
 
     static AnalysisLibraryLoader& analysisLibraries();
 };

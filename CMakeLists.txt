@@ -226,6 +226,26 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
 
+## Self-contained binaries
+# Executables and libraries find the InsightCAE libraries relative to their own
+# location ($ORIGIN), so that build directory, installation and unpacked archives work
+# without LD_LIBRARY_PATH. Third-party libraries are found at the absolute locations
+# they were linked against (INSTALL_RPATH_USE_LINK_PATH).
+# Old-style DT_RPATH (--disable-new-dtags) instead of RUNPATH: DT_RPATH also applies
+# when the loader resolves the dependencies of third-party libraries that carry no
+# RPATH themselves (boost, OCC, gsl, ...), so the dependency packages need no changes.
+# Consequence: these locations take precedence over LD_LIBRARY_PATH.
+# OpenFOAM-dependent targets are excluded (see OpenFOAMDetection.cmake), they rely on
+# the OpenFOAM environment.
+if (UNIX AND NOT APPLE)
+  set(CMAKE_INSTALL_RPATH "$ORIGIN/../lib")
+  set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
+  foreach(_kind EXE SHARED MODULE)
+    string(APPEND CMAKE_${_kind}_LINKER_FLAGS " -Wl,--disable-new-dtags")
+  endforeach()
+endif()
+
+
 ## DEBUG
 if (WIN32 AND (CMAKE_BUILD_TYPE STREQUAL "Debug"))
 #  # Root CMakeLists.txt — strip -g out of the Debug flag string
@@ -734,8 +754,13 @@ macro (add_pybindings TARGETNAME IFFILE LIBS)
       set_property(TARGET ${PYTARGET} PROPERTY SWIG_USE_SWIG_DEPENDENCIES TRUE)
     endif()
     target_link_libraries(${PYTARGET} ${LIBS})
+    # the module is installed as a file (not as a target), so CMake does not
+    # rewrite its RPATH on installation: use the relative install RPATH in the build dir too
+    file(RELATIVE_PATH _pyrel_libdir ${CMAKE_SWIG_OUTDIR} ${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
     set_target_properties(${PYTARGET}
         PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SWIG_OUTDIR}
+                   BUILD_WITH_INSTALL_RPATH TRUE
+                   INSTALL_RPATH "$ORIGIN/${_pyrel_libdir}"
         )
     INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/_${PYTARGET}.so DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
     INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/${TARGETNAME}.py DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})

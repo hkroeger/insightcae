@@ -388,7 +388,11 @@ function(_insight_of_setup_target KIND ID targetname sources exename includes)
     COMPILE_FLAGS "${${ID}_CXX_FLAGS}"
     LINK_FLAGS "${_linkflags} ${${ID}_LIB_SEARCHFLAGS}"
     OUTPUT_NAME ${exename}
+    # no RPATH: libraries are found through the OpenFOAM environment
+    # (e.g. the Pstream variant depends on the selected MPI)
     BUILD_WITH_INSTALL_RPATH TRUE
+    INSTALL_RPATH ""
+    INSTALL_RPATH_USE_LINK_PATH FALSE
   )
   target_link_libraries(${targetname} ${${ID}_LIBRARIES} ${ARGN} ${${ID}_EXTRA_LINK_LIBS})
 

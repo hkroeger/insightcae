@@ -22,6 +22,8 @@
 #include "pythoninterface.h"
 
 #include <base/exception.h>
+#include "base/installationenvironment.h"
+#include <boost/filesystem/operations.hpp>
 
 #include "boost/python.hpp"
 #if (BOOST_VERSION>=106500)
@@ -57,11 +59,41 @@ acquire_py_GIL::~acquire_py_GIL()
     
     
     
+namespace {
+
+// make the python modules of the InsightCAE tree, from which the
+// toolkit was loaded, importable without PYTHONPATH being set
+void addInstallationModulePath()
+{
+#ifdef INSIGHT_PYTHON_MODULE_RELPATH
+    if (installationPrefix().empty()) return;
+    auto modpath = installationPrefix() / INSIGHT_PYTHON_MODULE_RELPATH;
+    if (!boost::filesystem::is_directory(modpath)) return;
+
+    if (PyObject* sysPath = PySys_GetObject("path")) // borrowed reference
+    {
+        if (PyObject* p = PyUnicode_FromString(modpath.string().c_str()))
+        {
+            int present = PySequence_Contains(sysPath, p);
+            if (present==0)
+            {
+                PyList_Append(sysPath, p);
+            }
+            Py_DECREF(p);
+        }
+    }
+    PyErr_Clear();
+#endif
+}
+
+}
+
 void PythonInterpreter::startInterpreter()
 {
     if (!Py_IsInitialized())
     {
         Py_Initialize();
+        addInstallationModulePath();
         PyEval_InitThreads();
         mainThreadState = PyEval_SaveThread(); // Py_BEGIN_ALLOW_THREADS
         ranInitialize_=true;

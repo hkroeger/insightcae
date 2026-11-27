@@ -105,6 +105,11 @@ alias ${shortcut}=\"source insight.bashrc.${shortcut}\"
 #"source ${${prefix}_BASHRC}
 "source openfoam.bashrc.${shortcut}
 
+# self-contained, if sourced without prior insight_setenv.sh
+if [ -z \"$INSIGHT_INSTDIR\" ]; then
+ export INSIGHT_INSTDIR=$(cd \"$(dirname \"$BASH_SOURCE\")/..\"; pwd)
+fi
+
 export CURRENT_OFE=${prefix}
 export CURRENT_OFE_FILE=$(basename $CURRENT_OFE)
 foamClean=$WM_PROJECT_DIR/bin/foamCleanPath

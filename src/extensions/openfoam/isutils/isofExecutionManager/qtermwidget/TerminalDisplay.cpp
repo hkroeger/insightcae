@@ -35,6 +35,7 @@
 #include <QLabel>
 #include <QLayout>
 #include <QPainter>
+#include <QFontMetricsF>
 #include <QPixmap>
 #include <QScrollBar>
 #include <QStyle>
@@ -226,10 +227,11 @@ void TerminalDisplay::fontChange(const QFont&)
 
   _fixedFont = true;
 
-  int fw = fm.horizontalAdvance(QLatin1Char(REPCHAR[0]));
+  QFontMetricsF fmf(font());
+  qreal fw = fmf.horizontalAdvance(QLatin1Char(REPCHAR[0]));
   for(unsigned int i=1; i< qstrlen(REPCHAR); i++)
   {
-    if (fw != fm.horizontalAdvance(QLatin1Char(REPCHAR[i])))
+    if (qAbs(fw - fmf.horizontalAdvance(QLatin1Char(REPCHAR[i]))) > 1e-3)
     {
       _fixedFont = false;
       break;
@@ -276,8 +278,11 @@ void TerminalDisplay::setVTFont(const QFont& f)
     //     this ensures the same handling for all platforms
     // but then there was revealed that various Linux distros
     // have this problem too...
-
-  QFontMetrics metrics(font);
+    // Qt6 removed QFont::ForceIntegerMetrics. Request full hinting instead and,
+    // below, adjust the letter spacing so that the glyph advance is exactly
+    // an integer number of pixels. Otherwise text runs drift off the
+    // character grid (cursor covers characters, stale glyphs after erase).
+  font.setHintingPreference(QFont::PreferFullHinting);
 
   if ( !QFontInfo(font).fixedPitch() )
   {
@@ -293,6 +298,16 @@ void TerminalDisplay::setVTFont(const QFont& f)
   // mono-spaced font, in which case kerning information should have an effect.
   // Disabling kerning saves some computation when rendering text.
   font.setKerning(false);
+
+  // snap the character advance to the integer grid used for layout
+  font.setLetterSpacing(QFont::AbsoluteSpacing, 0.0);
+  {
+    QFontMetricsF fmf(font);
+    qreal adv = fmf.horizontalAdvance(QLatin1String(REPCHAR)) / qreal(qstrlen(REPCHAR));
+    int target = qMax(1, qRound(adv));
+    if (qAbs(adv - target) > 1e-3)
+      font.setLetterSpacing(QFont::AbsoluteSpacing, target - adv);
+  }
 
   QWidget::setFont(font);
   fontChange(font);

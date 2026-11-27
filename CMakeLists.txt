@@ -117,6 +117,21 @@ if (NOT ${INSIGHT_SUPERBUILD} STREQUAL "")
  include (${INSIGHT_SUPERBUILD}/InsightSuperbuildDependencies.cmake)
 ENDIF()
 
+# Name of the superbuild's dependency metapackage that the InsightCAE packages
+# depend on. Since the ABI change of the thirdparty libraries, the superbuild
+# tags all its package names with a generation (e.g. insightcae-dependencies-2026-0)
+# and passes the name through InsightSuperbuildDependencies.cmake. Within one
+# generation, the package name is the ABI guarantee, so the dependency is
+# unversioned. Builds against an older superbuild snapshot without the
+# variable fall back to the untagged name.
+if (NOT INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE)
+  set(INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE insightcae-dependencies)
+endif()
+if (INSIGHT_THIRDPARTY_PACKAGE_GENERATION)
+  message(STATUS "Thirdparty package generation: ${INSIGHT_THIRDPARTY_PACKAGE_GENERATION}")
+endif()
+message(STATUS "Packages will depend on thirdparty dependency package: ${INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE}")
+
 
 
 ### determine combined git revision
@@ -815,7 +830,7 @@ if(DPKG_PROGRAM)
 
   set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME_LOWERCASE}_${PACKAGE_VERSION}_${CPACK_DEBIAN_PACKAGE_ARCHITECTURE}")
   # dependencies which are not linked (tools, thirdparty packages)
-  set(CPACK_DEBIAN_PACKAGE_DEPENDS "insightcae-dependencies")
+  set(CPACK_DEBIAN_PACKAGE_DEPENDS "${INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE}")
 
 else(DPKG_PROGRAM)
 
@@ -861,7 +876,10 @@ else(DPKG_PROGRAM)
  
  if (CPACK_RPM_SYSTEM_NAME)
    set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME_LOWERCASE}_${CPACK_PACKAGE_VERSION_MAJOR}.${CPACK_PACKAGE_VERSION_MINOR}-${CPACK_PACKAGE_VERSION_PATCH}~${CPACK_RPM_SYSTEM_NAME}-${CPACK_RPM_SYSTEM_VERSION}.${CPACK_RPM_PACKAGE_ARCHITECTURE}")
-   set(CPACK_RPM_PACKAGE_REQUIRES "/opt/insightcae/bin/insight_setthirdpartyenv.sh")
+   # depend on the dependency metapackage of the generation we were built against
+   # (a file dependency like /opt/insightcae/bin/insight_setthirdpartyenv.sh would
+   # be satisfied by every generation)
+   set(CPACK_RPM_PACKAGE_REQUIRES "${INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE}")
    set(CPACK_RPM_SPEC_MORE_DEFINE "%define __python python3")
  endif()
 

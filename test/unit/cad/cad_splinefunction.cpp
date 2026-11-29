@@ -129,6 +129,23 @@ int main(int, char*[])
         check(SplineFunction1D::generatePointsScript(lins->points())==pts,
               "generated script is \""+SplineFunction1D::generatePointsScript(lins->points())+"\"");
 
+        auto ar=lins->argumentScriptRange();
+        check(scr.substr(ar.first, ar.second-ar.first)=="(linear, "+pts+")",
+              "argument range is \""+scr.substr(ar.first, ar.second-ar.first)+"\"");
+        check(SplineFunction1D::generateArgumentsScript(true, lins->points())=="(linear, "+pts+")",
+              "generated arguments (linear)");
+        check(SplineFunction1D::generateArgumentsScript(false, lins->points())=="("+pts+")",
+              "generated arguments (cubic, implicit)");
+        check(SplineFunction1D::generateArgumentsScript(false, lins->points(), true)=="(cubic, "+pts+")",
+              "generated arguments (cubic, explicit)");
+        {
+            SplineFunction1D::Points many;
+            for (int i=0; i<9; ++i) many.push_back({double(i), double(i*i)});
+            auto ms=SplineFunction1D::generateArgumentsScript(true, many);
+            check(ms=="(linear,\n  (0, 0) (1, 1) (2, 4) (3, 9)\n  (4, 16) (5, 25) (6, 36) (7, 49)\n  (8, 64)\n)",
+                  "wrapped arguments: "+ms);
+        }
+
         // lookup from a script position
         check(sd->findSplineFunction(long(r.first)+1)==lins, "lookup by position");
         check(!sd->findSplineFunction(1), "no spline function at the beginning");

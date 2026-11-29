@@ -101,6 +101,8 @@ add_library(insightcad SHARED
   cadfunctions.h
   cadfunctions/functionops.cpp
   cadfunctions/functionops.h
+  cadfunctions/pointtable.cpp
+  cadfunctions/pointtable.h
   cadfunctions/splinefunction.cpp
   cadfunctions/splinefunction.h
   cadparameters/constantscalar.cpp

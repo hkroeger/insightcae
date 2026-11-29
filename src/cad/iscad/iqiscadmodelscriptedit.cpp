@@ -71,6 +71,8 @@
 #include "sketch.h"
 #include "constrainedsketch.h"
 #include "cadfeatures/parametricsketch.h"
+#include "cadfunctions/splinefunction.h"
+#include "iqsplinefunctioneditor.h"
 #include "iqcadmodel3dviewer.h"
 #include "iqvtkconstrainedsketcheditor.h"
 #include "modelcomponentselectordlg.h"
@@ -941,6 +943,101 @@ void IQISCADModelScriptEdit::replaceParametricSketchScript(
 }
 
 
+void IQISCADModelScriptEdit::editSplineFunction(
+    std::shared_ptr<insight::cad::SplineFunction1D> sf )
+{
+    if (assistantActive_)
+    {
+        emit displayStatusMessage(_("The assistant is editing the script. Please wait or stop it."));
+        return;
+    }
+
+    // the parser positions are byte offsets in the UTF-8 encoded script,
+    // convert them into character positions in the editor
+    std::string script = toPlainText().toStdString();
+    QString text = toPlainText();
+    auto range = sf->argumentScriptRange();
+
+    bool ok = (range.first<range.second) && (range.second<=script.size());
+    int b=0, e=0;
+    if (ok)
+    {
+        ScriptPositionMap pm(script);
+        b = pm.toChar(range.first);
+        e = pm.toChar(range.second);
+        ok = (b<e) && (e<=text.size()) && (text[b]=='(') && (text[e-1]==')');
+    }
+    if (!ok)
+    {
+        QMessageBox::warning(
+            this, _("Edit Spline Function"),
+            _("The script has been modified since it was parsed last."
+              " Please wait for the background parsing to complete and try again.") );
+        return;
+    }
+
+    struct ReplacementState
+    {
+        int begin, end;
+        QString orgText;
+        bool explicitKeyword;
+    };
+    auto rs = std::make_shared<ReplacementState>();
+    rs->begin = b;
+    rs->end = e;
+    rs->orgText = text.mid(b, e-b);
+    rs->explicitKeyword = rs->orgText.contains(
+        QRegularExpression("^\\(\\s*(linear|cubic)\\s*,") );
+
+    QPointer<IQISCADModelScriptEdit> self(this);
+    auto apply = [self,rs](
+            const insight::cad::SplineFunction1D::Points& points, bool linear ) -> bool
+    {
+        if (!self) return false;
+
+        QString replacement = QString::fromStdString(
+            insight::cad::SplineFunction1D::generateArgumentsScript(
+                linear, points, rs->explicitKeyword ) );
+
+        if (self->toPlainText().mid(rs->begin, rs->end-rs->begin) != rs->orgText)
+        {
+            auto answer = QMessageBox::warning(
+                self, _("Edit Spline Function"),
+                _("The script has been modified during editing of the spline function."
+                  " The support points cannot be inserted automatically.\n"
+                  "Copy the arguments to the clipboard?"),
+                QMessageBox::Yes|QMessageBox::No );
+            if (answer==QMessageBox::Yes)
+            {
+                QApplication::clipboard()->setText("SplineFunction"+replacement);
+            }
+            return false;
+        }
+
+        QTextCursor c = self->textCursor();
+        c.beginEditBlock();
+        c.setPosition(rs->begin);
+        c.setPosition(rs->end, QTextCursor::KeepAnchor);
+        c.insertText(replacement);
+        c.endEditBlock();
+
+        // allow repeated application
+        rs->end = rs->begin + replacement.size();
+        rs->orgText = replacement;
+        return true;
+    };
+
+    int line = document()->findBlock(b).blockNumber()+1;
+    auto *ed = new IQSplineFunctionEditor(
+        sf->points(), sf->isLinear(), apply,
+        QString(_("Edit Spline Function (line %1)[*]")).arg(line),
+        window() );
+    ed->show();
+    ed->raise();
+    ed->activateWindow();
+}
+
+
 void IQISCADModelScriptEdit::editModel(QObject* mPtr)
 {
     auto sk = reinterpret_cast<insight::cad::ModelFeature*>(mPtr);
@@ -1118,6 +1215,34 @@ void IQISCADModelScriptEdit::showEditorContextMenu(const QPoint& pt)
     if (syn_elem_dir_)
     {
         QTextCursor cursor = cursorForPosition(pt);
+
+        // spline function: the cursor is inside the argument list
+        // or on the keyword "SplineFunction" in front of it
+        {
+            long ppos=parserPosition(cursor.position());
+            auto sf=syn_elem_dir_->findSplineFunction(ppos);
+            if (!sf)
+            {
+                QTextCursor wc(cursor);
+                wc.select(QTextCursor::WordUnderCursor);
+                if (wc.selectedText()=="SplineFunction")
+                {
+                    int p=wc.selectionEnd();
+                    QString text=toPlainText();
+                    while (p<text.size() && text[p].isSpace()) ++p;
+                    if (p<text.size() && text[p]=='(')
+                        sf=syn_elem_dir_->findSplineFunction(parserPosition(p)+1);
+                }
+            }
+            if (sf)
+            {
+                auto *act=new QAction(_("Edit Spline Function..."), menu);
+                connect(act, &QAction::triggered, this,
+                        [this,sf]() { this->editSplineFunction(sf); } );
+                menu->addSeparator();
+                menu->addAction(act);
+            }
+        }
 
         auto se=syn_elem_dir_->findElement(parserPosition(cursor.position()));
         if (auto fpp=boost::get<insight::cad::FeaturePtr>(&se))

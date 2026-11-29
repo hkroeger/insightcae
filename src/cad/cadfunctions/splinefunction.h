@@ -58,6 +58,7 @@ private:
   Points points_;
   bool linear_;
   std::size_t scriptBegin_, scriptEnd_;
+  std::size_t argsBegin_, argsEnd_;
 
   std::shared_ptr<Interpolator> interpolator_;
   mutable std::mutex evalMutex_; // the interpolator is not thread safe
@@ -76,7 +77,9 @@ public:
       bool linear,
       const Points& points,
       std::size_t scriptBegin=0,
-      std::size_t scriptEnd=0 );
+      std::size_t scriptEnd=0,
+      std::size_t argsBegin=0,
+      std::size_t argsEnd=0 );
 
   size_t calcHash() const override;
   void build() override;
@@ -93,11 +96,34 @@ public:
   std::pair<std::size_t,std::size_t> scriptRange() const;
 
   /**
+   * @brief argumentScriptRange
+   * @return byte range of the complete argument list in the ISCAD script
+   * (from the opening bracket after "SplineFunction" to the closing bracket,
+   * including the optional interpolation keyword)
+   */
+  std::pair<std::size_t,std::size_t> argumentScriptRange() const;
+
+  /**
    * @brief generatePointsScript
    * @return the script representation of the given support points,
    * as it is expected in the support point list
    */
   static std::string generatePointsScript(const Points& points);
+
+  /**
+   * @brief generateArgumentsScript
+   * @param linear
+   * interpolation type
+   * @param points
+   * support points
+   * @param explicitKeyword
+   * if true, the keyword is always written. Otherwise only "linear" is written
+   * (cubic is the default).
+   * @return the complete argument list including brackets, e.g. "(linear, (0, 0) (1, 1))".
+   * Long point lists are wrapped over several lines.
+   */
+  static std::string generateArgumentsScript(
+      bool linear, const Points& points, bool explicitKeyword=false );
 };
 
 

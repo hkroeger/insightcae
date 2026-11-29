@@ -97,7 +97,7 @@ void ISCADParser::createFunctionExpressions()
             > ')'
             > r_endPos
             [ qi::_f = phx::construct<SplineFunction1DPtr>(
-                  phx::new_<SplineFunction1D>(qi::_a, qi::_c, qi::_b, qi::_d) ),
+                  phx::new_<SplineFunction1D>(qi::_a, qi::_c, qi::_b, qi::_d, qi::_e, qi::_1) ),
               phx::bind( &SyntaxElementDirectory::addSplineFunction,
                          syntax_element_locations.get(),
                          qi::_e, qi::_1, qi::_f ),

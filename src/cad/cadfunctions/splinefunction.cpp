@@ -25,6 +25,7 @@
 #include <sstream>
 #include <iomanip>
 #include <limits>
+#include <algorithm>
 
 namespace insight {
 namespace cad {
@@ -37,7 +38,9 @@ SplineFunction1D::SplineFunction1D(const SplineFunction1D& o, TreeCloneMap&)
   : points_(o.points_),
     linear_(o.linear_),
     scriptBegin_(o.scriptBegin_),
-    scriptEnd_(o.scriptEnd_)
+    scriptEnd_(o.scriptEnd_),
+    argsBegin_(o.argsBegin_),
+    argsEnd_(o.argsEnd_)
 {}
 
 
@@ -45,11 +48,15 @@ SplineFunction1D::SplineFunction1D(
     bool linear,
     const Points& points,
     std::size_t scriptBegin,
-    std::size_t scriptEnd )
+    std::size_t scriptEnd,
+    std::size_t argsBegin,
+    std::size_t argsEnd )
   : points_(points),
     linear_(linear),
     scriptBegin_(scriptBegin),
-    scriptEnd_(scriptEnd)
+    scriptEnd_(scriptEnd),
+    argsBegin_(argsBegin),
+    argsEnd_(argsEnd)
 {}
 
 
@@ -109,6 +116,12 @@ std::pair<std::size_t,std::size_t> SplineFunction1D::scriptRange() const
 }
 
 
+std::pair<std::size_t,std::size_t> SplineFunction1D::argumentScriptRange() const
+{
+  return { argsBegin_, argsEnd_ };
+}
+
+
 std::string SplineFunction1D::generatePointsScript(const Points& points)
 {
   std::ostringstream os;
@@ -119,6 +132,36 @@ std::string SplineFunction1D::generatePointsScript(const Points& points)
     os << "(" << points[i].first << ", " << points[i].second << ")";
   }
   return os.str();
+}
+
+
+std::string SplineFunction1D::generateArgumentsScript(
+    bool linear, const Points& points, bool explicitKeyword )
+{
+  const std::size_t pointsPerLine=4;
+
+  std::string args;
+  if (linear) args="linear,";
+  else if (explicitKeyword) args="cubic,";
+
+  if (points.size()<=6)
+  {
+    if (!args.empty()) args+=" ";
+    args+=generatePointsScript(points);
+  }
+  else
+  {
+    for (std::size_t i=0; i<points.size(); i+=pointsPerLine)
+    {
+      Points line(
+          points.begin()+i,
+          points.begin()+std::min(points.size(), i+pointsPerLine) );
+      args += "\n  " + generatePointsScript(line);
+    }
+    args += "\n";
+  }
+
+  return "(" + args + ")";
 }
 
 

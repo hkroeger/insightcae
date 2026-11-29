@@ -2,7 +2,7 @@ if (INSIGHT_BUILD_ISCAD)
 
 project(iscad)
 
-find_package(Qt6 CONFIG REQUIRED COMPONENTS Network)
+find_package(Qt6 CONFIG REQUIRED COMPONENTS Network Charts)
 find_package(Threads REQUIRED)
 # HTTPS via libcurl: Qt's SSL backend of the dependency build does not work with OpenSSL 3
 find_package(CURL REQUIRED)
@@ -54,6 +54,7 @@ add_executable(iscad
     iqiscadfoldingmargin.cpp iqiscadfoldingmargin.h
     iqiscadcompleter.cpp iqiscadcompleter.h
     scriptpositionmap.cpp scriptpositionmap.h
+    iqsplinefunctioneditor.cpp iqsplinefunctioneditor.h
 
     modelcomponentselectordlg.cpp modelcomponentselectordlg.h
     insertfeaturedlg.cpp insertfeaturedlg.h
@@ -79,6 +80,7 @@ add_executable(iscad
 target_enable_qt(iscad)
 target_link_libraries(iscad
   Qt6::Widgets
+  Qt6::Charts
   iscadassistant
   toolkit_gui
   ${DXFLIB_LIBRARIES}

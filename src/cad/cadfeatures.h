@@ -67,5 +67,6 @@
 #include "cadfeatures/subfeature.h"
 #include "cadfeatures/stl.h"
 #include "cadfeatures/sailboathull.h"
+#include "cadfeatures/naca4wing.h"
 
 #endif

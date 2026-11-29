@@ -294,6 +294,8 @@ add_library(insightcad SHARED
   cadfeatures/modelfeature_rule.h
   cadfeatures/nacafourdigit.cpp
   cadfeatures/nacafourdigit.h
+  cadfeatures/naca4wing.cpp
+  cadfeatures/naca4wing.h
   cadfeatures/offset.cpp
   cadfeatures/offset.h
   cadfeatures/parametricsketch.cpp

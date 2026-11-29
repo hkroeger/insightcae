@@ -1713,7 +1713,8 @@ void IQISCADModelScriptEdit::updateKnownCommands()
             {
                 case CommandKind::FeatureCommand: k=IQISCADCompleter::Command; break;
                 case CommandKind::ScalarFunction:
-                case CommandKind::VectorFunction: k=IQISCADCompleter::Function; break;
+                case CommandKind::VectorFunction:
+                case CommandKind::FunctionCommand: k=IQISCADCompleter::Function; break;
                 case CommandKind::PostprocCommand: k=IQISCADCompleter::PostprocCommand; break;
             }
             cmds[QString::fromStdString(c.first)]=k;
@@ -1843,7 +1844,8 @@ IQISCADModelScriptEdit::completionCandidates(int pos) const
         {
             case TokenKind::FeatureDef:
             case TokenKind::ComponentDef: k=C::Feature; break;
-            case TokenKind::ScalarDef: k=C::Scalar; break;
+            case TokenKind::ScalarDef:
+            case TokenKind::FunctionDef: k=C::Scalar; break;
             case TokenKind::VectorDef: k=C::Vector; break;
             case TokenKind::DatumDef: k=C::Datum; break;
             case TokenKind::SelectionDef: k=C::Selection; break;

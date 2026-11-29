@@ -175,6 +175,32 @@ double insight::cad::VectorMag::calcValue() const
   return arma::norm(p1_->value(),2);
 }
 
+
+
+defineType(insight::cad::FunctionValueScalar);
+
+insight::cad::FunctionValueScalar::FunctionValueScalar(const FunctionValueScalar &o, TreeCloneMap &tcm)
+    : CL(f_), CL(x_)
+{}
+
+insight::cad::FunctionValueScalar::FunctionValueScalar(insight::cad::FunctionPtr f, insight::cad::ScalarPtr x)
+: f_(f), x_(x)
+{}
+
+size_t insight::cad::FunctionValueScalar::calcHash() const
+{
+    ParameterListHash h;
+    h+=this->type();
+    h+=*f_;
+    h+=*x_;
+    return h.getHash();
+}
+
+double insight::cad::FunctionValueScalar::calcValue() const
+{
+  return f_->value(x_->value());
+}
+
 /*
 insight::cad::UpperTolerance::UpperTolerance(ScalarPtr nominal, const std::string& tolstring)
 : nominal_(nominal), tolstring_(tolstring)

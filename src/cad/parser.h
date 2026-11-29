@@ -51,6 +51,8 @@
 namespace insight {
 namespace cad {
 
+class SplineFunction1D;
+
 class ModelFeature;
 
 
@@ -95,13 +97,29 @@ public:
      */
     std::map<std::string, CommandKind> commands;
 
+    /**
+     * inline spline functions, keyed by the range of their argument list
+     * (from the opening to the closing bracket).
+     * They are kept separately from the features, since they are
+     * usually nested inside a feature statement.
+     */
+    std::map<SyntaxElementPos, std::shared_ptr<SplineFunction1D> > splineFunctions;
+
     void addEntry(SyntaxElementLocation location, FeaturePtr element);
     void addFSEntry(SyntaxElementLocation location, FeatureSetPtr element);
+    void addSplineFunction(long begin, long end, std::shared_ptr<SplineFunction1D> sf);
 
     void addToken(long begin, long end, TokenKind kind);
     void addFoldRange(long begin, long end, const std::string& command);
 
     SyntaxElement findElement(long location, const boost::filesystem::path& file="") const;
+
+    /**
+     * @brief findSplineFunction
+     * @return the innermost spline function, whose argument list contains the location,
+     * or null, if there is none
+     */
+    std::shared_ptr<SplineFunction1D> findSplineFunction(long location) const;
 
     template<class T>
     SyntaxElementLocation findLocation(const T& element) const
@@ -262,6 +280,21 @@ struct ISCADParser
 
 
 
+    /**
+     * constructors of 1D functions, e.g. "SplineFunction"
+     */
+    typedef qi::rule<std::string::iterator, FunctionPtr(), skip_grammar> FunctionFunctionRule;
+    typedef std::shared_ptr<FunctionFunctionRule> FunctionFunctionRulePtr;
+    qi::symbols<char, FunctionFunctionRulePtr> functionFunctionRules;
+    qi::rule<std::string::iterator,
+             boost::fusion::vector3<std::size_t, std::size_t, FunctionPtr>(),
+             skip_grammar,
+             qi::locals<FunctionFunctionRulePtr> > r_functionFunction;
+
+    qi::rule<std::string::iterator, FunctionPtr(), skip_grammar>
+        r_functionExpression, r_function_term, r_function_primary;
+
+
     typedef qi::rule<std::string::iterator, PostprocActionPtr(), skip_grammar> PostProcFunctionRule;
     typedef std::shared_ptr<PostProcFunctionRule> PostProcFunctionRulePtr;
     qi::symbols<char, PostProcFunctionRulePtr> postProcFunctionRules;
@@ -392,6 +425,7 @@ struct ISCADParser
         SyntaxElementDirectoryPtr sharedSyntaxElementLocations = SyntaxElementDirectoryPtr() );
     
     void createScalarExpressions();
+    void createFunctionExpressions();
     void createVectorExpressions();
     void createPostProcExpressions();
     void createDocExpressions();

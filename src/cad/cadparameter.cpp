@@ -68,6 +68,21 @@ Vector::operator arma::mat() const
 {
   return value();
 }
+
+
+
+
+defineType(Function1D);
+
+Function1D::~Function1D() {}
+
+void Function1D::build()
+{}
+
+std::string Function1D::label() const
+{
+    return "=f(x)";
+}
   
 }
 }

@@ -148,6 +148,30 @@ public:
 
 
 
+/**
+ * @brief The FunctionValueScalar class
+ * is the value of a 1D function at the given argument, i.e. "f(x)"
+ */
+class FunctionValueScalar
+: public insight::cad::Scalar
+{
+  FunctionPtr f_;
+  ScalarPtr x_;
+  FunctionValueScalar(const FunctionValueScalar&o, TreeCloneMap& tcm);
+public:
+  declareType("FunctionValueScalar");
+#ifndef SWIG
+  DEPENDS((f_, x_));
+#endif
+  CLONEABLE(FunctionValueScalar);
+
+  FunctionValueScalar(FunctionPtr f, ScalarPtr x);
+  size_t calcHash() const override;
+  double calcValue() const override;
+};
+
+
+
 #define INSIGHT_CAD_UNARY_FUNCTION_WITH_NAME(FUNCTION, NAME) \
 class Scalar_##NAME\
 : public insight::cad::Scalar\

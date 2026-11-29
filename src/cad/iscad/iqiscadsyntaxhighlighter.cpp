@@ -154,12 +154,13 @@ IQISCADSyntaxHighlighter::IQISCADSyntaxHighlighter(QTextDocument* parent)
 
     std::vector<TokenKind> definitions = {
         TokenKind::FeatureDef, TokenKind::ComponentDef, TokenKind::ScalarDef,
-        TokenKind::VectorDef, TokenKind::DatumDef, TokenKind::SelectionDef };
+        TokenKind::VectorDef, TokenKind::DatumDef, TokenKind::FunctionDef,
+        TokenKind::SelectionDef };
     std::vector<TokenKind> others = {
         TokenKind::FeatureCommand, TokenKind::ScalarFunction,
-        TokenKind::VectorFunction, TokenKind::PostprocCommand,
+        TokenKind::VectorFunction, TokenKind::FunctionCommand, TokenKind::PostprocCommand,
         TokenKind::FeatureRef, TokenKind::ScalarRef, TokenKind::VectorRef,
-        TokenKind::DatumRef, TokenKind::SelectionRef };
+        TokenKind::DatumRef, TokenKind::FunctionRef, TokenKind::SelectionRef };
 
     for (auto k: definitions)
     {
@@ -171,7 +172,8 @@ IQISCADSyntaxHighlighter::IQISCADSyntaxHighlighter(QTextDocument* parent)
     {
         bool isCommand =
             k==TokenKind::FeatureCommand || k==TokenKind::ScalarFunction
-            || k==TokenKind::VectorFunction || k==TokenKind::PostprocCommand;
+            || k==TokenKind::VectorFunction || k==TokenKind::FunctionCommand
+            || k==TokenKind::PostprocCommand;
         tokenFormats_[k]=fmt(tokenColor(k), isCommand);
     }
 
@@ -213,6 +215,7 @@ QColor IQISCADSyntaxHighlighter::tokenColor(TokenKind kind)
             return QColor(0, 0, 139);
         case TokenKind::ScalarFunction:
         case TokenKind::VectorFunction:
+        case TokenKind::FunctionCommand:
             return QColor(0, 110, 110);
         case TokenKind::PostprocCommand:
             return QColor(139, 0, 139);
@@ -224,6 +227,8 @@ QColor IQISCADSyntaxHighlighter::tokenColor(TokenKind kind)
         case TokenKind::ScalarRef:
         case TokenKind::VectorDef:
         case TokenKind::VectorRef:
+        case TokenKind::FunctionDef:
+        case TokenKind::FunctionRef:
             return QColor(0, 120, 0);
         case TokenKind::DatumDef:
         case TokenKind::DatumRef:

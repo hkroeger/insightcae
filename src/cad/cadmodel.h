@@ -65,6 +65,7 @@ public:
     typedef std::map<std::string, ScalarPtr> 	ScalarTableContents;
     typedef std::map<std::string, VectorPtr> 	VectorTableContents;
     typedef std::map<std::string, DatumPtr> 	DatumTableContents;
+    typedef std::map<std::string, FunctionPtr> 	FunctionTableContents;
     typedef std::map<std::string, FeaturePtr> 	ModelstepTableContents;
     typedef std::map<std::string, ModelPtr> 	ModelTableContents;
 
@@ -96,6 +97,7 @@ protected:
     ScalarTableContents scalars_;
     VectorTableContents 		points_, directions_;
     DatumTableContents          datums_;
+    FunctionTableContents       functions_;
     ModelstepTableContents modelsteps_;
     ComponentSet		components_;
     VertexFeatureTableContents  vertexFeatures_;
@@ -141,7 +143,7 @@ protected:
 
 public:
     declareType("Model");
-    DEPENDS_NOINVALIDATE((scalars_,points_, directions_,datums_,modelsteps_,
+    DEPENDS_NOINVALIDATE((scalars_,points_, directions_,datums_,functions_,modelsteps_,
              vertexFeatures_,edgeFeatures_,faceFeatures_,solidFeatures_,
              models_));
     Model(const ModelVariableTable& vars = ModelVariableTable());
@@ -213,6 +215,8 @@ public:
     void addDirectionIfNotPresent(const std::string& name, VectorPtr value);
     void addDatum(const std::string& name, DatumPtr value);
     void addDatumIfNotPresent(const std::string& name, DatumPtr value);
+    void addFunction(const std::string& name, FunctionPtr value);
+    void addFunctionIfNotPresent(const std::string& name, FunctionPtr value);
     void addModelstep(const std::string& name, FeaturePtr value,
                       bool isComponent,
                       const std::string& featureDescription = std::string() );
@@ -224,6 +228,7 @@ public:
     void removePoint(const std::string& name);
     void removeDirection(const std::string& name);
     void removeDatum(const std::string& name);
+    void removeFunction(const std::string& name);
     void removeModelstep(const std::string& name);
 
     void addVertexFeature(const std::string& name, FeatureSetPtr value);
@@ -248,6 +253,7 @@ public:
     VectorPtr lookupPoint(const std::string& name) const;
     VectorPtr lookupDirection(const std::string& name) const;
     DatumPtr lookupDatum(const std::string& name) const;
+    FunctionPtr lookupFunction(const std::string& name) const;
     FeaturePtr lookupModelstep(const std::string& name) const;
     FeatureSetPtr lookupVertexFeature(const std::string& name) const;
     FeatureSetPtr lookupEdgeFeature(const std::string& name) const;
@@ -283,6 +289,7 @@ public:
     const VectorTableContents&	points() const;
     const VectorTableContents&	directions() const;
     const DatumTableContents&	datums() const;
+    const FunctionTableContents&	functions() const;
     const ModelstepTableContents&	modelsteps() const;
     const VertexFeatureTableContents& 	vertexFeatures() const;
     const EdgeFeatureTableContents& edgeFeatures() const;

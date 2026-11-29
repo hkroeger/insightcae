@@ -76,6 +76,7 @@ namespace cad
 
 class Scalar;
 class Vector;
+class Function1D;
 class ASTBase;
 class Feature;
 class Datum;
@@ -101,6 +102,13 @@ typedef std::shared_ptr<Model> ModelPtr;
 typedef std::shared_ptr<Model const> ConstModelPtr;
 typedef std::shared_ptr<PostprocAction> PostprocActionPtr;
 typedef std::shared_ptr<PostprocAction const> ConstPostprocActionPtr;
+
+/**
+ * @brief Shared pointer to a 1D function y(x),
+ * which can be evaluated at an arbitrary number of arguments.
+ */
+typedef std::shared_ptr<Function1D> FunctionPtr;
+typedef std::shared_ptr<Function1D const> ConstFunctionPtr;
 
 /**
  * @brief Shared pointer to a scalar expression.
@@ -183,7 +191,7 @@ typedef std::map<std::string, FeatureSetPtr> FeatureSetPtrMap;
 typedef std::map<std::string, DatumPtr > DatumPtrMap;
 typedef enum { Point, Direction } VectorVariableType;
 typedef boost::fusion::vector2<VectorPtr,VectorVariableType> VectorPtrAndType;
-typedef boost::variant<VectorPtrAndType,ScalarPtr,FeaturePtr,DatumPtr>  ModelVariable;
+typedef boost::variant<VectorPtrAndType,ScalarPtr,FeaturePtr,DatumPtr,FunctionPtr>  ModelVariable;
 typedef boost::fusion::vector2<std::string, ModelVariable> ModelVariableAndName;
 typedef std::vector<ModelVariableAndName> ModelVariableTable;
 

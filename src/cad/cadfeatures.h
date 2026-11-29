@@ -66,5 +66,6 @@
 #include "cadfeatures/modelfeature.h"
 #include "cadfeatures/subfeature.h"
 #include "cadfeatures/stl.h"
+#include "cadfeatures/sailboathull.h"
 
 #endif

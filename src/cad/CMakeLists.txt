@@ -44,6 +44,7 @@ add_library(insightcad SHARED
   parser_postprocexpressions.cpp
   parser_docexpressions.cpp
   parser_scalarexpressions.cpp
+  parser_functionexpressions.cpp
   parser_vectorexpressions.cpp
   parser_errors.cpp
   datum.cpp
@@ -97,6 +98,11 @@ add_library(insightcad SHARED
   cademesh.h cademesh.cpp
   ivtkoccshape.h ivtkoccshape.cpp
 
+  cadfunctions.h
+  cadfunctions/functionops.cpp
+  cadfunctions/functionops.h
+  cadfunctions/splinefunction.cpp
+  cadfunctions/splinefunction.h
   cadparameters/constantscalar.cpp
   cadparameters/constantscalar.h
   cadparameters/constantvector.cpp
@@ -348,6 +354,8 @@ add_library(insightcad SHARED
   cadfeatures/stitchedsolid.h
   cadfeatures/sailcut3d.cpp
   cadfeatures/sailcut3d.h
+  cadfeatures/sailboathull.cpp
+  cadfeatures/sailboathull.h
   cadfeatures/stl.cpp
   cadfeatures/stl.h
   cadfeatures/structuredsurfacemesh.cpp

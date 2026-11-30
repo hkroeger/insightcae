@@ -31,6 +31,8 @@
 #include "geotest.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <fstream>
 #include <memory>
 
@@ -1797,13 +1799,59 @@ void Feature::exportEMesh
     if (fs.shape()!=Edge)
         throw insight::Exception("Called with incompatible feature set!");
 
-    std::map<arma::mat, int> points;
-    typedef std::pair<arma::mat, arma::mat> Edge;
-    std::vector<Edge> edges;
+    if (!(maxlen>0.))
+        throw insight::Exception("maxlen has to be positive!");
+
+    // Points closer than this are merged into one eMesh point.
+    // A tolerant operator< as map key ordering is not a strict weak
+    // ordering and must not be used here. Use a spatial hash instead.
+    const double mergeTol = std::max(Precision::Confusion(), 1e-3*abstol);
+    const double cellSize = 2.*mergeTol;
+
+    typedef std::array<long long,3> CellKey;
+    std::map<CellKey, std::vector<int> > grid;
+    std::vector<arma::mat> ptList;
+    std::vector<std::pair<int,int> > edges;
+
+    auto cellOf = [&](const arma::mat& p) -> CellKey
+    {
+        return {
+            (long long)std::floor(p(0)/cellSize),
+            (long long)std::floor(p(1)/cellSize),
+            (long long)std::floor(p(2)/cellSize) };
+    };
+
+    auto pointIndex = [&](const arma::mat& p) -> int
+    {
+        CellKey c=cellOf(p);
+        for (long long i=-1; i<=1; ++i)
+            for (long long j=-1; j<=1; ++j)
+                for (long long k=-1; k<=1; ++k)
+                {
+                    auto gi=grid.find(CellKey{c[0]+i, c[1]+j, c[2]+k});
+                    if (gi!=grid.end())
+                    {
+                        for (int idx: gi->second)
+                        {
+                            if (arma::norm(ptList[idx]-p, 2)<mergeTol)
+                                return idx;
+                        }
+                    }
+                }
+        int idx=ptList.size();
+        ptList.push_back(p);
+        grid[c].push_back(idx);
+        return idx;
+    };
+
+    auto addEdge = [&](const arma::mat& p1, const arma::mat& p2)
+    {
+        int i1=pointIndex(p1), i2=pointIndex(p2);
+        if (i1!=i2) edges.push_back({i1, i2});
+    };
 
     for (const FeatureID& fi: fs.data())
     {
-
         TopoDS_Edge e=fs.model()->edge(fi);
         if (!BRep_Tool::Degenerated(e))
         {
@@ -1813,65 +1861,31 @@ void Feature::exportEMesh
             if (!qud.IsDone())
                 throw insight::Exception("Discretization of curves into eMesh failed!");
 
-            size_t iofs=points.size();
-
             if (qud.NbPoints()<2)
                 throw insight::Exception("Edge discretizer returned less then 2 points !");
 
             for (int j=2; j<=qud.NbPoints(); j++)
             {
                 arma::mat lp=insight::Vector(ac.Value(qud.Parameter(j-1)));
-                // if (j==2) points[lp]=-1;
-
                 arma::mat p=insight::Vector(ac.Value(qud.Parameter(j)));
 
-                double clen=norm(p-lp, 2);
-                double rlen=clen;
-                while (rlen>maxlen)
+                double rlen=arma::norm(p-lp, 2);
+                if (rlen>maxlen)
                 {
-                    arma::mat pi = lp + maxlen*(p-lp)/arma::norm(p-lp,2);
-                    lp=pi;
-                    // points[pi]=-1; // insert intermediate point
-                    edges.push_back(Edge(lp,pi));
-                    rlen -= maxlen;
+                    // split into equal parts, all not longer than maxlen
+                    int n=int(std::ceil(rlen/maxlen));
+                    arma::mat p0=lp;
+                    for (int k=1; k<n; ++k)
+                    {
+                        arma::mat pi = p0 + (double(k)/double(n))*(p-p0);
+                        addEdge(lp, pi);
+                        lp=pi;
+                    }
                 }
-                edges.push_back(Edge(lp,p));
-                // points[p]=-1;
-
+                addEdge(lp, p);
             }
-
-            // for (size_t i=1; i<points.size()-iofs; i++)
-            // {
-            //     int from=iofs+i-1;
-            //     int to=iofs+i;
-            //     //	if (splits.find(to)==splits.end())
-            //     edges.push_back(Edge(from,to));
-            // }
         }
     }
-
-    std::for_each(
-        edges.begin(), edges.end(),
-        [&](const Edge& e){
-            points[e.first]=-1;
-            points[e.second]=-1;
-        }
-    );
-
-    int i=0;
-    for (auto& p: points)
-    {
-        p.second = i++;
-    }
-
-    std::vector<arma::mat> ptList(i);
-    std::for_each(
-        points.begin(), points.end(),
-        [&]( const std::pair<arma::mat,int>& p )
-        {
-            ptList[p.second]=p.first;
-        }
-    );
 
     std::ofstream f(filename.c_str());
     f<<"FoamFile {"<<endl
@@ -1882,9 +1896,9 @@ void Feature::exportEMesh
       <<" object      "<<filename.filename().string()<<";"<<endl
       <<"}"<<endl;
 
-    f<<points.size()<<endl
+    f<<ptList.size()<<endl
       <<"("<<endl;
-    for (auto& p: ptList)
+    for (const auto& p: ptList)
     {
         f<<OFDictData::vector3(p)<<endl;
     }
@@ -1892,9 +1906,9 @@ void Feature::exportEMesh
 
     f<<edges.size()<<endl
       <<"("<<endl;
-    for (const Edge& e: edges)
+    for (const auto& e: edges)
     {
-        f<<"("<<points.at(e.first)<<" "<<points.at(e.second)<<")"<<endl;
+        f<<"("<<e.first<<" "<<e.second<<")"<<endl;
     }
     f<<")"<<endl;
 

@@ -1,3 +1,4 @@
+#include <cmath>
 #include "cadfeatures.h"
 #include "iqvtkcadmodel3dviewer.h"
 #include "vtkCamera.h"
@@ -2138,34 +2139,47 @@ QSize IQVTKCADModel3DViewer::sizeHint() const
     return QSize(1024,768);
 }
 
-static const double DevicePixelRatioTolerance = 1e-5;
+namespace {
+
+// Height of the VTK render window in physical pixels. With Qt6 high-DPI
+// scaling (always on, fractional factors passed through), the render window
+// of QVTKOpenGLNativeWidget is larger than the logical widget size by the
+// device pixel ratio. VTK display coordinates have their origin at the
+// bottom-left corner of this physical buffer.
+double physicalRenderHeight(vtkRenderWindow* rw, const QWidget& w)
+{
+    if (rw)
+    {
+        int *sz = rw->GetSize();
+        if (sz && sz[1]>0) return sz[1];
+    }
+    return std::round(w.height()*w.devicePixelRatioF());
+}
+
+}
 
 QPointF IQVTKCADModel3DViewer::widgetCoordsToVTK(const QPoint &widgetCoords) const
 {
     auto pw = vtkWidget_.mapFromParent(widgetCoords);
-    double DevicePixelRatio=vtkWidget_.devicePixelRatioF();
-    QPoint p(
-        static_cast<int>(pw.x() * DevicePixelRatio + DevicePixelRatioTolerance),
-        static_cast<int>(pw.y() * DevicePixelRatio + DevicePixelRatioTolerance)
-        );
+    double dpr = vtkWidget_.devicePixelRatioF();
+    double H = physicalRenderHeight(
+        const_cast<IQVTKCADModel3DViewer*>(this)->renWin(), vtkWidget_ );
     return QPointF(
-                p.x(),
-                vtkWidget_.size().height()-p.y()-1
+        pw.x() * dpr,
+        H - pw.y() * dpr - 1.
         );
 }
 
 QPoint IQVTKCADModel3DViewer::VTKToWidgetCoords(const QPointF &VTKCoords) const
 {
-    double DevicePixelRatio=vtkWidget_.devicePixelRatioF();
-    QPoint pw
-        (
-        (VTKCoords.x()-DevicePixelRatioTolerance)
-            /DevicePixelRatio,
-        (vtkWidget_.size().height()-1-DevicePixelRatioTolerance-VTKCoords.y())
-            /DevicePixelRatio
+    double dpr = vtkWidget_.devicePixelRatioF();
+    double H = physicalRenderHeight(
+        const_cast<IQVTKCADModel3DViewer*>(this)->renWin(), vtkWidget_ );
+    QPoint pw(
+        std::lround( VTKCoords.x() / dpr ),
+        std::lround( (H - 1. - VTKCoords.y()) / dpr )
         );
-    auto widgetCoords=vtkWidget_.mapToParent(pw);
-    return widgetCoords;
+    return vtkWidget_.mapToParent(pw);
 }
 
 IQVTKCADModel3DViewer::ViewWidgetActionPtr

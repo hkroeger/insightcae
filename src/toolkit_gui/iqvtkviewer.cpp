@@ -1,3 +1,4 @@
+#include <cmath>
 #include "iqvtkviewer.h"
 
 #include "base/exception.h"
@@ -32,19 +33,34 @@ IQVTKViewer::IQVTKViewer(QWidget *parent, Qt::WindowFlags flags)
 }
 
 
-static const double DevicePixelRatioTolerance = 1e-5;
+namespace {
+
+// Height of the VTK render window in physical pixels. With Qt6 high-DPI
+// scaling (always on, fractional factors passed through), the render window
+// of QVTKOpenGLNativeWidget is larger than the logical widget size by the
+// device pixel ratio. VTK display coordinates have their origin at the
+// bottom-left corner of this physical buffer.
+double physicalRenderHeight(vtkRenderWindow* rw, const QWidget& w)
+{
+    if (rw)
+    {
+        int *sz = rw->GetSize();
+        if (sz && sz[1]>0) return sz[1];
+    }
+    return std::round(w.height()*w.devicePixelRatioF());
+}
+
+}
 
 QPointF IQVTKViewer::widgetCoordsToVTK(const QPoint &widgetCoords) const
 {
     auto pw = vtkWidget_.mapFromParent(widgetCoords);
-    double DevicePixelRatio=vtkWidget_.devicePixelRatioF();
-    QPoint p(
-        static_cast<int>(pw.x() * DevicePixelRatio + DevicePixelRatioTolerance),
-        static_cast<int>(pw.y() * DevicePixelRatio + DevicePixelRatioTolerance)
-        );
+    double dpr = vtkWidget_.devicePixelRatioF();
+    double H = physicalRenderHeight(
+        const_cast<IQVTKViewer*>(this)->renWin(), vtkWidget_ );
     return QPointF(
-        p.x(),
-        vtkWidget_.size().height()-p.y()-1
+        pw.x() * dpr,
+        H - pw.y() * dpr - 1.
         );
 }
 

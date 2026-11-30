@@ -4,6 +4,8 @@
 #include "navigationmanager.h"
 #include "inventornavigationmanager.h"
 
+#include <QApplication>
+
 
 template<class Viewer, class Widget>
 class QWidgetToInputReceiverAdapter
@@ -16,6 +18,11 @@ protected:
     mutable boost::optional<Qt::MouseButtons> currentDrag_;
     mutable Qt::MouseButtons lastButtonState_;
     bool doubleClickAppeared_;
+    // position of the last button press; a move with pressed buttons is only
+    // turned into a drag once it exceeds QApplication::startDragDistance().
+    // Qt6 reports sub-pixel motion, so without this threshold the slightest
+    // jitter during a click starts a drag and the click is never delivered.
+    boost::optional<QPoint> pressPosition_;
 
 public:
     QWidgetToInputReceiverAdapter(Viewer& v, QWidget *parent)
@@ -76,6 +83,8 @@ protected:
         Widget::mousePressEvent(e);
 
         lastButtonState_=e->buttons();
+        if (!currentDrag_)
+            pressPosition_=e->pos();
     }
 
 
@@ -112,6 +121,8 @@ protected:
 
         lastButtonState_=e->buttons();
         doubleClickAppeared_=false;
+        if (!e->buttons())
+            pressPosition_=boost::none;
     }
 
 
@@ -123,6 +134,13 @@ protected:
 
         if (btn && !currentDrag_)
         {
+            if ( pressPosition_
+                && (e->pos()-*pressPosition_).manhattanLength()
+                       < QApplication::startDragDistance() )
+            {
+                // still within click tolerance: neither drag nor plain move
+                return;
+            }
             // start
             call(
                 &InputReceiver<Viewer>::onMouseDrag,

@@ -39,7 +39,7 @@ if (INSIGHT_BUILD_WORKBENCH)
  target_enable_qt(taskspoolermonitor)
  target_link_libraries(taskspoolermonitor
   toolkit toolkit_gui
-  Qt5::Widgets #Qt5::WebEngineWidgets
+  Qt6::Widgets #Qt6::WebEngineWidgets
  )
 
  target_include_directories(taskspoolermonitor

@@ -36,6 +36,7 @@ License
 #include "wallFvPatch.H"
 
 #include "uniof.h"
+#include "demandDrivenData.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 

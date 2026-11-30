@@ -6,6 +6,7 @@
 
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 
 #include "llmbackend.h"
 #include "iscadassistanthost.h"
@@ -72,6 +73,42 @@ class ISCADAssistantAgent
     bool truncationSeen_ = false, contextWarned_ = false;
 
     /**
+     * send reminders, if a response ends the turn although the request is apparently not finished
+     */
+    bool remindersEnabled_ = true;
+
+    /**
+     * what the model has done in the current request (for the reminders)
+     */
+    struct RequestProgress
+    {
+        bool scriptChanged = false;
+        bool changedSinceRebuild = false;
+        bool lastRebuildFailed = false;
+        bool rebuilt = false;
+        bool inspected = false;
+        int autoRebuilds = 0;
+        QSet<QString> remindersSent;
+    } progress_;
+
+    /**
+     * maximum number of automatic rebuilds per request
+     */
+    static const int maxAutoRebuilds = 2;
+
+    void trackToolResult(const ToolCall& call, const ToolResult& result);
+
+    bool toolOffered(const QString& name) const;
+
+    /**
+     * rebuilds the changed script, after the model ended its turn without rebuilding,
+     * and reports the result to the model (or finishes the request)
+     */
+    void autoRebuild();
+
+    void sendReminder(const QString& kind, const QString& text);
+
+    /**
      * warn, if the input was probably cut off by the server or is close to the context limit
      */
     void checkContextUsage(const TurnResult& turn);
@@ -101,6 +138,26 @@ public:
     inline const QString& systemPrompt() const { return systemPrompt_; }
 
     inline void setMaxSteps(int n) { maxSteps_=n; }
+
+    /**
+     * Automatic reminders (default: enabled): if a response ends the turn although the request
+     * is apparently not finished (script posted into the chat instead of edited, announced but
+     * not executed change, missing or failed rebuild, result not checked), the agent sends a
+     * reminder once per kind and request and lets the model continue. If the model ends its turn
+     * with a changed script, which was not rebuilt, the agent rebuilds it itself and reports the
+     * result to the model (kind autorebuild, at most maxAutoRebuilds times per request).
+     * Helps weaker models.
+     */
+    inline void setRemindersEnabled(bool e) { remindersEnabled_=e; }
+    inline bool remindersEnabled() const { return remindersEnabled_; }
+
+    /**
+     * the reminder, which is sent after the final response msg of a turn,
+     * given what the model did in the request (empty: none)
+     * @param kind
+     * set to the kind of the reminder (apply, announce, rebuild, verify)
+     */
+    QString reminderFor(const ChatMessage& msg, QString* kind=nullptr) const;
 
     /**
      * tools, which are not offered to the model
@@ -136,6 +193,18 @@ public:
     static QStringList toolsNotIn(const QStringList& toolSet);
 
     static QString formatSymbols(const ISCADAssistantHost::SymbolTable& t);
+    static QString formatSelection(
+        const QString& feature, const QString& entity, const QString& rule,
+        const ISCADAssistantHost::SelectionInfo& s );
+
+    /**
+     * compares the properties of a feature with the expected values given to inspect_feature
+     * (expected_volume, expected_bbox_size, expected_bbox_min, expected_n_solids).
+     * Returns an empty string, if no expected values were given.
+     */
+    static QString compareWithExpected(
+        const ISCADAssistantHost::FeatureProperties& p, const QJsonObject& input );
+
     static QString formatFeatureProperties(
         const QString& name, const ISCADAssistantHost::FeatureProperties& p );
 
@@ -193,6 +262,11 @@ Q_SIGNALS:
      * or is close to the context limit. At most once per request.
      */
     void contextWarning(const QString& message);
+
+    /**
+     * an automatic reminder was sent to the model (see setRemindersEnabled)
+     */
+    void reminderSent(const QString& kind, const QString& message);
     void usageUpdated(const insight::assistant::Usage& sessionUsage);
 };
 

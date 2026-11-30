@@ -28,6 +28,9 @@
 #include "base/rapidxml.h"
 #include "base/warningdispatcher.h"
 
+#include <boost/preprocessor/seq/for_each_product.hpp>
+#include <boost/preprocessor/seq/elem.hpp>
+
 namespace insight {
 
 
@@ -227,13 +230,6 @@ public:
       baseTypeName##dimensionTypeName##Parameter
 
 
-
-#define declareDimensionedParameters(baseType, baseTypeName) \
-  declareDimensionedParameter(baseType, baseTypeName, boost::units::si::length, Length); \
-  declareDimensionedParameter(baseType, baseTypeName, boost::units::si::velocity, Velocity)
-
-
-
 #define defineDimensionedParameter(baseType, baseTypeName, dimensionTypeName) \
   char baseTypeName##dimensionTypeName[] = #baseTypeName#dimensionTypeName; \
   template<> defineType(baseTypeName##dimensionTypeName##Parameter);\
@@ -241,15 +237,81 @@ public:
 
 
 
-#define defineDimensionedParameters(baseType, baseTypeName) \
-  defineDimensionedParameter(baseType, baseTypeName, Length); \
-  defineDimensionedParameter(baseType, baseTypeName, Velocity)
+/**
+ * List of all base value types, for which dimensioned parameters
+ * are created: (baseType, baseTypeName).
+ * For each entry and each quantity in INSIGHT_SCALAR_QUANTITIES (see base/units.h),
+ * a parameter type insight::<baseTypeName><Quantity>Parameter is created.
+ */
+#define INSIGHT_DIMENSIONED_PARAMETER_BASE_TYPES \
+  ((double, scalar)) \
+  /*((arma::mat, vector))*/
+
+
+// Loops over INSIGHT_DIMENSIONED_PARAMETER_BASE_TYPES x INSIGHT_SCALAR_QUANTITIES.
+// product = ((baseType, baseTypeName))((Quantity, unit))
+// The *_I helpers make sure that the quantity name is expanded
+// before it is passed to the macros above, which paste it with ##.
+
+#define INSIGHT_DIMENSIONED_PARAMETER_BASETYPE(product) \
+  BOOST_PP_TUPLE_ELEM(2, 0, BOOST_PP_SEQ_ELEM(0, product))
+#define INSIGHT_DIMENSIONED_PARAMETER_BASETYPENAME(product) \
+  BOOST_PP_TUPLE_ELEM(2, 1, BOOST_PP_SEQ_ELEM(0, product))
+#define INSIGHT_DIMENSIONED_PARAMETER_QUANTITY(product) \
+  INSIGHT_QUANTITY_NAME(BOOST_PP_SEQ_ELEM(1, product))
+
+#define INSIGHT_DECLARE_DIMENSIONED_PARAMETER_I(baseType, baseTypeName, name) \
+  declareDimensionedParameter(baseType, baseTypeName, boost::units::si::name::unit_type, name);
+
+#define INSIGHT_DECLARE_DIMENSIONED_PARAMETER(r, product) \
+  INSIGHT_DECLARE_DIMENSIONED_PARAMETER_I( \
+    INSIGHT_DIMENSIONED_PARAMETER_BASETYPE(product), \
+    INSIGHT_DIMENSIONED_PARAMETER_BASETYPENAME(product), \
+    INSIGHT_DIMENSIONED_PARAMETER_QUANTITY(product) )
+
+#define INSIGHT_DEFINE_DIMENSIONED_PARAMETER_I(baseType, baseTypeName, name) \
+  defineDimensionedParameter(baseType, baseTypeName, name);
+
+#define INSIGHT_DEFINE_DIMENSIONED_PARAMETER(r, product) \
+  INSIGHT_DEFINE_DIMENSIONED_PARAMETER_I( \
+    INSIGHT_DIMENSIONED_PARAMETER_BASETYPE(product), \
+    INSIGHT_DIMENSIONED_PARAMETER_BASETYPENAME(product), \
+    INSIGHT_DIMENSIONED_PARAMETER_QUANTITY(product) )
+
+
+/**
+ * declares all <baseTypeName><Quantity>Parameter types
+ */
+#define declareDimensionedParameters() \
+  BOOST_PP_SEQ_FOR_EACH_PRODUCT( \
+    INSIGHT_DECLARE_DIMENSIONED_PARAMETER, \
+    (INSIGHT_DIMENSIONED_PARAMETER_BASE_TYPES)(INSIGHT_SCALAR_QUANTITIES) )
+
+/**
+ * defines (type name, factory registration) all <baseTypeName><Quantity>Parameter types.
+ * To be used once in a .cpp file.
+ */
+#define defineDimensionedParameters() \
+  BOOST_PP_SEQ_FOR_EACH_PRODUCT( \
+    INSIGHT_DEFINE_DIMENSIONED_PARAMETER, \
+    (INSIGHT_DIMENSIONED_PARAMETER_BASE_TYPES)(INSIGHT_SCALAR_QUANTITIES) )
+
+
+/**
+ * calls MACRO(scalar<Quantity>) for all INSIGHT_SCALAR_QUANTITIES,
+ * e.g. MACRO(scalarLength). MACRO may paste its argument with ##.
+ */
+#define INSIGHT_FOR_EACH_SCALAR_DIMENSIONED_PARAMETER_I(MACRO, PT) MACRO(PT);
+#define INSIGHT_FOR_EACH_SCALAR_DIMENSIONED_PARAMETER_OP(r, MACRO, q) \
+  INSIGHT_FOR_EACH_SCALAR_DIMENSIONED_PARAMETER_I(MACRO, BOOST_PP_CAT(scalar, INSIGHT_QUANTITY_NAME(q)))
+#define INSIGHT_FOR_EACH_SCALAR_DIMENSIONED_PARAMETER(MACRO) \
+  BOOST_PP_SEQ_FOR_EACH(INSIGHT_FOR_EACH_SCALAR_DIMENSIONED_PARAMETER_OP, MACRO, INSIGHT_SCALAR_QUANTITIES)
 
 
 
-
-declareDimensionedParameters(double, scalar);
-//declareDimensionedParameters(arma::mat, vector);
+#ifndef SWIG
+declareDimensionedParameters()
+#endif
 
 
 

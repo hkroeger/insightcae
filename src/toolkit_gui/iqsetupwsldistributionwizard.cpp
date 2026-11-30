@@ -1,3 +1,4 @@
+#include <QRegularExpression>
 #include <QDebug>
 #include <QMessageBox>
 #include <QPushButton>
@@ -17,13 +18,14 @@
 
 QString IQSetupWSLDistributionWizard::effectiveRepoURL() const
 {
-    QRegExp re("^(http|https):\\/\\/(.*@|)([^/]*)\\/(.*)$");
-    if (!re.exactMatch(ui->leRepoURL->text()))
+    QRegularExpression re("^(http|https):\\/\\/(.*@|)([^/]*)\\/(.*)$");
+    auto m = re.match(ui->leRepoURL->text());
+    if (!m.hasMatch())
     {
         return QString();
     }
 
-    QString cred = re.cap(2);
+    QString cred = m.captured(2);
     if (!ui->leRepoUser->text().isEmpty())
     {
         cred = QString("%1:%2@").arg(
@@ -33,10 +35,10 @@ QString IQSetupWSLDistributionWizard::effectiveRepoURL() const
     }
 
     return QString("%1://%2%3/%4").arg(
-                re.cap(1),
+                m.captured(1),
                 cred,
-                re.cap(3),
-                re.cap(4)
+                m.captured(3),
+                m.captured(4)
                 );
 }
 

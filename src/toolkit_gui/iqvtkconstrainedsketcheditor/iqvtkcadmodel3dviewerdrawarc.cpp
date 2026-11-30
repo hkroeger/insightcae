@@ -79,7 +79,7 @@ void IQVTKCADModel3DViewerDrawArc::updatePreviewLine(const arma::mat& pip3d)
 
                     auto u=crv->LastParameter()-crv->FirstParameter();
 
-                    auto c = Handle_Geom_Circle::DownCast(crv->BasisCurve());
+                    auto c = Handle(Geom_Circle)::DownCast(crv->BasisCurve());
                     arma::mat ctr = vec3(c->Circ().Position().Location());
                     auto n = vec3(c->Circ().Axis().Direction());
                     arma::mat r = vec3(crv->Value(crv->FirstParameter()))-ctr;
@@ -225,7 +225,7 @@ void IQVTKCADModel3DViewerDrawArc::start()
                     auto arc = Arc::create(p1_->p, Arc::IntermediatePoint, pp.p, p2_->p);
 
                     auto crv=arc->calcArc();
-                    auto circ = Handle_Geom_Circle::DownCast(crv->BasisCurve())->Circ();
+                    auto circ = Handle(Geom_Circle)::DownCast(crv->BasisCurve())->Circ();
 
                     bool reversed = arma::dot(
                         vec3(circ.Axis().Direction()),

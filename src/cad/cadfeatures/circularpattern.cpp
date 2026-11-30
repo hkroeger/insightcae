@@ -270,13 +270,14 @@ FeatureCmdInfoList CircularPattern::ruleDocumentation()
         (
             "CircularPattern",
          
-            "( <feature:base>, ( <vector:p0>, <vector:deltaphi>, <scalar:n> [, centered] ) | <feature:other_pattern> )",
+            "( <feature:base>, <vector:p0>, <vector:deltaphi>, <scalar:n> [, centered] [, not '<i>,<j>,...'] )",
          
-            _("Copies the bease feature base into a circular pattern."
+            _("Copies the base feature base into a circular pattern."
             " The copies are rotated around the axis which goes through the point p0 and has the direction of deltaphi."
             " The angular step between successive copies is given by the length of deltaphi and the number of copies is n."
             " If the keyword centered is given, the pattern is created symmetrically in both directions of rotation (The total number of elements is kept)."
-            " Alternatively, the settings can be copied from an existing CircularPattern-feature other_pattern.")
+            " With not followed by a comma separated list of (one-based) instance numbers, single instances are omitted."
+            " Alternative form: CircularPattern( <feature:base>, <feature:other_pattern> ) copies the settings from an existing CircularPattern-feature other_pattern.")
         )
     };
 }

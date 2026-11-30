@@ -3,7 +3,7 @@ project(unittests_toolkit)
 macro(add_toolkit_test SRC)
     add_executable(testexe_${SRC} ${SRC}.cpp)
     target_include_directories(testexe_${SRC} PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
-    linkToolkitVtk(testexe_${SRC} Offscreen)
+    target_link_libraries(testexe_${SRC} toolkit)
     add_test(NAME unit_${SRC} COMMAND testexe_${SRC} ${ARGN})
 endmacro()
 
@@ -19,7 +19,7 @@ add_executable(testexe_pdl test_pdl.cpp)
 add_shared_file(testexe_pdl tests
  testLibrary.xml
 )
-linkToolkitVtk(testexe_pdl Offscreen)
+target_link_libraries(testexe_pdl toolkit)
 add_test(NAME unit_pdl COMMAND testexe_pdl)
 target_link_libraries(testexe_pdl test_pdl_header toolkit_cad)
 
@@ -38,6 +38,7 @@ add_toolkit_test(toolkit_simplelatex)
 add_toolkit_test(toolkit_latexlog)
 add_toolkit_test(toolkit_meminfo)
 add_toolkit_test(toolkit_execution)
+add_toolkit_test(toolkit_job_processgroup)
 add_toolkit_test(toolkit_chartrenderer)
 add_toolkit_test(toolkit_multiregion)
 add_toolkit_test(toolkit_filecontainer)
@@ -61,7 +62,7 @@ foreach(CASE NONE
         SCALAR_TIMES_POINT TRSF_WRONG_FRAME COMPOSE_MISMATCH)
     add_library(compilefail_framedvector_${CASE} OBJECT EXCLUDE_FROM_ALL toolkit_framedvector_compilefail.cpp)
     target_compile_definitions(compilefail_framedvector_${CASE} PRIVATE CASE_${CASE})
-    linkToolkitVtk(compilefail_framedvector_${CASE} Offscreen) # usage requirements (include dirs) only, nothing is linked
+    target_link_libraries(compilefail_framedvector_${CASE} toolkit) # usage requirements (include dirs) only, nothing is linked
     add_test(NAME unit_toolkit_framedvector_compilefail_${CASE}
         COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target compilefail_framedvector_${CASE})
     if (NOT CASE STREQUAL "NONE")
@@ -70,6 +71,9 @@ foreach(CASE NONE
 endforeach()
 add_toolkit_test(toolkit_lsdynainputdeck)
 add_toolkit_test(toolkit_units)
+if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/toolkit_unitalternatives.cpp) # source not yet committed
+  add_toolkit_test(toolkit_unitalternatives)
+endif()
 add_toolkit_test(toolkit_vtkrendering_readmultiregioncase ${CMAKE_CURRENT_SOURCE_DIR})
 add_toolkit_test(toolkit_ofpolymeshreader ${CMAKE_CURRENT_SOURCE_DIR})
 add_toolkit_test(toolkit_paralleltimedirectories ${CMAKE_CURRENT_SOURCE_DIR})

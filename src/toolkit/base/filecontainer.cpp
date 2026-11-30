@@ -581,7 +581,7 @@ void FileContainer::copyTo(
             {
                 boost::filesystem::copy_file(
                     lfp, filePath,
-                    boost::filesystem::copy_option::overwrite_if_exists);
+                    boost::filesystem::copy_options::overwrite_existing);
             }
         }
         else

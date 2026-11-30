@@ -59,6 +59,13 @@ public:
 
 
 int findFreePort();
+
+/**
+ * @brief findFreePort
+ * search the first local TCP port >= startPort, which can be bound.
+ * Throws, if none of the ports startPort...startPort+maxTries-1 is free.
+ */
+int findFreePort(int startPort, int maxTries = 100);
 int findRemoteFreePort(const std::string& SSHHostName);
 
 }

@@ -30,10 +30,10 @@
 
 // Qt
 #include <QApplication>
-#include <QByteRef>
 #include <QDir>
 #include <QFile>
 #include <QRegExp>
+#include <QRegularExpression>
 #include <QStringList>
 #include <QFile>
 #include <QtDebug>
@@ -381,7 +381,7 @@ void Session::setUserTitle( int what, const QString & caption )
 
     if (what == 31) {
         QString cwd=caption;
-        cwd=cwd.replace( QRegExp(QLatin1String("^~")), QDir::homePath() );
+        cwd=cwd.replace( QRegularExpression(QLatin1String("^~")), QDir::homePath() );
         emit openUrlRequest(cwd);
     }
 
@@ -499,9 +499,17 @@ void Session::updateTerminalSize()
     const int VIEW_COLUMNS_THRESHOLD = 2;
 
     //select largest number of lines and columns that will fit in all visible views
+    //
+    // Only views which are really visible (including all their parents, e.g. the
+    // tab page containing the terminal) are considered. Views in a hidden tab or in
+    // a not yet shown window still have a stale layout size (e.g. 14x2). Forwarding
+    // it to the pty lets readline (bash 5.3) wrap a prompt with invisible escape
+    // sequences; once the real size arrives, readline no longer erases deleted
+    // characters on that prompt line.
+    // TerminalDisplay::showEvent() triggers an update once the view becomes visible.
     while ( viewIter.hasNext() ) {
         TerminalDisplay * view = viewIter.next();
-        if ( view->isHidden() == false &&
+        if ( view->isVisible() &&
                 view->lines() >= VIEW_LINES_THRESHOLD &&
                 view->columns() >= VIEW_COLUMNS_THRESHOLD ) {
             minLines = (minLines == -1) ? view->lines() : qMin( minLines , view->lines() );

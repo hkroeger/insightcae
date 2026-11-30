@@ -46,6 +46,7 @@ class IQCADModel3DViewer;
 namespace insight { namespace cad {
 class ParametricSketch;
 class ConstrainedSketch;
+class SplineFunction1D;
 } }
 
 
@@ -359,6 +360,12 @@ protected:
      * and replace its sketch script argument after editing
      */
     void editParametricSketch(std::shared_ptr<insight::cad::ParametricSketch> ps);
+
+    /**
+     * open the editor window for the support points of the given spline function
+     * and replace its argument list after editing
+     */
+    void editSplineFunction(std::shared_ptr<insight::cad::SplineFunction1D> sf);
 
     /**
      * replace the text range [begin, end) by the script of the edited sketch.

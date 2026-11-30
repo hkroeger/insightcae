@@ -228,7 +228,7 @@ int main(int argc, char* argv[])
             l.writeConfiguration(out.path()/"remoteservers.list");
         }
         fs::copy_file(out.path()/"remoteservers.list", dirs.userDir.path()/"remoteservers.list",
-                      fs::copy_option::overwrite_if_exists);
+                      fs::copy_options::overwrite_existing);
 
         RemoteServerList l2;
         auto s1 = findAs<SSHLinuxServer::Config>(l2, "srv1");
@@ -250,7 +250,7 @@ int main(int argc, char* argv[])
             l.writeConfiguration(out.path()/"remoteservers.list");
         }
         fs::copy_file(out.path()/"remoteservers.list", dirs.userDir.path()/"remoteservers.list",
-                      fs::copy_option::overwrite_if_exists);
+                      fs::copy_options::overwrite_existing);
 
         RemoteServerList l2;
         auto w = findAs<WSLLinuxServer::Config>(l2, "wsl1");

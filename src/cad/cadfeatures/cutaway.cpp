@@ -224,10 +224,11 @@ FeatureCmdInfoList Cutaway::ruleDocumentation()
         (
             "Cutaway",
          
-            "( <feature:base>, ( <vector:p0>, <vector:n> ) | ( <datum:plane> [, inverted] ) )",
+            "( <feature:base>, <vector:p0>, <vector:n> )",
          
-            _("Removes a halfspace from a feature. The halfspace is either specified by a point p0 and the normal vector n or by a datum plane."
-            " In the latter case, the removal side of plane can be toggled by giving the option inverted.")
+            _("Removes a halfspace from a feature. The halfspace is specified by a point p0 and the normal vector n."
+            " Alternative form: Cutaway( <feature:base>, <datum:plane> [, inverted] ) removes the halfspace on one side of a datum plane;"
+            " the removal side can be toggled by giving the option inverted.")
         )
     };
 }

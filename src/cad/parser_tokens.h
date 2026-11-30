@@ -39,7 +39,7 @@ namespace parser {
 typedef std::pair<long, long> SyntaxElementPos;
 
 
-enum class CommandKind { FeatureCommand, ScalarFunction, VectorFunction, PostprocCommand };
+enum class CommandKind { FeatureCommand, ScalarFunction, VectorFunction, FunctionCommand, PostprocCommand };
 
 
 /**
@@ -48,13 +48,13 @@ enum class CommandKind { FeatureCommand, ScalarFunction, VectorFunction, Postpro
  */
 enum class TokenKind
 {
-    FeatureCommand, ScalarFunction, VectorFunction, PostprocCommand,
+    FeatureCommand, ScalarFunction, VectorFunction, FunctionCommand, PostprocCommand,
 
     // symbol definitions (left hand side of assignments)
-    FeatureDef, ComponentDef, ScalarDef, VectorDef, DatumDef, SelectionDef,
+    FeatureDef, ComponentDef, ScalarDef, VectorDef, DatumDef, FunctionDef, SelectionDef,
 
     // symbol references
-    FeatureRef, ScalarRef, VectorRef, DatumRef, SelectionRef
+    FeatureRef, ScalarRef, VectorRef, DatumRef, FunctionRef, SelectionRef
 };
 
 struct ScriptToken

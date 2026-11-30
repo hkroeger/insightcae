@@ -8,7 +8,7 @@
 
 #include <boost/chrono.hpp>
 #include <boost/thread/thread.hpp>
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 
 using namespace std;
 using namespace boost;

@@ -35,7 +35,7 @@ RemotePVServer::RemotePVServer(
             rec.server()->launchBackgroundProcess(
                 str(boost::format(
                     "cd \"%s\";"
-                    "pvserver-offscreen --use-offscreen-rendering --server-port=%d"
+                    "pvserver-offscreen --server-port=%d"
                 ) % remotePath(rec, remoteSubDir).generic_path().string()
                   % remotePort_ ),
                 {

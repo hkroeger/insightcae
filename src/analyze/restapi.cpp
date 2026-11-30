@@ -35,10 +35,10 @@ namespace {
 void checkPortIsFree(const std::string& listenAddr, int port)
 {
     boost::system::error_code ec;
-    auto addr = boost::asio::ip::address::from_string(listenAddr, ec);
+    auto addr = boost::asio::ip::make_address(listenAddr, ec);
     if (ec) return; // no numeric address: leave the check to Wt
 
-    boost::asio::io_service ios;
+    boost::asio::io_context ios;
     boost::asio::ip::tcp::acceptor probe(ios);
     boost::asio::ip::tcp::endpoint ep(addr, port);
 

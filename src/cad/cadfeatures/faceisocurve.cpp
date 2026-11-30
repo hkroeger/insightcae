@@ -9,7 +9,7 @@
 
 #include "Adaptor3d_IsoCurve.hxx"
 #include "GeomAPI_Interpolate.hxx"
-#include "GeomAdaptor_HSurface.hxx"
+#include "GeomAdaptor_Surface.hxx"
 
 
 namespace qi = boost::spirit::qi;
@@ -71,7 +71,7 @@ void FaceIsoCurve::build()
     TopoDS_Face aFace = faces_->model()->face(i_f);
 
     BRepAdaptor_Surface bas(aFace, Standard_True);
-    Handle_Adaptor3d_HSurface HS = new GeomAdaptor_HSurface( bas.Surface() );
+    Handle(Adaptor3d_Surface) HS = new GeomAdaptor_Surface( bas.Surface() );
     Adaptor3d_IsoCurve C( HS,  coord_==UV::U ? GeomAbs_IsoU : GeomAbs_IsoV, iso_value_->value() );
 
     int ni=std::min(10, C.NbIntervals(GeomAbs_C1));
@@ -82,7 +82,7 @@ void FaceIsoCurve::build()
       params.SetValue(i+1, C.FirstParameter() + (C.LastParameter()-C.FirstParameter())*double(i)/double(ni));
     }
 
-    Handle_TColgp_HArray1OfPnt pts_col = new TColgp_HArray1OfPnt( 1, params.Length() );
+    Handle(TColgp_HArray1OfPnt) pts_col = new TColgp_HArray1OfPnt( 1, params.Length() );
     for ( int j=1; j<params.Length(); j++ )
     {
         gp_Pnt pi=C.Value(j);
@@ -92,7 +92,7 @@ void FaceIsoCurve::build()
 //     GeomAPI_PointsToBSpline splbuilder ( pts_col );
     GeomAPI_Interpolate splbuilder ( pts_col, false, 1e-6 );
     splbuilder.Perform();
-    Handle_Geom_BSplineCurve crv=splbuilder.Curve();
+    Handle(Geom_BSplineCurve) crv=splbuilder.Curve();
     bb.Add(result, BRepBuilderAPI_MakeEdge ( crv, crv->FirstParameter(), crv->LastParameter() ) );
   }
 

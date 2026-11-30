@@ -85,7 +85,7 @@ class GEOMAlgo_Splitter : public BOPAlgo_Builder
     virtual void BuildResult(const TopAbs_ShapeEnum theType);
 
   Standard_EXPORT
-    virtual void PostTreat();
+    virtual void PostTreat(const Message_ProgressRange& theRange) override;
   
  protected:
   TopTools_ListOfShape myTools; 

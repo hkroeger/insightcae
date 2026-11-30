@@ -151,6 +151,10 @@ size_t ModelFeature::calcHash() const
     {
         p+=**sp;
     }
+    else if (auto* fnp = boost::get<FunctionPtr>(&v))
+    {
+        p+=**fnp;
+    }
   }
 
   return p.getHash();
@@ -194,6 +198,10 @@ ModelFeature::ModelFeature ( const ModelFeature& o, TreeCloneMap& tcm )
         ModelVariable operator()(ScalarPtr s) const
         {
             return tcm_.clone(s);
+        }
+        ModelVariable operator()(FunctionPtr f) const
+        {
+            return tcm_.clone(f);
         }
     };
 
@@ -328,6 +336,10 @@ void ModelFeature::replaceDependency(const DependencyReplacement& repl)
         {
             repl(*fp);
         }
+        else if (auto* fp=boost::get<FunctionPtr>(&v))
+        {
+            repl(*fp);
+        }
 
     }
     if (auto *mp=boost::get<ModelPtr>(&modelinput_))
@@ -362,6 +374,10 @@ void ModelFeature::addDependencies(DependencyList& dl) const
         {
             DependencySource::DepListInserter(dl, lbl)(*fp);
         }
+        else if (auto* fp=boost::get<FunctionPtr>(&v))
+        {
+            DependencySource::DepListInserter(dl, lbl)(*fp);
+        }
 
     }
     if (auto *mp=boost::get<ModelPtr>(&modelinput_))
@@ -374,7 +390,7 @@ std::string ModelFeature::modelname() const
 {
     if (const boost::filesystem::path* fp = boost::get<boost::filesystem::path>(&modelinput_))
     {
-      std::string fname = boost::filesystem::basename(*fp);
+      std::string fname = boost::filesystem::path(*fp).stem().string();
       boost::erase_last(fname, ".iscad");
       return fname;
     } 
@@ -494,6 +510,7 @@ modelFeatureArgRule(
                 |( ruleset.r_scalarExpression)
                 |( ruleset.r_solidmodel_expression)
                 |( '%' > ruleset.r_datumExpression)
+                |( ruleset.r_functionExpression)
             ));
         r_modelvar.name("variable value");
 
@@ -561,7 +578,7 @@ FeatureCmdInfoList ModelFeature::ruleDocumentation()
         FeatureCmdInfo
         (
             "loadmodel",
-            "( <identifier:modelname> [, <identifier> = <feature>|<datum>|<vector>|<scalar> ] )",
+            "( <identifier:modelname> [, <identifier> = <feature>|<datum>|<vector>|<scalar>|<function> ] )",
             _("Imports a submodel. It is read from the file modelname.iscad."
             " The file is searched first in the directory of the current model and then throughout the shared file search path."
             " An arbitrary number of parameters are passed from the current model into the submodel.")

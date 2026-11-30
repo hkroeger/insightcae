@@ -80,6 +80,43 @@ public:
 };
 
 
+
+/**
+ * @brief The Function1D class
+ * is the base of all 1D functions y(x). Unlike a Scalar, a function does not
+ * represent a single value but can be evaluated at an arbitrary number of arguments.
+ *
+ * Usage in a feature:
+ * - grammar argument: ruleset.r_functionExpression
+ * - member: FunctionPtr f_; DEPENDS((f_)); in calcHash: h+=*f_;
+ * - evaluation: f_->value(x), as often as needed
+ *
+ * Derived classes may precompute data in build(). calcValue() might be
+ * called concurrently, so it needs to be thread safe.
+ */
+class Function1D
+    : public ASTBase,
+      public DependencySource
+{
+public:
+  declareType("Function1D");
+
+  virtual ~Function1D();
+
+  virtual double calcValue(double x) const =0;
+
+  void build() override;
+
+  inline double value(double x) const
+  {
+      checkForBuildDuringAccess();
+      return calcValue(x);
+  }
+
+  std::string label() const override;
+};
+
+
 }
 }
 

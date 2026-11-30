@@ -116,6 +116,13 @@ std::size_t hash<insight::cad::Vector>::operator()(
 }
 
 
+std::size_t hash<insight::cad::Function1D>::operator()(
+    const insight::cad::Function1D& m ) const
+{
+    return hash<insight::cad::ASTBase>()(m);
+}
+
+
 }
 
 

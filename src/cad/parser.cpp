@@ -170,6 +170,36 @@ void SyntaxElementDirectory::addFSEntry(
 }
 
 
+void SyntaxElementDirectory::addSplineFunction(
+    long begin, long end, std::shared_ptr<SplineFunction1D> sf)
+{
+    // the last recording is from the alternative, which finally matched
+    splineFunctions[SyntaxElementPos(begin, end)]=sf;
+}
+
+
+std::shared_ptr<SplineFunction1D> SyntaxElementDirectory::findSplineFunction(
+    long location ) const
+{
+    std::shared_ptr<SplineFunction1D> result;
+    long resultLength=-1;
+    for (const auto& sf: splineFunctions)
+    {
+        const auto& r=sf.first;
+        if ( (r.first<=location) && (location<=r.second) )
+        {
+            long len=r.second-r.first;
+            if ( !result || (len<resultLength) )
+            {
+                result=sf.second;
+                resultLength=len;
+            }
+        }
+    }
+    return result;
+}
+
+
 void SyntaxElementDirectory::addToken(long begin, long end, TokenKind kind)
 {
     tokens[begin]=ScriptToken{ SyntaxElementPos(begin, end), kind };
@@ -362,7 +392,8 @@ ISCADParser::ISCADParser(
         // function would be picked up instead in expressions
         !lexeme[
             ( omit[modelstepFunctionRules] | omit[scalarFunctionRules]
-            | omit[vectorFunctionRules] | omit[postProcFunctionRules] )
+            | omit[vectorFunctionRules] | omit[functionFunctionRules]
+            | omit[postProcFunctionRules] )
             >> !(alnum | '_') ]
         >>
         //                 1              2                         3                            4                     5
@@ -395,6 +426,11 @@ ISCADParser::ISCADParser(
             | ( r_vectorExpression >> ';' )
                 [ phx::bind(&ISCADParser::defineSymbol, this, qi::_b, TokenKind::VectorDef),
                  phx::bind(&Model::addPoint, model_, qi::_a, qi::_1) ]
+
+            // after scalars: "t=1;" is a scalar, "t=2*f;" fails there at "f"
+            | ( r_functionExpression >> ';' )
+                [ phx::bind(&ISCADParser::defineSymbol, this, qi::_b, TokenKind::FunctionDef),
+                 phx::bind(&Model::addFunction, model_, qi::_a, qi::_1) ]
 
             | ( r_vertexFeaturesExpression >> ';' )
                 [ phx::bind(&ISCADParser::defineSymbol, this, qi::_b, TokenKind::SelectionDef),
@@ -457,6 +493,9 @@ ISCADParser::ISCADParser(
             | ( r_vectorExpression >> ';' )
                [ phx::bind(&ISCADParser::defineSymbol, this, qi::_b, TokenKind::VectorDef),
                  phx::bind(&Model::addPointIfNotPresent, model_, qi::_a, qi::_1) ]
+            | ( r_functionExpression >> ';' )
+               [ phx::bind(&ISCADParser::defineSymbol, this, qi::_b, TokenKind::FunctionDef),
+                 phx::bind(&Model::addFunctionIfNotPresent, model_, qi::_a, qi::_1) ]
 
             | ( r_vertexFeaturesExpression >> ';' )
                 [ phx::bind(&ISCADParser::defineSymbol, this, qi::_b, TokenKind::SelectionDef),
@@ -521,6 +560,7 @@ ISCADParser::ISCADParser(
     createSelectionExpressions();
     createDatumExpressions();
     createScalarExpressions();
+    createFunctionExpressions();
     createVectorExpressions();
     createFeatureExpressions();
     createPostProcExpressions();
@@ -539,6 +579,7 @@ ISCADParser::ISCADParser(
     registerCommands(modelstepFunctionRules, CommandKind::FeatureCommand);
     registerCommands(scalarFunctionRules, CommandKind::ScalarFunction);
     registerCommands(vectorFunctionRules, CommandKind::VectorFunction);
+    registerCommands(functionFunctionRules, CommandKind::FunctionCommand);
     registerCommands(postProcFunctionRules, CommandKind::PostprocCommand);
 
     if (!sharedSyntaxElementLocations)
@@ -559,6 +600,7 @@ std::string ISCADParser::commandKindDescription(CommandKind kind)
         case CommandKind::FeatureCommand: return _("feature command");
         case CommandKind::ScalarFunction: return _("scalar function");
         case CommandKind::VectorFunction: return _("vector function");
+        case CommandKind::FunctionCommand: return _("function constructor");
         case CommandKind::PostprocCommand: return _("postprocessing command");
     }
     return std::string();
@@ -577,6 +619,7 @@ void ISCADParser::pushCommand(std::size_t nameBegin, std::size_t nameEnd, Comman
         case CommandKind::FeatureCommand: tk=TokenKind::FeatureCommand; break;
         case CommandKind::ScalarFunction: tk=TokenKind::ScalarFunction; break;
         case CommandKind::VectorFunction: tk=TokenKind::VectorFunction; break;
+        case CommandKind::FunctionCommand: tk=TokenKind::FunctionCommand; break;
         case CommandKind::PostprocCommand: tk=TokenKind::PostprocCommand; break;
     }
     syntax_element_locations->addToken(nameBegin, nameEnd, tk);

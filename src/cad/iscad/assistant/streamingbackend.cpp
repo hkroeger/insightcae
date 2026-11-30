@@ -97,6 +97,12 @@ QString StreamingHttpBackend::errorMessageFromBody(int httpStatus, const QByteAr
 }
 
 
+bool StreamingHttpBackend::recoverTurn(int, const QByteArray&, TurnResult&)
+{
+    return false;
+}
+
+
 bool StreamingHttpBackend::alternativeRequest(int, const QByteArray&, QByteArray&)
 {
     return false;
@@ -231,9 +237,17 @@ void StreamingHttpBackend::onReplyFinished(HttpStream::Error netError, const QSt
         else if (st==StreamAccumulator::Error)
             fail(acc_->errorMessage());
         else
-            fail(netErrorString.isEmpty()
+        {
+            QString msg = netErrorString.isEmpty()
                      ? QString("The response stream ended unexpectedly")
-                     : QString("The response stream ended unexpectedly (%1)").arg(netErrorString));
+                     : QString("The response stream ended unexpectedly (%1)").arg(netErrorString);
+            // nothing of the incomplete response has been used yet (tools are only executed
+            // after a complete turn), so the request can simply be sent again
+            if (attempt_<maxRetries_ && netError!=HttpStream::Canceled)
+                scheduleRetry(msg, std::min(30, 2<<attempt_));
+            else
+                fail(msg);
+        }
         return;
     }
 
@@ -252,6 +266,18 @@ void StreamingHttpBackend::onReplyFinished(HttpStream::Error netError, const QSt
         msg=errorMessageFromBody(httpStatus_, errorBody_);
         retry = (httpStatus_==429 || httpStatus_==500 || httpStatus_==502
                  || httpStatus_==503 || httpStatus_==504 || httpStatus_==529);
+    }
+
+    TurnResult recovered;
+    if (httpStatus_!=0 && recoverTurn(httpStatus_, errorBody_, recovered))
+    {
+        recovered.alternativeRequest=alternativeRequestUsed_;
+        abortReply();
+        retryTimer_->stop();
+        busy_=false;
+        Q_EMIT statusMessage(msg+" - the tool call was recovered from the error message");
+        Q_EMIT turnFinished(recovered);
+        return;
     }
 
     if (httpStatus_!=0 && attempt_<maxRetries_

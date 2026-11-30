@@ -48,7 +48,6 @@
 #include "Graphic3d_MaterialAspect.hxx"
 #include "AIS_Triangulation.hxx"
 #include "Poly.hxx"
-#include "XSDRAWSTLVRML_DataSource.hxx"
 #include "MeshVS_MeshPrsBuilder.hxx"
 #include "MeshVS_ElementalColorPrsBuilder.hxx"
 #include "MeshVS_Drawer.hxx"
@@ -204,13 +203,7 @@ void STL::build()
       {
         double xyz[3];
         split_mesh->GetPoint(i, xyz);
-        aSTLMesh_->
-#if OCC_VERSION_MAJOR<7
-            ChangeNodes().ChangeValue(i+1)
-#else
-            ChangeNode (i+1)
-#endif
-            = gp_Pnt(xyz[0], xyz[1], xyz[2]);
+        aSTLMesh_->SetNode( i+1, gp_Pnt(xyz[0], xyz[1], xyz[2]) );
       }
 
       for (vtkIdType i = 0; i < split_mesh->GetNumberOfCells(); i++)
@@ -250,13 +243,7 @@ void STL::build()
 
       for (int i=1; i<=aSTLMesh_->NbNodes();i++)
       {
-        aSTLMesh_->
-#if OCC_VERSION_MAJOR<7
-            ChangeNodes().ChangeValue(i)
-#else
-            ChangeNode(i)
-#endif
-            .Transform(*tr);
+        aSTLMesh_->SetNode( i, aSTLMesh_->Node(i).Transformed(*tr) );
       }
     }
 
@@ -289,7 +276,7 @@ void STL::build()
       TopoDS_Face aFace;
       BRep_Builder aB;
       //  aB.MakeFace(aFace, aSTLMesh);
-      aB.MakeFace(aFace, Handle_Geom_Surface(new Geom_SphericalSurface(gp_Sphere(gp_Ax3(ctr, gp::DZ()), r))), Precision::Confusion());
+      aB.MakeFace(aFace, Handle(Geom_Surface)(new Geom_SphericalSurface(gp_Sphere(gp_Ax3(ctr, gp::DZ()), r))), Precision::Confusion());
       aB.UpdateFace(aFace, aSTLMesh_);
       TopLoc_Location nl;
       nl.Identity();

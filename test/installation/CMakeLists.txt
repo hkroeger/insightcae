@@ -1,5 +1,5 @@
 project(installationTests)
 
 add_executable(insttest_VTKoffscreenRendering insttest_VTKoffscreenRendering.cpp)
-linkToolkitVtk(insttest_VTKoffscreenRendering Offscreen)
+target_link_libraries(insttest_VTKoffscreenRendering toolkit)
 install(TARGETS insttest_VTKoffscreenRendering RUNTIME DESTINATION bin)

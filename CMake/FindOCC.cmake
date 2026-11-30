@@ -34,11 +34,25 @@ else()
      ${OpenCASCADE_ModelingAlgorithms_LIBRARIES}
 
      #${OpenCASCADE_DataExchange_LIBRARIES} # split in libs with and without libGL dependency
-     TKXSBase TKSTEPBase TKSTEPAttr TKSTEP209 TKSTEP TKIGES TKSTL # only those without GL dependency
      )
 
- set(OCC_GUI_LIBRARIES
+ if ("${OpenCASCADE_MAJOR_VERSION}.${OpenCASCADE_MINOR_VERSION}" VERSION_GREATER_EQUAL 7.8)
+   # since OCCT 7.8, the data exchange toolkits are merged into TKDE*
+   list(APPEND OCC_LIBRARIES
+     TKXSBase TKDE TKDESTEP TKDEIGES TKDESTL # only those without GL dependency
+     )
+   set(OCC_GUI_LIBRARIES
+     TKXCAF TKDEVRML TKXmlXCAF TKBinXCAF TKRWMesh
+     )
+ else()
+   list(APPEND OCC_LIBRARIES
+     TKXSBase TKSTEPBase TKSTEPAttr TKSTEP209 TKSTEP TKIGES TKSTL # only those without GL dependency
+     )
+   set(OCC_GUI_LIBRARIES
      TKXCAF TKXDEIGES TKXDESTEP TKVRML TKXmlXCAF TKBinXCAF TKRWMesh
+     )
+ endif()
+ list(APPEND OCC_GUI_LIBRARIES
      ${OpenCASCADE_Visualization_LIBRARIES}
      ${OpenCASCADE_ApplicationFramework_LIBRARIES}
      )

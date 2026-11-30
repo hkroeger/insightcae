@@ -5,6 +5,11 @@ if(POLICY CMP0144)
   cmake_policy(SET CMP0144 NEW)
 endif()
 
+# use BoostConfig.cmake from the boost installation (FindBoost was removed)
+if(POLICY CMP0167)
+  cmake_policy(SET CMP0167 NEW)
+endif()
+
 project(InsightCAE)
 
 enable_language (C)
@@ -112,10 +117,21 @@ if (NOT ${INSIGHT_SUPERBUILD} STREQUAL "")
  include (${INSIGHT_SUPERBUILD}/InsightSuperbuildDependencies.cmake)
 ENDIF()
 
-if (NOT VTK_ONSCREEN_DIR)
-  message(STATUS "VTK_ONSCREEN_DIR not defined. Set to VTK_DIR")
-  set(VTK_ONSCREEN_DIR ${VTK_DIR})
+# Name of the superbuild's dependency metapackage that the InsightCAE packages
+# depend on. Since the ABI change of the thirdparty libraries, the superbuild
+# tags all its package names with a generation (e.g. insightcae-dependencies-2026-0)
+# and passes the name through InsightSuperbuildDependencies.cmake. Within one
+# generation, the package name is the ABI guarantee, so the dependency is
+# unversioned. Builds against an older superbuild snapshot without the
+# variable fall back to the untagged name.
+if (NOT INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE)
+  set(INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE insightcae-dependencies)
 endif()
+if (INSIGHT_THIRDPARTY_PACKAGE_GENERATION)
+  message(STATUS "Thirdparty package generation: ${INSIGHT_THIRDPARTY_PACKAGE_GENERATION}")
+endif()
+message(STATUS "Packages will depend on thirdparty dependency package: ${INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE}")
+
 
 
 ### determine combined git revision
@@ -210,6 +226,26 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
 
+## Self-contained binaries
+# Executables and libraries find the InsightCAE libraries relative to their own
+# location ($ORIGIN), so that build directory, installation and unpacked archives work
+# without LD_LIBRARY_PATH. Third-party libraries are found at the absolute locations
+# they were linked against (INSTALL_RPATH_USE_LINK_PATH).
+# Old-style DT_RPATH (--disable-new-dtags) instead of RUNPATH: DT_RPATH also applies
+# when the loader resolves the dependencies of third-party libraries that carry no
+# RPATH themselves (boost, OCC, gsl, ...), so the dependency packages need no changes.
+# Consequence: these locations take precedence over LD_LIBRARY_PATH.
+# OpenFOAM-dependent targets are excluded (see OpenFOAMDetection.cmake), they rely on
+# the OpenFOAM environment.
+if (UNIX AND NOT APPLE)
+  set(CMAKE_INSTALL_RPATH "$ORIGIN/../lib")
+  set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
+  foreach(_kind EXE SHARED MODULE)
+    string(APPEND CMAKE_${_kind}_LINKER_FLAGS " -Wl,--disable-new-dtags")
+  endforeach()
+endif()
+
+
 ## DEBUG
 if (WIN32 AND (CMAKE_BUILD_TYPE STREQUAL "Debug"))
 #  # Root CMakeLists.txt — strip -g out of the Debug flag string
@@ -231,8 +267,16 @@ endif()
 #     add_link_options(-pg)
 # endif()
 
+if (INSIGHT_BUILD_GUICOMPONENTS OR INSIGHT_BUILD_TOOLKIT)
+  find_package(Qt6 CONFIG REQUIRED COMPONENTS Core Gui Widgets)
+endif()
+
+# Qt6's moc evaluates __has_include and fails on armadillo's computed
+# SuperLU include (ARMA_INCFILE_WRAP). moc doesn't need SuperLU anyway.
+set(CMAKE_AUTOMOC_MOC_OPTIONS -DARMA_DONT_USE_SUPERLU)
+
 macro(target_enable_qt TARGET)
-  find_package(Qt5Widgets CONFIG REQUIRED)
+  find_package(Qt6 CONFIG REQUIRED COMPONENTS Widgets)
 
   set_target_properties(${TARGET} PROPERTIES
       AUTOMOC ON
@@ -268,8 +312,17 @@ if (INSIGHT_BUILD_TOOLKIT)
 
     find_package(GSL REQUIRED)
 
-    find_package(PythonLibs)
-    if (NOT PYTHONLIBS_FOUND)
+    find_package(Python3 COMPONENTS Interpreter Development)
+    if (Python3_Development_FOUND)
+        set(PYTHONLIBS_FOUND ON)
+        # variables of the former FindPythonLibs module, still used throughout the project
+        set(PYTHON_LIBRARY ${Python3_LIBRARIES})
+        set(PYTHON_LIBRARIES ${Python3_LIBRARIES})
+        set(PYTHON_INCLUDE_DIR ${Python3_INCLUDE_DIRS})
+        set(PYTHON_INCLUDE_DIRS ${Python3_INCLUDE_DIRS})
+        message(STATUS "Using Python ${Python3_VERSION}: ${Python3_LIBRARIES}")
+    else()
+        set(PYTHONLIBS_FOUND OFF)
         message(STATUS "No python libraries found - python analyses will be unavailable")
     endif()
 
@@ -278,7 +331,6 @@ if (INSIGHT_BUILD_TOOLKIT)
 
     set(BOOST_COMPONENTS
         regex
-        system
         filesystem
         date_time
         timer
@@ -287,13 +339,14 @@ if (INSIGHT_BUILD_TOOLKIT)
         program_options
         )
     if (PYTHONLIBS_FOUND)
-        list(APPEND BOOST_COMPONENTS python3)
+        list(APPEND BOOST_COMPONENTS python${Python3_VERSION_MAJOR}${Python3_VERSION_MINOR})
     endif()
 
     find_package(Boost COMPONENTS ${BOOST_COMPONENTS} REQUIRED)
+    # boost::process v1 API (v2 is the default since boost 1.88)
+    add_compile_definitions(BOOST_PROCESS_VERSION=1)
 
-    add_subdirectory(CMake/vtkTargets/vtkOffscreen)
-    add_subdirectory(CMake/vtkTargets/vtkOnscreen)
+    add_subdirectory(CMake/vtkTargets)
 
 endif()
 
@@ -390,6 +443,7 @@ ADD_DEFINITIONS(
     -ftemplate-depth=900
     -fpermissive 
     -Wno-deprecated
+    -Wno-deprecated-declarations # OCCT 8 deprecates most TCollection/TopTools typedefs and Standard_* aliases
     -Wno-register # lots of warnings from fx32
     # Other flags
 )
@@ -671,7 +725,7 @@ endmacro()
 
 macro (get_python_install_path PATHVARNAME INSTALL_PREFIX)
  execute_process(
-         COMMAND python3 -c "from distutils import sysconfig; print( sysconfig.get_python_lib( plat_specific=False, prefix='${INSTALL_PREFIX}' ) )"
+         COMMAND ${Python3_EXECUTABLE} -c "import sysconfig; print( sysconfig.get_path( 'purelib', 'posix_prefix', vars={'base': '${INSTALL_PREFIX}', 'platbase': '${INSTALL_PREFIX}'} ) )"
     OUTPUT_VARIABLE _ABS_PYTHON_MODULE_PATH
     OUTPUT_STRIP_TRAILING_WHITESPACE
  )
@@ -700,9 +754,13 @@ macro (add_pybindings TARGETNAME IFFILE LIBS)
       set_property(TARGET ${PYTARGET} PROPERTY SWIG_USE_SWIG_DEPENDENCIES TRUE)
     endif()
     target_link_libraries(${PYTARGET} ${LIBS})
-    #linkToolkitVtk(${PYTARGET} Offscreen) # causes clash in workbench (links onscreen and offscreen at the same time)
+    # the module is installed as a file (not as a target), so CMake does not
+    # rewrite its RPATH on installation: use the relative install RPATH in the build dir too
+    file(RELATIVE_PATH _pyrel_libdir ${CMAKE_SWIG_OUTDIR} ${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
     set_target_properties(${PYTARGET}
         PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SWIG_OUTDIR}
+                   BUILD_WITH_INSTALL_RPATH TRUE
+                   INSTALL_RPATH "$ORIGIN/${_pyrel_libdir}"
         )
     INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/_${PYTARGET}.so DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
     INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/${TARGETNAME}.py DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
@@ -753,7 +811,11 @@ endmacro(install_package_script)
 add_subdirectory(src)
 add_subdirectory(share)
 add_subdirectory(test)
-add_subdirectory(doc)
+if (EXISTS ${CMAKE_SOURCE_DIR}/doc/CMakeLists.txt)
+  add_subdirectory(doc)
+else()
+  message(STATUS "doc submodule not checked out: documentation is not built")
+endif()
 
 
 SET(CPACK_PACKAGE_INSTALL_DIRECTORY "CMake ${CMake_VERSION_MAJOR}.${CMake_VERSION_MINOR}")
@@ -793,7 +855,7 @@ if(DPKG_PROGRAM)
 
   set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME_LOWERCASE}_${PACKAGE_VERSION}_${CPACK_DEBIAN_PACKAGE_ARCHITECTURE}")
   # dependencies which are not linked (tools, thirdparty packages)
-  set(CPACK_DEBIAN_PACKAGE_DEPENDS "insightcae-dependencies")
+  set(CPACK_DEBIAN_PACKAGE_DEPENDS "${INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE}")
 
 else(DPKG_PROGRAM)
 
@@ -839,7 +901,10 @@ else(DPKG_PROGRAM)
  
  if (CPACK_RPM_SYSTEM_NAME)
    set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME_LOWERCASE}_${CPACK_PACKAGE_VERSION_MAJOR}.${CPACK_PACKAGE_VERSION_MINOR}-${CPACK_PACKAGE_VERSION_PATCH}~${CPACK_RPM_SYSTEM_NAME}-${CPACK_RPM_SYSTEM_VERSION}.${CPACK_RPM_PACKAGE_ARCHITECTURE}")
-   set(CPACK_RPM_PACKAGE_REQUIRES "/opt/insightcae/bin/insight_setthirdpartyenv.sh")
+   # depend on the dependency metapackage of the generation we were built against
+   # (a file dependency like /opt/insightcae/bin/insight_setthirdpartyenv.sh would
+   # be satisfied by every generation)
+   set(CPACK_RPM_PACKAGE_REQUIRES "${INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE}")
    set(CPACK_RPM_SPEC_MORE_DEFINE "%define __python python3")
  endif()
 

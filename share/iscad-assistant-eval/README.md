@@ -25,6 +25,18 @@ iscad-assistant-eval --filter 'modify|fix' --repeat 3
 Each run writes `<prefix>.json` (all results with transcripts) and `<prefix>.md`
 (summary table). Without `--out`, the prefix contains the model name and the date.
 
+## Held-out tasks
+
+The tasks with ids `holdout_*` (files 21–30) are a held-out set: do not use them to
+tune the system prompt, the language reference or the reminders of the assistant, only
+to measure. Otherwise improvements may only reflect a prompt fitted to the tasks.
+
+```bash
+# tuning set only / held-out set only
+iscad-assistant-eval --exclude '^holdout_' ...
+iscad-assistant-eval --filter '^holdout_' ...
+```
+
 ## Adding tasks
 
 - Give every task a unique `id` and a `category` (create, modify, fix, refactor, inspect).

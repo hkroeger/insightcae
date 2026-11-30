@@ -21,8 +21,8 @@ public:
     typedef std::map<std::string, std::shared_ptr<IQLineSeriesData> > CurveList;
 
 protected:
-    QtCharts::QChartView *chartView_;
-    QtCharts::QChart *chartData_;
+    QChartView *chartView_;
+    QChart *chartData_;
     IQChartInteractiveLegend *legend_;
 
     QLineEdit *fromx, *tox;
@@ -34,6 +34,8 @@ protected:
     QMutex mutex_;
     bool logscale_;
 
+    void setupYAxis();
+
 public:
     IQGraphProgressChart(bool logscale, QWidget* parent);
     ~IQGraphProgressChart();
@@ -43,6 +45,14 @@ public:
 public Q_SLOTS:
     virtual void reset();
     void exportToCSV();
+
+    void setLogScale(bool logscale);
+
+    /**
+     * recompute axis ranges and redraw immediately
+     * (e.g. after visibility change or range edit)
+     */
+    void redrawNow();
 
 public slots:
     void checkForUpdate();

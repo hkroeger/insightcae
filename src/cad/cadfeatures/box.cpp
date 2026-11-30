@@ -119,7 +119,7 @@ void Box::build()
   refvectors_["L2"]=L2_->value();
   refvectors_["L3"]=L3_->value();
 
-  Handle_Geom_Plane pln=GC_MakePlane(to_Pnt(p0), to_Pnt(p0+L1_->value()), to_Pnt(p0+L2_->value())).Value();
+  Handle(Geom_Plane) pln=GC_MakePlane(to_Pnt(p0), to_Pnt(p0+L1_->value()), to_Pnt(p0+L2_->value())).Value();
   TopoDS_Shape box=
       BRepPrimAPI_MakePrism
       (
@@ -188,12 +188,12 @@ FeatureCmdInfoList Box::ruleDocumentation()
             "Box",
          
             "( <vector:p0>, <vector:L1>, <vector:L2>, <vector:L3>\n"
-            "[, centered | ( center [x][y][z] ) ] )",
+            "[, centered | center [x][y][z] ] )",
          
             _("Creates a box volume. The box is located at point p0 and edge directions and lengths are defined by the vectors L1, L2, L3.\n"
             "By default, p0 is a corner and the other corners are found by translating p0 along combinations of L1, L2, L3."
             " Optionally, the edges are centered around p0."
-            " Either all directions (option centered) or only selected directions (option center [x][y][z] where x,y,z is associated with L1, L2, and L3 respectively).")
+            " Either all directions (option centered) or only selected directions (option center [x][y][z] where x,y,z is associated with L1, L2, and L3 respectively, e.g. center xy).")
         )
     };
 }

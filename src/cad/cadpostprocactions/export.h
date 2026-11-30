@@ -49,7 +49,7 @@ public:
   declareType("Export");
   CREATE_FUNCTION(Export);
   
-  virtual Handle_AIS_InteractiveObject createAISRepr() const;
+  virtual Handle(AIS_InteractiveObject) createAISRepr() const;
   virtual void write(std::ostream& ) const;
 
   static void insertrule(parser::ISCADParser& ruleset);
@@ -74,7 +74,7 @@ public:
   CREATE_FUNCTION(ExportEMesh);
 
 
-  virtual Handle_AIS_InteractiveObject createAISRepr() const;
+  virtual Handle(AIS_InteractiveObject) createAISRepr() const;
   virtual void write(std::ostream& ) const;
 
   static void insertrule(parser::ISCADParser& ruleset);
@@ -99,7 +99,7 @@ public:
   declareType("ExportSTL");
   CREATE_FUNCTION(ExportSTL);
 
-  virtual Handle_AIS_InteractiveObject createAISRepr() const;
+  virtual Handle(AIS_InteractiveObject) createAISRepr() const;
   virtual void write(std::ostream& ) const;
 
   static void insertrule(parser::ISCADParser& ruleset);

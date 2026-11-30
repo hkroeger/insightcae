@@ -11,22 +11,22 @@ defineType(PostProcActionVisualizers);
 defineStaticFunctionTableWithArgs(
     PostProcActionVisualizers,
     createAISReprByTypeName,
-    Handle_AIS_InteractiveObject,
+    Handle(AIS_InteractiveObject),
     LIST(insight::cad::PostprocActionPtr ppa),
     LIST(ppa)
     );
 
 
 
-Handle_AIS_InteractiveObject
+Handle(AIS_InteractiveObject)
 PostProcActionVisualizers::createAISReprByTypeName(PostprocActionPtr)
 {
-  return Handle_AIS_InteractiveObject(); // nothing to visualize by default
+  return Handle(AIS_InteractiveObject)(); // nothing to visualize by default
 }
 
 
 
-Handle_AIS_InteractiveObject
+Handle(AIS_InteractiveObject)
 PostProcActionVisualizers::createAISRepr(PostprocActionPtr ppa)
 {
   try

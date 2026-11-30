@@ -289,7 +289,7 @@ void DXFReader::buildSpline()
     UMult.SetValue(i+1, mult[i]);
   }
 
-  Handle_Geom_BSplineCurve c = new Geom_BSplineCurve
+  Handle(Geom_BSplineCurve) c = new Geom_BSplineCurve
       (
           poles,
           weights,
@@ -305,7 +305,7 @@ void DXFReader::buildSpline()
 
 
 
-Handle_TopTools_HSequenceOfShape DXFReader::Wires(double tol, const std::string& layername) const
+Handle(TopTools_HSequenceOfShape) DXFReader::Wires(double tol, const std::string& layername) const
 {
   pl_.reset(); // Finalize
 

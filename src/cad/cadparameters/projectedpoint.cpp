@@ -57,7 +57,7 @@ arma::mat ProjectedPoint::calcValue() const
   {
     if (!along_)
     {
-      Handle_Geom_Plane pl(new Geom_Plane(plane_->plane()));
+      Handle(Geom_Plane) pl(new Geom_Plane(plane_->plane()));
       GeomAPI_ProjectPointOnSurf proj(to_Pnt(p0_->value()), pl);
       gp_Pnt p=proj.NearestPoint();
       return vec3(p.X(), p.Y(), p.Z());
@@ -67,8 +67,8 @@ arma::mat ProjectedPoint::calcValue() const
       arma::mat dir=along_->value();
 
       gp_Dir d(dir(0), dir(1), dir(2));
-      Handle_Geom_Curve l(new Geom_Line( to_Pnt(p0_->value()), d ));
-      Handle_Geom_Surface pl(new Geom_Plane(plane_->plane()));
+      Handle(Geom_Curve) l(new Geom_Line( to_Pnt(p0_->value()), d ));
+      Handle(Geom_Surface) pl(new Geom_Plane(plane_->plane()));
 
       GeomAPI_IntCS isec(l, pl);
 
@@ -95,7 +95,7 @@ arma::mat ProjectedPoint::calcValue() const
   else if (plane_->providesAxisReference())
   {
 
-      Handle_Geom_Curve l(new Geom_Line( plane_->axis() ));
+      Handle(Geom_Curve) l(new Geom_Line( plane_->axis() ));
       GeomAPI_ProjectPointOnCurve proj(to_Pnt(p0_->value()), l);
       gp_Pnt p=proj.NearestPoint();
       return vec3(p.X(), p.Y(), p.Z());

@@ -59,6 +59,11 @@ template<> struct hash<insight::cad::Vector>
     std::size_t operator()(const insight::cad::Vector& m) const;
 };
 
+template<> struct hash<insight::cad::Function1D>
+{
+    std::size_t operator()(const insight::cad::Function1D& m) const;
+};
+
 
 
 }

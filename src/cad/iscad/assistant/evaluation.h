@@ -115,6 +115,11 @@ struct TaskResult
     QStringList warnings;
 
     /**
+     * kinds of the automatic reminders, which were sent to the model
+     */
+    QStringList reminders;
+
+    /**
      * largest input of a single model response in tokens
      */
     qint64 maxPromptTokens = 0;
@@ -162,6 +167,11 @@ public:
         int maxSteps = 40;
         int timeoutSeconds = 900;
         int repeats = 1;
+
+        /**
+         * automatic reminders of the agent (ISCADAssistantAgent::setRemindersEnabled)
+         */
+        bool reminders = true;
 
         /**
          * documentation sections for the tool read_reference (null: tool not offered)

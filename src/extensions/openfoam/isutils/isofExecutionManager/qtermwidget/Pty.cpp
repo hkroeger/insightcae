@@ -318,9 +318,9 @@ int Pty::foregroundProcessGroup() const
     return 0;
 }
 
-void Pty::setupChildProcess()
+void Pty::setupChildProcessImpl()
 {
-    KPtyProcess::setupChildProcess();
+    KPtyProcess::setupChildProcessImpl();
 
     // reset all signal handlers
     // this ensures that terminal applications respond to

@@ -287,9 +287,10 @@ FeatureCmdInfoList BoundedFlatFace::ruleDocumentation()
         (
             "BoundedFlatFace",
          
-            " (<feature> [, ..., <feature>] ) | (<edgesSelection> [, ..., <edgesSelection>])",
+            "( <feature> [, ..., <feature>] )",
 
-          _("Creates a flat face from a number of edges. Edges are taken from one or more features or from one or more edge selection sets.")
+          _("Creates a flat face from a number of edges. Edges are taken from one or more features."
+            " Alternative form: BoundedFlatFace( <edgesSelection> [, ..., <edgesSelection>] ) takes the edges from one or more edge selection sets.")
         )
   };
 }

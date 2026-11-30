@@ -160,6 +160,9 @@ IQISCADChatWidget::IQISCADChatWidget(ISCADAssistantAgent* agent, QWidget* parent
             [this](const QString& msg) { addEntry(Entry::Error, msg); });
     connect(agent_, &ISCADAssistantAgent::contextWarning, this,
             [this](const QString& msg) { addEntry(Entry::Warning, msg); });
+    connect(agent_, &ISCADAssistantAgent::reminderSent, this,
+            [this](const QString&, const QString& msg)
+            { addEntry(Entry::Info, QString(_("Reminder sent to the model: %1")).arg(msg)); });
     connect(agent_, &ISCADAssistantAgent::statusMessage,
             statusLabel_, &QLabel::setText);
     connect(agent_, &ISCADAssistantAgent::usageUpdated,

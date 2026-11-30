@@ -161,7 +161,7 @@ void WireFillet::build()
     for (size_t i=0; i<edgs.size(); i++)
       {
         double u1, u2;
-        Handle_Geom_Curve crv = BRep_Tool::Curve(edgs[i], u1, u2);
+        Handle(Geom_Curve) crv = BRep_Tool::Curve(edgs[i], u1, u2);
 //        b.Add(res, BRepBuilderAPI_MakeEdge(crv, new_start[i], new_end[i]));
         we.Append(BRepBuilderAPI_MakeEdge(crv, new_start[i], new_end[i]));
       }

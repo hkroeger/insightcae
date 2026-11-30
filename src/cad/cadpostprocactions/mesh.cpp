@@ -21,8 +21,8 @@
 
 #include "boost/algorithm/string/predicate.hpp"
 #include "boost/none.hpp"
-#include "boost/regex/v4/regex.hpp"
-#include "boost/regex/v4/regex_fwd.hpp"
+#include "boost/regex.hpp"
+#include "boost/regex.hpp"
 #include "cadfeature.h"
 #include "datum.h"
 #include "cadfeatures/subfeature.h"
@@ -92,10 +92,10 @@ Mesh::Mesh
 {}
 
 
-//Handle_AIS_InteractiveObject Mesh::createAISRepr() const
+//Handle(AIS_InteractiveObject) Mesh::createAISRepr() const
 //{
 //  checkForBuildDuringAccess();
-//  return Handle_AIS_InteractiveObject();
+//  return Handle(AIS_InteractiveObject)();
 //}
 
 void Mesh::setupGmshCase(GmshCase& c) const
@@ -552,10 +552,10 @@ void SnappyHexMesh::build()
 {
 }
 
-// Handle_AIS_InteractiveObject SnappyHexMesh::createAISRepr() const
+// Handle(AIS_InteractiveObject) SnappyHexMesh::createAISRepr() const
 // {
 //  checkForBuildDuringAccess();
-//  return Handle_AIS_InteractiveObject();
+//  return Handle(AIS_InteractiveObject)();
 // }
 
 void SnappyHexMesh::write(std::ostream& ) const

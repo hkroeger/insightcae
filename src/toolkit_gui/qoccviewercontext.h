@@ -37,10 +37,10 @@ public:
   QoccViewerContext(QObject* parent = nullptr);
   ~QoccViewerContext();
 
-  Handle_V3d_Viewer&              getViewer();
-  Handle_AIS_InteractiveContext&  getContext();
+  Handle(V3d_Viewer)&              getViewer();
+  Handle(AIS_InteractiveContext)&  getContext();
 
-  Handle_V3d_Viewer createViewer
+  Handle(V3d_Viewer) createViewer
     (	
      const Standard_CString aDisplay,
      const Standard_ExtString aName,
@@ -66,8 +66,8 @@ Q_SIGNALS:
 
 private:
 
-  Handle_V3d_Viewer		myViewer;
-  Handle_AIS_InteractiveContext myContext;
+  Handle(V3d_Viewer)		myViewer;
+  Handle(AIS_InteractiveContext) myContext;
 
   Aspect_GridType		myGridType;
   Aspect_GridDrawMode		myGridMode;

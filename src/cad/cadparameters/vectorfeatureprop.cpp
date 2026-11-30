@@ -128,7 +128,7 @@ void insight::cad::CircleEdgeCenterCoords::compute(arma::mat &pc, double &D, arm
   FeatureID i=*(pfs_->data().begin());
 
   double c0, c1;
-  Handle_Geom_Curve curve(BRep_Tool::Curve(pfs_->model()->edge(i), c0, c1));
+  Handle(Geom_Curve) curve(BRep_Tool::Curve(pfs_->model()->edge(i), c0, c1));
   GeomAdaptor_Curve adapt(curve);
 
   gp_Pnt p0;
@@ -149,7 +149,7 @@ void insight::cad::CircleEdgeCenterCoords::compute(arma::mat &pc, double &D, arm
     // check
     GeomAPI_ExtremaCurveCurve ec(
         curve,
-        Handle_Geom_Curve(new Geom_Circle(icyl))
+        Handle(Geom_Curve)(new Geom_Circle(icyl))
         );
 
     double max_dist=0.0;

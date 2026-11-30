@@ -27,7 +27,7 @@
 
 class DetectionHandler
 {
-  boost::asio::io_service ios_;
+  boost::asio::io_context ios_;
   boost::asio::ip::udp::endpoint listenEndpoint_;
   boost::asio::ip::udp::socket socket_;
   boost::array<char, 512> buffer_;

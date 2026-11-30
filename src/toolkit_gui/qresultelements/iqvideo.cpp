@@ -11,7 +11,6 @@
 #include <QDebug>
 
 #include <QMediaPlayer>
-#include <QMediaPlaylist>
 #include <QVideoWidget>
 #include <memory>
 
@@ -112,19 +111,13 @@ void IQVideo::createFullDisplay(QVBoxLayout *layout)
 
     auto player = new QMediaPlayer(layout);
 
-    auto playlist = new QMediaPlaylist(player);
-
-    auto &im = elementAs<insight::Video>();
-    playlist->addMedia(
+    player->setSource(
         QUrl::fromLocalFile(
-            ensureFileIsLocallyAvailable()
-                .string().c_str() ) );
+            QString::fromStdString(
+                ensureFileIsLocallyAvailable().string() ) ) );
 
     auto videoWidget = new QVideoWidget;
     player->setVideoOutput(videoWidget);
-
-    // videoWidget->show();
-    playlist->setCurrentIndex(1);
     player->play();
 
     // sa_ = new QScrollArea;

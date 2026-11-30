@@ -109,7 +109,7 @@ zoneToCellOperator::zoneToCellOperator(const OpenFOAMCase& c, ParameterSetInput 
 void zoneToCellOperator::addIntoDictionary(OFDictData::dict& setFieldDict) const
 {
     OFDictData::dict opdict;
-    if (c_.OFversion()<060505)
+    if (c_.OFversion()<655)
         opdict["name"]=p().cellZone;
     else
         opdict["zone"]=p().cellZone;
@@ -163,7 +163,7 @@ void setFields(
 
   {
     std::ofstream f(dictpath.c_str());
-    writeOpenFOAMDict(f, setFieldsDict, boost::filesystem::basename(dictpath));
+    writeOpenFOAMDict(f, setFieldsDict, boost::filesystem::path(dictpath).stem().string());
   }
 
   ofc.executeCommand(location, "setFields");

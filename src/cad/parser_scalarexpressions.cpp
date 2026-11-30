@@ -257,6 +257,14 @@ void ISCADParser::createScalarExpressions()
         | ('+' >> r_scalar_primary ) // expressions starting with plus
          [ _val = qi::_1 ]
 
+        // function value, e.g. "f(0.3)"
+        | ( addAdditionalRule( recordedLookup(model_->functions(), TokenKind::FunctionRef) )
+            >> '(' >> r_scalarExpression >> ')' )
+         [ _val = phx::construct<ScalarPtr>(phx::new_<FunctionValueScalar>(qi::_1, qi::_2)) ]
+
+        | ( r_functionFunction >> '(' >> r_scalarExpression >> ')' )
+         [ _val = phx::construct<ScalarPtr>(phx::new_<FunctionValueScalar>(phx::at_c<2>(qi::_1), qi::_2)) ]
+
         | addAdditionalRule( recordedLookup(model_->scalars(), TokenKind::ScalarRef) ) //model_->scalarSymbols()
          [ qi::_val = qi::_1 ]
 

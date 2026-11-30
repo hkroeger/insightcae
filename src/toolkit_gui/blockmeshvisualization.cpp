@@ -430,14 +430,14 @@ TopoDS_Edge blockMeshVisualization::buildEdge(
 
     auto interpolate = [&map](const std::vector<gp_Pnt>& pts)
     {
-        Handle_TColgp_HArray1OfPnt pts_col = new TColgp_HArray1OfPnt( 1, pts.size() );
+        Handle(TColgp_HArray1OfPnt) pts_col = new TColgp_HArray1OfPnt( 1, pts.size() );
         for ( size_t j=0; j<pts.size(); j++ )
         {
             pts_col->SetValue ( j+1, map(pts[j]) );
         }
         GeomAPI_Interpolate splbuilder ( pts_col, false, 1e-6 );
         splbuilder.Perform();
-        Handle_Geom_BSplineCurve crv=splbuilder.Curve();
+        Handle(Geom_BSplineCurve) crv=splbuilder.Curve();
         return BRepBuilderAPI_MakeEdge ( crv, crv->FirstParameter(), crv->LastParameter() ).Edge();
     };
 
@@ -463,7 +463,7 @@ TopoDS_Edge blockMeshVisualization::buildEdge(
                     // projected spline: project the spline curve onto the surface
                     std::vector<gp_Pnt> spts;
                     {
-                        Handle_TColgp_HArray1OfPnt pts_col = new TColgp_HArray1OfPnt( 1, pts.size() );
+                        Handle(TColgp_HArray1OfPnt) pts_col = new TColgp_HArray1OfPnt( 1, pts.size() );
                         for ( size_t j=0; j<pts.size(); j++ ) pts_col->SetValue ( j+1, pts[j] );
                         GeomAPI_Interpolate splbuilder ( pts_col, false, 1e-6 );
                         splbuilder.Perform();

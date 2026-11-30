@@ -59,21 +59,12 @@ void CyclicACMIBC::addIntoFieldDictionaries(OFdicts &dictionaries) const
         if (OFversion()>=230)
         {
           BC["type"]=OFDictData::data("cyclicACMI");
-          OFDictData::data value;
-          if (boost::fusion::get<0> ( field.second ) ==scalarField)
-          {
-              value=OFDictData::toUniformField(0.);
-          }
-          else if (boost::fusion::get<0> ( field.second ) ==vectorField)
-          {
-              value=OFDictData::toUniformField(vec3Zero());
-          }
-          else if (boost::fusion::get<0> ( field.second ) ==symmTensorField)
-          {
-              arma::mat R=arma::zeros(6, 1);
-              value=OFDictData::toUniformField(R);
-          }
-          BC["value"]=value;
+          // initialize with the initial field value (like the internal field).
+          // A zero value triggers bounding of e.g. omega during construction
+          // of the turbulence model, which fails in OpenFOAM-v2506 and later
+          // (wall functions look up RAS:G before the model is complete)
+          BC["value"]=OFDictData::toUniformField(
+                arma::mat( boost::fusion::get<2>(field.second) ) );
         }
         else
           throw insight::UnsupportedFeature("cyclicACMI: unavailable feature in selected OF version!");

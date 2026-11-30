@@ -153,6 +153,21 @@ public:
             p.error="Unknown feature";
         return p;
     }
+    QString lastRule;
+    SelectionInfo testSelection(const QString& feature, const QString& entity, const QString& rule) override
+    {
+        lastRule=rule;
+        SelectionInfo s;
+        if (feature!="b") { s.error="Unknown feature"; return s; }
+        if (rule=="bad") { s.error="parsing of filtering expression 'bad' failed"; return s; }
+        s.ok=true;
+        s.total = entity=="edges" ? 12 : 6;
+        SelectionInfo::Item a; a.id=1; a.type="line"; a.cog=Vec3{0,0,2.5}; a.size=5; a.direction=Vec3{0,0,1};
+        SelectionInfo::Item c; c.id=7; c.type="circle"; c.cog=Vec3{1,1,0}; c.size=6.28; c.radius=1.; c.direction=Vec3{0,0,1};
+        s.items<<a<<c;
+        return s;
+    }
+
     QString lastDirection, lastHighlight;
     Inspection captureView(const QString& direction, const QString& highlight, QByteArray& png) override
     {
@@ -499,6 +514,7 @@ private Q_SLOTS:
         FakeHost host;
         host.script="# model\nL=10;\nb: Box(O, L*EX, EY, EZ);\n";
         ISCADAssistantAgent agent(&host);
+        agent.setRemindersEnabled(false); // tested in agentReminders
         auto* be=new FakeBackend;
         agent.setBackend(be);
 
@@ -1082,6 +1098,187 @@ private Q_SLOTS:
     }
 
 
+    void jsonTextToolCalls()
+    {
+        QList<ToolDefinition> tools{
+            { "write_script", "write",
+              QJsonObject{ {"type", "object"}, {"properties", QJsonObject{
+                  {"content", QJsonObject{ {"type", "string"} }} }} } },
+            { "inspect_feature", "inspect",
+              QJsonObject{ {"type", "object"}, {"properties", QJsonObject{
+                  {"name", QJsonObject{ {"type", "string"} }} }} } }
+        };
+
+        // Devstral style: a bare JSON array, the content escaped twice
+        QString t=
+            "[{\"name\":\"write_script\",\"arguments\":{\"content\": \"L = 1;\\\\nb: Box(O, L*EX, EY, EZ);\\\\n\"}}]";
+        auto calls=extractTextToolCalls(t, tools);
+        QCOMPARE(calls.size(), 1);
+        QCOMPARE(calls[0].name, QString("write_script"));
+        QCOMPARE(calls[0].input.value("content").toString(), QString("L = 1;\nb: Box(O, L*EX, EY, EZ);\n"));
+        QVERIFY(t.isEmpty());
+
+        // with [TOOL_CALLS] token and text before, arguments as string, in a code fence
+        QString t2=
+            "Let me check.\n```json\n[TOOL_CALLS][{\"name\": \"inspect_feature\", "
+            "\"arguments\": \"{\\\"name\\\": \\\"flange\\\"}\"}]\n```";
+        auto c2=extractTextToolCalls(t2, tools);
+        QCOMPARE(c2.size(), 1);
+        QCOMPARE(c2[0].name, QString("inspect_feature"));
+        QCOMPARE(c2[0].input.value("name").toString(), QString("flange"));
+        QCOMPARE(t2, QString("Let me check."));
+
+        // real line breaks are kept unchanged
+        QString t3="{\"name\": \"write_script\", \"arguments\": {\"content\": \"a = 1;\\nx = '\\\\n';\"}}";
+        auto c3=extractTextToolCalls(t3, tools);
+        QCOMPARE(c3.size(), 1);
+        QCOMPARE(c3[0].input.value("content").toString(), QString("a = 1;\nx = '\\n';"));
+
+        // unknown tools and other JSON are left alone
+        QString t4="Example: {\"name\": \"foo\", \"arguments\": {}} and {\"a\": 1}";
+        QVERIFY(extractTextToolCalls(t4, tools).isEmpty());
+        QCOMPARE(t4, QString("Example: {\"name\": \"foo\", \"arguments\": {}} and {\"a\": 1}"));
+    }
+
+
+    void agentReminders()
+    {
+        // script posted into the chat, then applied; rebuild missing; result not checked
+        {
+            FakeHost host;
+            host.script="b: Box(O, EX, EY, EZ);\n";
+            ISCADAssistantAgent agent(&host);
+            auto* be=new FakeBackend;
+            agent.setBackend(be);
+            be->responses
+                << textTurn("I will change it:\n```\nb: Box(O, 2*EX, EY, EZ);\n```")
+                << toolTurn({{"edit_script", QJsonObject{{"old_string","O, EX"},{"new_string","O, 2*EX"}}}})
+                << textTurn("Done.")
+                << toolTurn({{"inspect_feature", QJsonObject{{"name","b"}}}})
+                << textTurn("Done, b is 2 long.");
+
+            QSignalSpy finished(&agent, &ISCADAssistantAgent::requestFinished);
+            QSignalSpy reminders(&agent, &ISCADAssistantAgent::reminderSent);
+            agent.sendUserMessage("make b longer");
+            QVERIFY(finished.wait(2000));
+            QCOMPARE(finished[0][0].toString(), QString("end_turn"));
+            QCOMPARE(reminders.size(), 2);
+            QCOMPARE(reminders[0][0].toString(), QString("apply"));
+            // edited but not rebuilt: the agent rebuilds and asks to check the result
+            QCOMPARE(reminders[1][0].toString(), QString("autorebuild"));
+            QVERIFY(reminders[1][1].toString().contains("built successfully"));
+            QVERIFY(reminders[1][1].toString().contains("inspect_feature"));
+            QCOMPARE(host.rebuildCount, 1);
+            QCOMPARE(host.script, QString("b: Box(O, 2*EX, EY, EZ);\n"));
+            QVERIFY(be->responses.isEmpty());
+            const auto& h=agent.history();
+            checkHistoryConsistency(h);
+            QVERIFY(h[2].text.startsWith("[Automatic message from ISCAD"));
+        }
+
+        // announced step without tool call; each kind only once; failed rebuild
+        {
+            FakeHost host;
+            host.script="b: Box(O, EX, EY, EZ);\n";
+            ISCADAssistantAgent agent(&host);
+            auto* be=new FakeBackend;
+            agent.setBackend(be);
+            be->responses
+                << textTurn("The script has an error. I'll fix it now.")
+                << toolTurn({{"edit_script", QJsonObject{{"old_string","Box"},{"new_string","Boxx"}}},
+                             {"rebuild", QJsonObject()}})
+                << textTurn("Fixed.")
+                << textTurn("I cannot fix it.");
+            QSignalSpy finished(&agent, &ISCADAssistantAgent::requestFinished);
+            QSignalSpy reminders(&agent, &ISCADAssistantAgent::reminderSent);
+            agent.sendUserMessage("fix it");
+            QVERIFY(finished.wait(2000));
+            QCOMPARE(finished[0][0].toString(), QString("end_turn"));
+            QCOMPARE(reminders.size(), 2);
+            QCOMPARE(reminders[0][0].toString(), QString("announce"));
+            QCOMPARE(reminders[1][0].toString(), QString("rebuild"));
+            QVERIFY(reminders[1][1].toString().contains("failed"));
+            checkHistoryConsistency(agent.history());
+        }
+
+        // edits without rebuild, the automatic rebuild fails twice, then the model gives up
+        {
+            FakeHost host;
+            host.script="b: Box(O, EX, EY, EZ);\n";
+            ISCADAssistantAgent agent(&host);
+            auto* be=new FakeBackend;
+            agent.setBackend(be);
+            be->responses
+                << toolTurn({{"edit_script", QJsonObject{{"old_string","Box"},{"new_string","Boxx"}}}})
+                << textTurn("Done.")
+                << toolTurn({{"edit_script", QJsonObject{{"old_string","EY"},{"new_string","2*EY"}}}})
+                << textTurn("Fixed.")
+                << textTurn("Fixed!")
+                << textTurn("I cannot fix it.");
+            QSignalSpy finished(&agent, &ISCADAssistantAgent::requestFinished);
+            QSignalSpy reminders(&agent, &ISCADAssistantAgent::reminderSent);
+            agent.sendUserMessage("change it");
+            QVERIFY(finished.wait(2000));
+            QCOMPARE(finished[0][0].toString(), QString("end_turn"));
+            QCOMPARE(reminders.size(), 3);
+            QCOMPARE(reminders[0][0].toString(), QString("autorebuild"));
+            QVERIFY(reminders[0][1].toString().contains("unknown command Boxx"));
+            QCOMPARE(reminders[1][0].toString(), QString("autorebuild"));
+            QCOMPARE(reminders[2][0].toString(), QString("rebuild"));
+            QCOMPARE(host.rebuildCount, 2);
+            QVERIFY(be->responses.isEmpty());
+            checkHistoryConsistency(agent.history());
+        }
+
+        // the model only rebuilt the user's broken script and stops
+        {
+            FakeHost host;
+            host.script="b: Boxx(O, EX, EY, EZ);\n";
+            ISCADAssistantAgent agent(&host);
+            auto* be=new FakeBackend;
+            agent.setBackend(be);
+            be->responses
+                << toolTurn({{"rebuild", QJsonObject()}})
+                << textTurn("There is an error.")
+                << toolTurn({{"edit_script", QJsonObject{{"old_string","Boxx"},{"new_string","Box"}}},
+                             {"rebuild", QJsonObject()},
+                             {"inspect_feature", QJsonObject{{"name","b"}}}})
+                << textTurn("Fixed.");
+            QSignalSpy finished(&agent, &ISCADAssistantAgent::requestFinished);
+            QSignalSpy reminders(&agent, &ISCADAssistantAgent::reminderSent);
+            agent.sendUserMessage("fix it");
+            QVERIFY(finished.wait(2000));
+            QCOMPARE(reminders.size(), 1);
+            QCOMPARE(reminders[0][0].toString(), QString("rebuild"));
+            QCOMPARE(host.script, QString("b: Box(O, EX, EY, EZ);\n"));
+        }
+
+        // questions without changes need no reminders; reminders can be disabled
+        {
+            FakeHost host;
+            host.script="b: Box(O, EX, EY, EZ);\n";
+            ISCADAssistantAgent agent(&host);
+            auto* be=new FakeBackend;
+            agent.setBackend(be);
+            be->responses
+                << toolTurn({{"inspect_feature", QJsonObject{{"name","b"}}}})
+                << textTurn("The volume is 10 mm3.");
+            QSignalSpy finished(&agent, &ISCADAssistantAgent::requestFinished);
+            QSignalSpy reminders(&agent, &ISCADAssistantAgent::reminderSent);
+            agent.sendUserMessage("volume?");
+            QVERIFY(finished.wait(2000));
+            QCOMPARE(reminders.size(), 0);
+
+            agent.setRemindersEnabled(false);
+            be->responses << textTurn("Like this:\n```\nb: Box(O, 2*EX, EY, EZ);\n```");
+            agent.sendUserMessage("make it longer");
+            QVERIFY(finished.wait(2000));
+            QCOMPARE(finished.size(), 2);
+            QCOMPARE(reminders.size(), 0);
+        }
+    }
+
+
     void openaiTextToolCallFallback()
     {
         QByteArray s=sseData({
@@ -1180,6 +1377,82 @@ private Q_SLOTS:
         auto body3=QJsonDocument::fromJson(server2.requests[1].mid(server2.requests[1].indexOf("\r\n\r\n")+4)).object();
         QVERIFY(body3.contains("tools"));
         QVERIFY(!done2[0][0].value<TurnResult>().alternativeRequest);
+        // gpt-oss on Ollama: reasoning text in the tool call arguments -> the call is recovered
+        // from the error message, without another request
+        FakeHttpServer server3;
+        QVERIFY(server3.listen(QHostAddress::LocalHost));
+        QJsonObject eo{{"error", QJsonObject{{"type","api_error"}, {"message",
+            "error parsing tool call: raw='We should check. Volume 200*100*10 - 4*pi*36*10 = 195476. "
+            "Let's run inspect.{\"name\":\"plate\",\"expected_volume\":195476,\"expected_bbox_size\":[200,100,10]}', "
+            "err=invalid character 'W' looking for beginning of value"}}}};
+        QByteArray err3=QJsonDocument(eo).toJson(QJsonDocument::Compact);
+        server3.responses
+            << QByteArray("HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: ")
+               +QByteArray::number(err3.size())+"\r\n\r\n"+err3;
+        cfg.baseUrl=QUrl(QString("http://127.0.0.1:%1/v1").arg(server3.serverPort()));
+        OpenAICompatBackend be3(cfg);
+        QSignalSpy done3(&be3, &LLMBackend::turnFinished);
+        QSignalSpy failed3(&be3, &LLMBackend::turnFailed);
+        be3.sendTurn("SYS", {u}, ISCADAssistantAgent::toolDefinitions());
+        QVERIFY(done3.wait(10000));
+        QCOMPARE(failed3.size(), 0);
+        QCOMPARE(server3.requests.size(), 1);
+        auto r3=done3[0][0].value<TurnResult>();
+        QCOMPARE(r3.stopReason, QString("tool_use"));
+        QCOMPARE(r3.message.toolCalls.size(), 1);
+        QCOMPARE(r3.message.toolCalls[0].name, QString("inspect_feature"));
+        QCOMPARE(r3.message.toolCalls[0].input.value("expected_volume").toDouble(), 195476.);
+    }
+
+
+    void streamEndedRetried()
+    {
+        // the first response stream breaks off (no finish_reason, no [DONE]): the request is sent again
+        FakeHttpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.responses
+            << sseResponse(sseData({
+                   "{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"partial\"},\"finish_reason\":null}]}" }))
+            << sseResponse(sseData({
+                   "{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"complete\"},\"finish_reason\":\"stop\"}]}",
+                   "[DONE]" }));
+        OpenAICompatConfig cfg;
+        cfg.baseUrl=QUrl(QString("http://127.0.0.1:%1/v1").arg(server.serverPort()));
+        cfg.model="m";
+        OpenAICompatBackend be(cfg);
+        QSignalSpy done(&be, &LLMBackend::turnFinished);
+        QSignalSpy failed(&be, &LLMBackend::turnFailed);
+        ChatMessage u; u.role=ChatMessage::User; u.text="hi";
+        be.sendTurn("SYS", {u}, {});
+        QVERIFY(done.wait(15000));
+        QCOMPARE(failed.size(), 0);
+        QCOMPARE(server.requests.size(), 2);
+        QCOMPARE(done[0][0].value<TurnResult>().message.text, QString("complete"));
+    }
+
+
+    void recoverToolCall()
+    {
+        auto tools=ISCADAssistantAgent::toolDefinitions();
+        auto body=[](const QString& raw)
+        {
+            QJsonObject eo{{"error", QJsonObject{{"message",
+                "error parsing tool call: raw='"+raw+"', err=invalid character"}}}};
+            return QJsonDocument(eo).toJson();
+        };
+        TextToolCall c;
+        QVERIFY(recoverToolCallFromError(body("Write it.{\"content\":\"a = {1};\"}"), tools, c));
+        QCOMPARE(c.name, QString("write_script"));
+        QCOMPARE(c.input.value("content").toString(), QString("a = {1};"));
+        QVERIFY(recoverToolCallFromError(body("x {\"old_string\":\"a\",\"new_string\":\"b\"}"), tools, c));
+        QCOMPARE(c.name, QString("edit_script"));
+        // ambiguous: name only (inspect_feature, command_help, read_library_model)
+        QVERIFY(!recoverToolCallFromError(body("x {\"name\":\"plate\"}"), tools, c));
+        // empty arguments, unknown parameter, no JSON at the end, other errors
+        QVERIFY(!recoverToolCallFromError(body("x {}"), tools, c));
+        QVERIFY(!recoverToolCallFromError(body("x {\"foo\":1}"), tools, c));
+        QVERIFY(!recoverToolCallFromError(body("{\"content\":\"a\"} and more text"), tools, c));
+        QVERIFY(!recoverToolCallFromError(QByteArray("{\"error\":{\"message\":\"XML syntax error\"}}"), tools, c));
     }
 
 
@@ -1404,6 +1677,7 @@ private Q_SLOTS:
         FakeHost host;
         host.script="L=1;\n";
         ISCADAssistantAgent agent(&host);
+        agent.setRemindersEnabled(false);
         agent.setSystemPrompt("SYS");
         agent.setBackend(new OpenAICompatBackend(cfg));
 
@@ -1452,7 +1726,45 @@ private Q_SLOTS:
         QVERIFY(res.last().content.contains("size [1, 2, 5]"));
         QVERIFY(res.last().content.contains("Scalars (b$<name>): L1=1"));
 
+        // comparison with expected values
+        tc.input={{"name","b"}, {"expected_volume", 10.02}, {"expected_bbox_size", QJsonArray{1, 2, 6}},
+                  {"expected_n_solids", 1}};
+        agent.executeTool(tc, collect);
+        QVERIFY(!res.last().isError);
+        QVERIFY(res.last().content.contains("- volume: 10, expected 10.02, -0.2 % -> OK"));
+        QVERIFY(res.last().content.contains("- bounding box size y: 2, expected 2"));
+        QVERIFY(res.last().content.contains("- bounding box size z: 5, expected 6, -16.7 % -> DIFFERENT"));
+        QVERIFY(res.last().content.contains("- number of solids: 1, expected 1"));
+        QVERIFY(res.last().content.contains("Some values differ"));
+        tc.input={{"name","b"}, {"expected_bbox_min", QJsonArray{0, 0, 0}}};
+        agent.executeTool(tc, collect);
+        QVERIFY(res.last().content.contains("All checked values match."));
+        tc.input={{"name","b"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(!res.last().content.contains("Comparison"));
+        // 0 is a placeholder for unknown values
+        tc.input={{"name","b"}, {"expected_volume", 0}, {"expected_n_solids", 0}};
+        agent.executeTool(tc, collect);
+        QVERIFY(!res.last().content.contains("Comparison"));
+
         tc.input={{"name","x"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(res.last().isError);
+
+        // selection preview
+        tc.name="test_selection";
+        tc.input={{"feature","b"}, {"entity","edges"}, {"rule","'isLine'"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(!res.last().isError);
+        QCOMPARE(host.lastRule, QString("isLine")); // quotes removed
+        QVERIFY(res.last().content.contains("b?edges('isLine') selects 2 of 12 edges."));
+        QVERIFY(res.last().content.contains("#1 line, center [0, 0, 2.5], length 5, direction [0, 0, 1]"));
+        QVERIFY(res.last().content.contains("#7 circle, center [1, 1, 0], length 6.28, radius 1, axis [0, 0, 1]"));
+        tc.input={{"feature","b"}, {"entity","faces"}, {"rule","bad"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(res.last().isError);
+        QVERIFY(res.last().content.contains("parsing of filtering expression"));
+        tc.input={{"feature","b"}, {"entity","solids"}};
         agent.executeTool(tc, collect);
         QVERIFY(res.last().isError);
 
@@ -1667,6 +1979,7 @@ private Q_SLOTS:
             return h;
         };
         EvalRunner::Config cfg;
+        cfg.reminders=false; // the scripted responses do not check their results
         cfg.systemPrompt="SYS";
         cfg.disabledTools=QStringList{"view_model"};
         cfg.timeoutSeconds=10;

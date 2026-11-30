@@ -2,6 +2,7 @@
 #include "openfoam/paraview.h"
 #include "base/cppextensions.h"
 #include "base/externalprograms.h"
+#include "base/installationenvironment.h"
 #include <boost/filesystem/operations.hpp>
 
 namespace insight
@@ -190,10 +191,11 @@ Paraview::Paraview(
 
     if (batch)
     {
+        ensureInstallationEnvironment(); // PATH for pvbatch
         process_=std::make_unique<boost::process::child>(
                     boost::process::search_path("pvbatch"),
                     boost::process::args({
-                       "--use-offscreen-rendering",
+                       "--force-offscreen-rendering",
                        loadScript_->path().string()
                                          })
                     );

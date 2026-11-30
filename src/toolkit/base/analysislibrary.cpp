@@ -7,6 +7,10 @@
 #include "toolkit_export.h"
 
 #include <dlfcn.h>
+#ifndef WIN32
+#include <link.h> // dlinfo, link_map
+#endif
+#include <set>
 
 
 
@@ -115,6 +119,8 @@ void AnalysisLibraryLoader::loadConfiguredModules()
   {
       CurrentExceptionContext ex("checking path "+p.string());
 
+      searchedModuleDirectories_.push_back(p / "modules.d");
+
       if ( exists(p) && is_directory ( p ) )
       {
           path userconfigdir ( p );
@@ -137,29 +143,38 @@ void AnalysisLibraryLoader::loadConfiguredModules()
 
                               std::string label=itr->path().filename().stem().string();
 
-                              if (moduleFilter.empty() || moduleFilter.count(label))
+                              bool filtered = !(moduleFilter.empty() || moduleFilter.count(label));
+
+                              std::ifstream f ( itr->path().string() );
+
+                              std::string line;
+                              while (getline(f, line))
                               {
-                                  std::ifstream f ( itr->path().string() );
+                                  istringstream is(line);
 
-                                  std::string line;
-                                  while (getline(f, line))
+                                  std::string type;
+                                  is>>type;
+
+                                  if ( ( (type=="library") && (it==AnalysisLibrary) )
+                                      || ( (type=="guilibrary")  && (it==AnalysisVisualizationLibrary) ) )
                                   {
-                                      istringstream is(line);
+                                      path location;
+                                      is>>location;
 
-                                      std::string type;
-                                      is>>type;
+                                      LibraryLoadInfo info;
+                                      info.module=label;
+                                      info.configFile=itr->path();
 
-                                      if ( (type=="library") && (it==AnalysisLibrary) )
+                                      if (filtered)
                                       {
-                                          path location;
-                                          is>>location;
-                                          addLibrary(location);
+                                          info.library=location;
+                                          info.status=LibraryLoadInfo::Filtered;
+                                          info.message="not in INSIGHT_FILTERMODULES";
+                                          libraryLoadInfo_.push_back(info);
                                       }
-                                      else if ( (type=="guilibrary")  && (it==AnalysisVisualizationLibrary) )
+                                      else
                                       {
-                                          path location;
-                                          is>>location;
-                                          addLibrary(location);
+                                          addLibrary(location, info);
                                       }
                                   }
                               }
@@ -188,6 +203,32 @@ AnalysisLibraryLoader::~AnalysisLibraryLoader()
 
 void AnalysisLibraryLoader::addLibrary(const boost::filesystem::path& location)
 {
+  addLibrary(location, LibraryLoadInfo());
+}
+
+
+
+
+const std::vector<AnalysisLibraryLoader::LibraryLoadInfo>&
+AnalysisLibraryLoader::libraryLoadInfo() const
+{
+  return libraryLoadInfo_;
+}
+
+
+
+
+const std::vector<boost::filesystem::path>&
+AnalysisLibraryLoader::searchedModuleDirectories() const
+{
+  return searchedModuleDirectories_;
+}
+
+
+
+
+void AnalysisLibraryLoader::addLibrary(const boost::filesystem::path& location, LibraryLoadInfo info)
+{
   CurrentExceptionContext ex("loading library "+location.string());
 
   boost::filesystem::path libFile = location;
@@ -201,22 +242,54 @@ void AnalysisLibraryLoader::addLibrary(const boost::filesystem::path& location)
     dbg()<<libFile<<std::endl;
   }
 
+  info.library=libFile;
+
+  // analysis types are registered by static initialization during loading:
+  // the difference of the tables tells, what the library provides
+  auto tocBefore = Analysis::analyses().ToC();
+  std::set<std::string> before(tocBefore.begin(), tocBefore.end());
+
 #ifdef WIN32
   HMODULE lib = LoadLibraryA(libFile.string().c_str());
   if (!lib)
   {
     std::cerr<<"Could not load module library "<<libFile<< std::endl;
+    info.status=LibraryLoadInfo::Failed;
+    info.message="LoadLibrary failed";
+  }
+  else
+  {
+    info.status=LibraryLoadInfo::Loaded;
   }
 #else
     void *handle = dlopen ( libFile.c_str(), RTLD_LAZY|RTLD_GLOBAL|RTLD_NODELETE );
     if ( !handle )
     {
-        std::cerr<<"Could not load module library "<<libFile<<"!\nReason: " << dlerror() << std::endl;
+        const char* err = dlerror();
+        std::string reason( err ? err : "unknown" );
+        std::cerr<<"Could not load module library "<<libFile<<"!\nReason: " << reason << std::endl;
+        info.status=LibraryLoadInfo::Failed;
+        info.message=reason;
     } else
     {
         handles_.push_back ( handle );
+        info.status=LibraryLoadInfo::Loaded;
+
+        // the file, which was actually loaded (relative names are searched by the loader)
+        struct link_map* lm = nullptr;
+        if ( dlinfo(handle, RTLD_DI_LINKMAP, &lm)==0 && lm && lm->l_name && lm->l_name[0] )
+        {
+            info.library = boost::filesystem::path(lm->l_name);
+        }
     }
 #endif
+
+  for (const auto& a: Analysis::analyses().ToC())
+  {
+    if (!before.count(a)) info.analyses.push_back(a);
+  }
+
+  libraryLoadInfo_.push_back(info);
 }
 
 

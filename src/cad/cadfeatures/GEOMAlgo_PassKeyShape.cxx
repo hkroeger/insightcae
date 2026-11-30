@@ -28,7 +28,7 @@
 #include "GEOMAlgo_PassKeyShape.hxx"
 
 #include <TopTools_ListOfShape.hxx>
-#include <TopTools_ListIteratorOfListOfShape.hxx>
+#include <TopTools_ListOfShape.hxx>
 
 
 static
@@ -94,7 +94,7 @@ static
   Clear();
   myNbIds=1;
   myMap.Add(aS1);
-  aHC=aS1.HashCode(myUpper);
+  aHC=Standard_Integer(std::hash<TopoDS_Shape>{}(aS1) % myUpper) + 1;
   mySum=NormalizedId(aHC, myNbIds);
 }
 //=======================================================================
@@ -160,7 +160,7 @@ static
   myNbIds=myMap.Extent();
   for(i=1; i<=myNbIds; ++i) {
     const TopoDS_Shape& aS=myMap(i);
-    aId=aS.HashCode(myUpper);
+    aId=Standard_Integer(std::hash<TopoDS_Shape>{}(aS) % myUpper) + 1;
     aIdN=NormalizedId(aId, myNbIds);
     mySum+=aIdN;
   }
@@ -199,9 +199,9 @@ static
 //function : HashCode
 //purpose  :
 //=======================================================================
-  Standard_Integer GEOMAlgo_PassKeyShape::HashCode(const Standard_Integer aUpper) const
+  std::size_t GEOMAlgo_PassKeyShape::HashCode() const
 {
-  return ::HashCode(mySum, aUpper);
+  return std::hash<Standard_Integer>{}(mySum);
 }
 //=======================================================================
 //function : Dump

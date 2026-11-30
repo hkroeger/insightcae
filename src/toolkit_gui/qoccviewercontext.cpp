@@ -65,17 +65,17 @@ QoccViewerContext::~QoccViewerContext()
 {
 }
 
-Handle_V3d_Viewer& QoccViewerContext::getViewer()  
+Handle(V3d_Viewer)& QoccViewerContext::getViewer()  
 { 
   return myViewer; 
 }
 
-Handle_AIS_InteractiveContext& QoccViewerContext::getContext() 
+Handle(AIS_InteractiveContext)& QoccViewerContext::getContext() 
 { 
   return myContext; 
 }
 
-Handle_V3d_Viewer QoccViewerContext::createViewer
+Handle(V3d_Viewer) QoccViewerContext::createViewer
 (
  const Standard_CString aDisplay,
  const Standard_ExtString aName,
@@ -95,7 +95,7 @@ Handle_V3d_Viewer QoccViewerContext::createViewer
     displayConnection = new Aspect_DisplayConnection(OSD_Environment ("DISPLAY").Value());
     aGraphicDriver = new OpenGl_GraphicDriver( displayConnection );
   }
-//   Handle_OpenGl_GraphicDriver::DownCast(defaultdevice)->ChangeOptions().ffpEnable=false; // fix to make clip planes work
+//   Handle(OpenGl_GraphicDriver)::DownCast(defaultdevice)->ChangeOptions().ffpEnable=false; // fix to make clip planes work
 #else
   aGraphicDriver = new OpenGl_GraphicDriver(getenv(aDisplay));
 #endif
@@ -108,7 +108,7 @@ Handle_V3d_Viewer QoccViewerContext::createViewer
 //    }
 #endif
 
-  Handle_V3d_Viewer viewer=
+  Handle(V3d_Viewer) viewer=
 //#if (OCC_VERSION_MAJOR>=7)
 //      new V3d_Viewer
 //          (
@@ -137,7 +137,7 @@ Handle_V3d_Viewer QoccViewerContext::createViewer
       aGraphicDriver = new Graphic3d_WNTGraphicDevice();
     }
 
-  Handle_V3d_Viewer viewer=
+  Handle(V3d_Viewer) viewer=
   /*return*/ new V3d_Viewer
     (	
      aGraphicDriver,

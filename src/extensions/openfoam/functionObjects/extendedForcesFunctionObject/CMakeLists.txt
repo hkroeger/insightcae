@@ -22,6 +22,9 @@ set(LIBS
 set(OFesi2112_OF_LIBS
   compressibleTwoPhaseSystem
 )
+# not for OFesi2506 and newer: libfieldFunctionObjects pulls in
+# libreactingMultiphaseSystem there, which clashes with compressibleTwoPhaseSystem
+# (duplicate diameterModel). The phase turbulence is looked up generically instead.
 
 setup_lib_target_OF(${PRJ} "${SRC}"
     "${OF_INCLUDE_DIRS}" "${OF_LIBS}"

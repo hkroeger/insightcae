@@ -23,10 +23,10 @@ target_enable_qt(isofCaseBuilder)
 target_link_libraries(isofCaseBuilder
  toolkit_gui
  taskspoolermonitor
- Qt5::Widgets
+ Qt6::Widgets
  Boost::program_options
 )
-linkToolkitVtk(isofCaseBuilder Onscreen)
+target_link_libraries(isofCaseBuilder toolkit)
 target_include_directories(isofCaseBuilder
   PUBLIC ${QT_INCLUDES}
   PUBLIC ${CMAKE_CURRENT_BINARY_DIR}

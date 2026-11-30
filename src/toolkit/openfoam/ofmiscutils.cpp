@@ -152,7 +152,7 @@ void mergeMeshes(const OpenFOAMCase& targetcase, const boost::filesystem::path& 
       target, "mergeMeshes", 
       {
        ".", ".",
-       src.parent_path().string(), basename(src),
+       src.parent_path().string(), src.stem().string(),
        "-noFunctionObjects"
       }
     );
@@ -355,12 +355,12 @@ void runPotentialFoam
   path fvOpt(boost::filesystem::absolute(location)/"system"/"fvOptions");
   path fvOptBackup(fvOpt); fvOptBackup.replace_extension(".potf");
   
-  if (exists(control)) copy_file(control, controlBackup, copy_option::overwrite_if_exists);
-  if (exists(fvSol)) copy_file(fvSol, fvSolBackup, copy_option::overwrite_if_exists);
-  if (exists(fvSch)) copy_file(fvSch, fvSchBackup, copy_option::overwrite_if_exists);
+  if (exists(control)) copy_file(control, controlBackup, copy_options::overwrite_existing);
+  if (exists(fvSol)) copy_file(fvSol, fvSolBackup, copy_options::overwrite_existing);
+  if (exists(fvSch)) copy_file(fvSch, fvSchBackup, copy_options::overwrite_existing);
   if (exists(fvOpt)) 
   {
-   copy_file(fvOpt, fvOptBackup, copy_option::overwrite_if_exists);
+   copy_file(fvOpt, fvOptBackup, copy_options::overwrite_existing);
    remove(fvOpt);
   }
   
@@ -443,17 +443,17 @@ void runPotentialFoam
   // then write to file
   {
     std::ofstream f(control.c_str());
-    writeOpenFOAMDict(f, controlDict, boost::filesystem::basename(control));
+    writeOpenFOAMDict(f, controlDict, boost::filesystem::path(control).stem().string());
     f.close();
   }
   {
     std::ofstream f(fvSol.c_str());
-    writeOpenFOAMDict(f, fvSolution, boost::filesystem::basename(fvSol));
+    writeOpenFOAMDict(f, fvSolution, boost::filesystem::path(fvSol).stem().string());
     f.close();
   }
   {
     std::ofstream f(fvSch.c_str());
-    writeOpenFOAMDict(f, fvSchemes, boost::filesystem::basename(fvSch));
+    writeOpenFOAMDict(f, fvSchemes, boost::filesystem::path(fvSch).stem().string());
     f.close();
   }
   
@@ -462,10 +462,10 @@ void runPotentialFoam
   cm.runSolver(location, analyzer, "potentialFoam", np,
              {"-noFunctionObjects"} );
 
-  if (exists(controlBackup)) copy_file(controlBackup, control, copy_option::overwrite_if_exists);
-  if (exists(fvSolBackup)) copy_file(fvSolBackup, fvSol, copy_option::overwrite_if_exists);
-  if (exists(fvSchBackup)) copy_file(fvSchBackup, fvSch, copy_option::overwrite_if_exists);
-  if (exists(fvOptBackup)) copy_file(fvOptBackup, fvOpt, copy_option::overwrite_if_exists);
+  if (exists(controlBackup)) copy_file(controlBackup, control, copy_options::overwrite_existing);
+  if (exists(fvSolBackup)) copy_file(fvSolBackup, fvSol, copy_options::overwrite_existing);
+  if (exists(fvSchBackup)) copy_file(fvSchBackup, fvSch, copy_options::overwrite_existing);
+  if (exists(fvOptBackup)) copy_file(fvOptBackup, fvOpt, copy_options::overwrite_existing);
   
 }
 
@@ -827,7 +827,7 @@ std::vector<boost::filesystem::path> searchOFCasesBelow(const boost::filesystem:
   find_files(basepath, "controlDict", cds);
   for (const boost::filesystem::path& cd: cds)
   {
-    if ( boost::filesystem::basename(cd.parent_path()) == "system" )
+    if ( boost::filesystem::path(cd.parent_path()).stem().string() == "system" )
     {
       cases.push_back( cd.parent_path().parent_path() );
     }

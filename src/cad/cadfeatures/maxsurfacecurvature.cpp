@@ -6,9 +6,7 @@
 #include <boost/spirit/include/qi.hpp>
 #include "base/translations.h"
 
-#include "Geom2d_BSplineCurve.hxx"
-#include "Geom2dAPI_Interpolate.hxx"
-#include "TColgp_HArray1OfPnt2d.hxx"
+#include "maxcurvatureridge.h"
 
 namespace qi = boost::spirit::qi;
 namespace repo = boost::spirit::repository;
@@ -33,6 +31,7 @@ size_t MaxSurfaceCurvature::calcHash() const
   ParameterListHash h;
   h+=this->type();
   h+=*faces_;
+  if (startPoint_) h+=*startPoint_;
   return h.getHash();
 }
 
@@ -41,283 +40,59 @@ size_t MaxSurfaceCurvature::calcHash() const
 
 void MaxSurfaceCurvature::build()
 {
-
-  class Obj : public ObjectiveND
-  {
-  public:
-    Handle_Geom_Surface surf;
-    mutable GeomLProp_SLProps props;
-    double u1, u2, v1, v2;
-
-    Obj(const TopoDS_Face& f)
-    : surf(BRep_Tool::Surface(f)),
-      props(surf, 2, 1e-2)
-    {
-      BRepTools::UVBounds ( f, u1, u2, v1, v2 );
-      //surf->Bounds(u1, u2, v1, v2);
-      cout<<"u1,...="<<u1<<", "<<u2<<", "<<v1<<", "<<v2<<endl;
-    }
-
-    gp_XY uv(const arma::mat& x) const
-    {
-      double u=std::min(u2, std::max(u1, u1+(u2-u1)*x(0)));
-      double v=std::min(v2, std::max(v1, v1+(v2-v1)*x(1)));
-      return gp_XY(u, v);
-    }
-
-    double maxCurvMag() const
-    {
-      return std::max(fabs(props.MaxCurvature()), fabs(props.MinCurvature()));
-    }
-
-    gp_Dir maxCurvDir() const
-    {
-      gp_Dir maxc, minc;
-      props.CurvatureDirections(maxc, minc);
-      if ( fabs(props.MaxCurvature()) > fabs(props.MinCurvature()) )
-      {
-        return maxc;
-      }
-      else
-      {
-        return minc;
-      }
-    }
-
-    virtual double operator()(const arma::mat& x) const
-    {
-      auto p = uv(x);
-      props.SetParameters(p.X(), p.Y());
-      double C=maxCurvMag();
-      cout<<"uv="<<p.X()<<" "<<p.Y()<<", C="<<C<<endl;
-      return -C;
-    }
-
-    virtual int numP() const { return 2; }
-
-  };
-
-  // minimize lateral
-  class Obj2 : public Obj
-  {
-  public:
-    gp_XY a,b;
-
-    Obj2(const TopoDS_Face& f, gp_XY uv_start, gp_XY uv_dir)
-      : Obj(f), a(uv_dir), b(uv_start)
-    {
-      maxiter=100;
-    }
-
-    gp_XY curuv(const arma::mat& t) const
-    {
-      gp_XY uv=a*t(0)+b;
-      double u=std::min(u2, std::max(u1, uv.X()));
-      double v=std::min(v2, std::max(v1, uv.Y()));
-      return gp_XY(u, v);
-    }
-
-    virtual double operator()(const arma::mat& x) const
-    {
-      gp_XY uv = curuv(x);
-      props.SetParameters(uv.X(), uv.Y());
-      double C=maxCurvMag();
-      cout<<"t="<<x(0)<<", uv="<<uv.X()<<" "<<uv.Y()<<", C="<<C<<endl;
-      return -C;
-    }
-
-    virtual int numP() const { return 1; }
-  };
-
-
-
-
-
   BRep_Builder bb;
   TopoDS_Compound res;
   bb.MakeCompound ( res );
+
+  std::unique_ptr<gp_Pnt> seed;
+  if (startPoint_)
+    seed.reset(new gp_Pnt(to_Pnt(startPoint_->value())));
 
   for (const auto f_i: faces_->data())
   {
     TopoDS_Face f = faces_->model()->face(f_i);
 
-    // search for global max. curvature first => uv0
-    Obj obj(f);
-    double delta_uv_max=std::max(obj.u2-obj.u1, obj.v2-obj.v1);
-    arma::mat x0, steps;
-    x0 = { 0.5, 0.5};
-    steps = {0.25, 0.25};
-    arma::mat x = nonlinearMinimizeND(obj, x0, 1e-3, steps);
-    gp_XY uv0=obj.uv(x);
-    double global_max_curv=obj(x);
+    auto r = traceMaxCurvatureRidge(f, seed.get());
 
-    std::vector<gp_XY> pts;
-
-    const double itermax=10000;
-    const double pdist=1e-2*delta_uv_max;
-
-    for (double dir: {1., -1.})
+    if (!r.ok())
     {
-      gp_XY uv=uv0;
-      cout<<"uv="<<uv.X()<<", "<<uv.Y()<<endl;
-      int iter=0;
-      while ( (uv.X()-obj.u1>pdist)&&(obj.u2-uv.X()>pdist) && (uv.Y()-obj.v1>pdist)&&(obj.v2-uv.Y()>pdist) && (iter<itermax) )
-      {
-        iter++;
-
-        gp_XY uv_last=uv;
-
-        if (dir>0)
-          pts.push_back(uv);
-        else if (iter>1)
-          pts.insert(pts.begin(), uv);
-
-        obj.props.SetParameters(uv.X(), uv.Y());
-//        gp_Dir maxc, minc, minc_uv;
-        gp_Vec d1u=obj.props.D1U();
-        gp_Vec d1v=obj.props.D1V();
-        d1u.Normalize();
-        d1v.Normalize();
-
-        gp_Dir maxc, minc;
-        obj.props.CurvatureDirections(maxc, minc);
-//        cout<<"maxc=["<<maxc.X()<<","<<maxc.Y()<<","<<maxc.Z()<<"]"<<endl;
-//        cout<<"minc=["<<minc.X()<<","<<minc.Y()<<","<<minc.Z()<<"]"<<endl;
-
-        gp_Dir cd=maxc; //obj.maxCurvDir();
-        bool retry=false, stop=false;
-
-        int pass=0;
-        double cur_curv;
-        do {
-          cout<<"try "<<pass<<endl;
-          gp_XY duv(
-                cd.XYZ().Dot(d1u.XYZ()),
-                cd.XYZ().Dot(d1v.XYZ())
-                );
-          duv.Normalize();
-
-          uv += duv*dir * 1e-2*delta_uv_max;
-
-          Obj2 obj2( f, uv, duv );
-
-          cout<<"uv="<<uv.X()<<", "<<uv.Y()<<" => "<<flush;
-
-          arma::mat t0, steps;
-          t0 = { 0. };
-          steps = { 1e-3*delta_uv_max };
-          arma::mat t = nonlinearMinimizeND(obj2, t0, 1e-6, steps);
-          uv=obj2.curuv(t);
-
-          cout<<"uv="<<uv.X()<<", "<<uv.Y()<<endl;
-
-          cur_curv = obj2(t);
-
-
-          // no progress
-          if (uv.Subtracted(uv_last).Modulus()<1e-8)
-          {
-            if (pass==0)
-            {
-              cd=minc;
-              retry=true;
-            }
-            else
-            {
-              retry=false;
-              stop=true;
-            }
-          }
-
-          pass++;
-
-        } while (retry && (pass<2));
-
-        if (stop) break;
-
-        // hit region with no curvature
-        if ( fabs(cur_curv)/fabs(global_max_curv) < 0.05 )
-          break;
-
-      }
+      throw insight::Exception(
+            _("MaxSurfaceCurvature: could not trace a curvature ridge on face %d: %s"),
+            int(f_i), r.error.c_str() );
     }
 
-  //  TopoDS_Compound res;
-  //  BRep_Builder bb;
-  //  bb.MakeCompound ( res );
-  //  std::ofstream dbg("uv.txt");
-  //  for (size_t i=0; i<pts.size(); i++)
-  //  {
-  //    dbg<<pts[i].X()<<" "<<pts[i].Y()<<endl;
-  //    bb.Add(res, BRepBuilderAPI_MakeVertex(obj.surf->Value(pts[i].X(), pts[i].Y())));
-  //  }
-  //  setShape(res);
+    insight::dbg()
+        << "MaxSurfaceCurvature: face "<<f_i
+        << ": traced "<<r.uv.size()<<" points from uv=("
+        << r.uvStart.X()<<", "<<r.uvStart.Y()<<"), max. curvature "<<r.startCurvature
+        << ", stopped: \""<<r.stopReason[0]<<"\" / \""<<r.stopReason[1]<<"\""
+        << std::endl;
 
-//    int erased=0;
-//    for (size_t i=0; i<pts.size()-1; i++)
-//    {
-//      if ( pts[i].Subtracted(pts[i+1]).Modulus() < 1e-8 )
-//      {
-//        pts.erase( pts.begin()+ int(i+1) );
-//        erased++;
-//      }
-//    }
-//    cout << "erased "<<erased<<" duplicates"<<endl;
-
-    if (pts.size()>1)
+    TopoDS_Edge ec = makeEdgeOnFace(f, r.uv);
+    if (ec.IsNull())
     {
-      insight::dbg()<<"Performing interpolation over "<<pts.size()<<" points"<<endl;
-
-      Handle_TColgp_HArray1OfPnt2d pts2(new TColgp_HArray1OfPnt2d(1, pts.size()));
-      for (size_t i=0; i<pts.size(); i++) pts2->SetValue(i+1, pts[i]);
-      Geom2dAPI_Interpolate ip(pts2, false, 1e-3);
-      ip.Perform();
-      if (!ip.IsDone())
-      {
-        throw insight::Exception(_("Building 2D spline failed!"));
-      }
-
-//      cout<<"edge"<<endl;
-      TopoDS_Edge ec = BRepBuilderAPI_MakeEdge(ip.Curve(), obj.surf).Edge();
-      BRepLib::BuildCurve3d(ec);
-    //  Handle_Geom_Curve crv;
-    //  setShape(BRepBuilderAPI_MakeEdge(crv));
-
-//      cout<<"done"<<endl;
-
-      bb.Add(res, ec);
+      throw insight::Exception(
+            _("MaxSurfaceCurvature: building the curve on face %d failed!"), int(f_i));
     }
-    else
-    {
-      insight::dbg()<<"not a sufficient number of points for interpolation (only "<<pts.size()<<")"<<endl;
-    }
+
+    bb.Add(res, ec);
   }
 
   setShape(res);
-
 }
 
 
 
 MaxSurfaceCurvature::MaxSurfaceCurvature(
     const MaxSurfaceCurvature&o, TreeCloneMap& tcm)
-    : Feature(o, tcm), CL(faces_)
+    : Feature(o, tcm), CL(faces_), CL(startPoint_)
 {}
 
 
 
-MaxSurfaceCurvature::MaxSurfaceCurvature(FeatureSetPtr faces)
-: faces_(faces)
+MaxSurfaceCurvature::MaxSurfaceCurvature(FeatureSetPtr faces, VectorPtr startPoint)
+: faces_(faces), startPoint_(startPoint)
 {
-}
-
-
-
-
-
-MaxSurfaceCurvature::operator const TopoDS_Edge& () const
-{
-  return TopoDS::Edge(shape());
 }
 
 
@@ -330,10 +105,12 @@ void MaxSurfaceCurvature::insertrule(parser::ISCADParser& ruleset)
     "MaxSurfaceCurvature",
     std::make_shared<parser::ISCADParser::ModelstepRule>(
 
-    ( '(' > ruleset.r_faceFeaturesExpression > ')' )
+    ( '(' > ruleset.r_faceFeaturesExpression
+          > ( ( ',' > ruleset.r_vectorExpression ) | qi::attr(VectorPtr()) )
+          > ')' )
         [ qi::_val = phx::bind(
-                       &MaxSurfaceCurvature::create<FeatureSetPtr>,
-                       qi::_1) ]
+                       &MaxSurfaceCurvature::create<FeatureSetPtr, VectorPtr>,
+                       qi::_1, qi::_2) ]
 
     )
   );
@@ -349,9 +126,12 @@ FeatureCmdInfoList MaxSurfaceCurvature::ruleDocumentation()
         (
             "MaxSurfaceCurvature",
 
-            "( <faceSelection> )",
+            "( <faceSelection> [, <vector:startPoint>] )",
 
-          _("Computes the maximum curvature line on a surface originating from the point of maximum curvature in the selected faces. Returns a compound.")
+          _("Traces the ridge line of maximum curvature on each of the selected faces, e.g. the leading edge of an airfoil surface."
+            " The trace starts from the point of maximum curvature on the face or, if a start point is given, from the curvature ridge next to the projection of the start point onto the face."
+            " It follows the ridge in both directions until it reaches the face boundary or the curvature drops below 5% of the start value."
+            " Returns a compound with one edge per face.")
         )
     };
 }

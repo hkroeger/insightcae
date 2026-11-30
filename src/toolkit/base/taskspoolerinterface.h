@@ -3,8 +3,8 @@
 
 #include <boost/filesystem.hpp>
 #include "base/remoteserverlist.h"
-#include "boost/process.hpp"
-#include "boost/asio/io_service.hpp"
+#include "boost/process/v1.hpp"
+#include "boost/asio/io_context.hpp"
 
 
 namespace insight
@@ -17,7 +17,7 @@ class TaskSpoolerInterface
   boost::filesystem::path socket_;
   boost::process::environment env_;
 
-  std::shared_ptr<boost::asio::io_service> ios_;
+  std::shared_ptr<boost::asio::io_context> ios_;
   std::shared_ptr<boost::process::async_pipe> tail_cout_;
   std::shared_ptr<std::thread> ios_run_thread_;
   std::shared_ptr<boost::process::child> tail_c_;

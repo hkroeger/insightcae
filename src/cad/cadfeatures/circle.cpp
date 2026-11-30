@@ -61,7 +61,7 @@ size_t Circle::calcHash() const
 
 void Circle::build()
 {
-  Handle_Geom_Circle c =
+  Handle(Geom_Circle) c =
         GC_MakeCircle(
             to_Pnt(p0_->value()),
             to_Vec(n_->value()),
@@ -78,7 +78,7 @@ void Circle::build()
 
   if (d_)
   {
-      Handle_Geom_Circle ci =
+      Handle(Geom_Circle) ci =
           GC_MakeCircle(
               to_Pnt(p0_->value()),
               to_Vec(n_->value()),

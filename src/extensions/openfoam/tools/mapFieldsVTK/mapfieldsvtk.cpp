@@ -2,10 +2,15 @@
 #include "fvCFD.H"
 
 #include <limits>
+#pragma push_macro("Log")
+#undef Log // OpenFOAM macro clashes with vtkLogger::Log
+#include "vtkLogger.h"
 #include "vtkSmartPointer.h"
 #include "vtkGenericDataObjectReader.h"
 #include "vtkProbeFilter.h"
 #include "vtkIdTypeArray.h"
+#pragma pop_macro("Log")
+
 
 #include "uniof.h"
 #include "vtkconversion.h"

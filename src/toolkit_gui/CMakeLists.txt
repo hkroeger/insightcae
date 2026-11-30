@@ -1,22 +1,14 @@
 project(toolkit_gui)
 
 
-find_package(Qt5Charts CONFIG REQUIRED)
-find_package(Qt5Network CONFIG REQUIRED)
-find_package(Qt5Multimedia CONFIG REQUIRED)
-find_package(Qt5MultimediaWidgets CONFIG REQUIRED)
+find_package(Qt6 CONFIG REQUIRED COMPONENTS Widgets Charts Network Multimedia MultimediaWidgets OpenGLWidgets)
 find_package(OCC REQUIRED)
-find_package(VTK
-   COMPONENTS
-   vtkGUISupportQt vtkRenderingLabel
-   NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH
-   HINTS ${VTK_ONSCREEN_DIR}
-)
 
 
 
 add_library(toolkit_gui SHARED
     qtextensions.h qtextensions.cpp
+    qtboosttypetraits.h
     translations.cpp
 
     iqgroupingitemmodel.h iqgroupingitemmodel.cpp
@@ -154,6 +146,7 @@ add_library(toolkit_gui SHARED
        iqparameters/iqsubsetparameter.h iqparameters/iqsubsetparameter.cpp
        iqparameters/iqintparameter.cpp iqparameters/iqintparameter.h
        iqparameters/iqdoubleparameter.cpp iqparameters/iqdoubleparameter.h
+       iqparameters/iqsimpledimensionedparameter.cpp iqparameters/iqsimpledimensionedparameter.h
        iqparameters/iqvectorparameter.cpp iqparameters/iqvectorparameter.h
        iqparameters/iqstringparameter.cpp iqparameters/iqstringparameter.h
        iqparameters/iqboolparameter.cpp iqparameters/iqboolparameter.h
@@ -290,10 +283,9 @@ target_compile_definitions(toolkit_gui PRIVATE toolkit_gui_EXPORTS)
 
 target_link_libraries(toolkit_gui
  toolkit toolkit_cad insightcad toolkit_remote
- Qt5::Widgets Qt5::Charts Qt5::Network Qt5::Multimedia Qt5::MultimediaWidgets
+ Qt6::Widgets Qt6::Charts Qt6::Network Qt6::Multimedia Qt6::MultimediaWidgets Qt6::OpenGLWidgets
  ${OCC_GUI_LIBRARIES}
  ${DXFLIB_LIBRARIES}
- ${VTK_LIBRARIES}
 )
 
 target_include_directories(toolkit_gui

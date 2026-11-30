@@ -24,11 +24,11 @@
 #include "code_aster/casolveroutputanalyzer.h"
 #include "base/filewatcher.h"
 
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 
 #include <memory>
 #include <boost/asio.hpp>
-#include <boost/process/async.hpp>
+#include <boost/process/v1/async.hpp>
 
 using namespace std;
 using namespace boost;

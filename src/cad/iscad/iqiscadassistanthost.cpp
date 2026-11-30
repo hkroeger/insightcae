@@ -265,6 +265,21 @@ ISCADAssistantHost::SymbolTable IQISCADAssistantHost::symbols()
 }
 
 
+ISCADAssistantHost::SelectionInfo IQISCADAssistantHost::testSelection(
+    const QString& feature, const QString& entity, const QString& rule)
+{
+    QString error;
+    auto m=builtModel(error);
+    if (!m)
+    {
+        SelectionInfo s;
+        s.error=error;
+        return s;
+    }
+    return ISCADModelInspection::testSelection(*m, feature, entity, rule);
+}
+
+
 ISCADAssistantHost::FeatureProperties IQISCADAssistantHost::featureProperties(const QString& name)
 {
     QString error;

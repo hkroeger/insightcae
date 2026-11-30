@@ -15,10 +15,7 @@
 #   - FileResult, Video (never %include'd; FileResult is only reachable as
 #     Image's base class)
 #
-# Note: uses explicit "import ... as insight" + qualified access throughout,
-# not "from ... import *" - a chained "from Insight.toolkitOffscreen import *"
-# (which itself does "from Insight.toolkit import *") does not reliably expose
-# every SWIG-generated name to a second star-import.
+# Note: uses explicit "import ... as insight" + qualified access throughout.
 
 import sys
 import os
@@ -32,9 +29,9 @@ def _log(msg):
         f.write(msg + "\n")
 
 
-_log("=== top-level: before import Insight.toolkitOffscreen ===")
+_log("=== top-level: before import Insight.toolkit ===")
 try:
-    import Insight.toolkitOffscreen as insight
+    import Insight.toolkit as insight
     _log("=== top-level: import succeeded ===")
 except BaseException:
     _log("=== top-level: import FAILED ===\n" + traceback.format_exc())

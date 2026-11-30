@@ -263,7 +263,11 @@ std::pair<vector,vector> extendedRigidBodyMeshMotion::bodyMesh::calcForcesMoment
         bool logForces
 )
 {
+#if OF_VERSION>=060600
+    forcesFO().calcForcesMoments(); // compute first; may be required in additional forces
+#else
     forcesFO().calcForcesMoment(); // compute first; may be required in additional forces
+#endif
     Info << "hull force / moment = "<<forcesFO().forceEff()
          << " / " << forcesFO().momentEff() << endl;
 

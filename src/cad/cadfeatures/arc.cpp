@@ -103,9 +103,9 @@ bool Arc::isSingleOpenWire() const
 
 
 
-Handle_Geom_TrimmedCurve Arc::calcArc() const
+Handle(Geom_TrimmedCurve) Arc::calcArc() const
 {
-    Handle_Geom_TrimmedCurve crv;
+    Handle(Geom_TrimmedCurve) crv;
 
     auto n_r = [this](arma::mat n_times_r)
     {
@@ -176,7 +176,7 @@ void Arc::build()
   
   setShape(BRepBuilderAPI_MakeEdge(crv));
 
-  auto c = Handle_Geom_Circle::DownCast(crv->BasisCurve())->Circ();
+  auto c = Handle(Geom_Circle)::DownCast(crv->BasisCurve())->Circ();
 
   arma::mat ctr=vec3(c.Location());
 

@@ -94,18 +94,12 @@ void StructuredSurfaceMesh::build()
 
     for (const auto& p: patches_)
     {
-        Handle_Poly_Triangulation tri =
+        Handle(Poly_Triangulation) tri =
             new Poly_Triangulation( p.pts.size(), 2*p.nu*p.nv, Standard_False );
 
         for (size_t k=0; k<p.pts.size(); ++k)
         {
-            tri->
-#if OCC_VERSION_MAJOR<7
-                ChangeNodes().ChangeValue(k+1)
-#else
-                ChangeNode (k+1)
-#endif
-                = p.pts[k].Transformed(trsf_);
+            tri->SetNode( k+1, p.pts[k].Transformed(trsf_) );
         }
 
         auto node = [&](int i, int j) { return j*(p.nu+1)+i+1; };

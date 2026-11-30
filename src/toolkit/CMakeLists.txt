@@ -105,6 +105,7 @@ add_library(toolkit SHARED
     base/temporaryfile.cpp base/temporaryfile.h
     base/remotecommand.cpp base/remotecommand.h
     base/sharedpathlist.cpp base/sharedpathlist.h
+    base/installationenvironment.cpp base/installationenvironment.h
     base/exectimer.cpp base/exectimer.h
     base/stringconv.cpp base/stringconv.h
     base/boundingbox.cpp base/boundingbox.h
@@ -140,7 +141,7 @@ add_library(toolkit SHARED
     base/vtkobjectsize.cpp base/vtkobjectsize.h
     base/caseelement.cpp base/caseelement.h
     base/case.cpp base/case.h
-    base/units.cpp base/units.h
+    base/units.cpp base/units.h base/unitalternatives.h
     base/vtkrendering.cpp base/vtkrendering.h base/datasetrepresentation.h
     base/remotelocation.cpp base/remotelocation.h
     base/remoteexecution.cpp base/remoteexecution.h
@@ -415,7 +416,7 @@ add_library(toolkit SHARED
 
 target_link_libraries(toolkit PUBLIC
     Boost::regex
-    Boost::system
+    Boost::headers
     Boost::filesystem
     Boost::date_time
     Boost::timer
@@ -425,21 +426,17 @@ target_link_libraries(toolkit PUBLIC
 )
 if (PYTHONLIBS_FOUND)
     target_link_libraries(toolkit PUBLIC
-        Boost::python3)
+        Boost::python${Python3_VERSION_MAJOR}${Python3_VERSION_MINOR})
 endif()
 
 target_compile_definitions(toolkit
     PUBLIC
         BOOST_SPIRIT_USE_PHOENIX_V3
+        BOOST_PROCESS_VERSION=1 # boost::process v1 API (v2 is the default since boost 1.88)
 )
-
-if(NOT WIN32)
-    target_compile_definitions(toolkit
-        PUBLIC
-            BOOST_NO_SCOPED_ENUMS
-            BOOST_NO_CXX11_SCOPED_ENUMS
-    )
-endif()
+# location of the python modules relative to the tree root (same in build dir and installation)
+set_property(SOURCE base/pythoninterface.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+    "INSIGHT_PYTHON_MODULE_RELPATH=\"${INSIGHT_INSTALL_PYTHON_PATH_REL}\"")
 
 target_link_libraries(toolkit PUBLIC ${Intl_LIBRARY})
 target_link_libraries(toolkit PUBLIC ${ARMADILLO_LIBRARY})
@@ -447,12 +444,9 @@ target_link_libraries(toolkit PUBLIC PkgConfig::poppler-cpp)
 target_link_libraries(toolkit PUBLIC PkgConfig::minizip)
 target_link_libraries(toolkit PUBLIC GSL::gsl GSL::gslcblas)
 target_link_libraries(toolkit PUBLIC OpenSSL::SSL)
-target_link_libraries(toolkit PUBLIC vtkHeaders)
+target_link_libraries(toolkit PUBLIC insightVtk)
 if (PYTHONLIBS_FOUND)
   target_link_libraries(toolkit PUBLIC ${PYTHON_LIBRARIES})
-endif()
-if (WIN32)
-  target_link_libraries(toolkit PUBLIC vtkOnscreen)
 endif()
 #target_link_libraries(toolkit ${toolkit_LINK_LIBS})
 # --export-all-symbols is not sufficient for signal/slots to work across DLLs
@@ -492,76 +486,11 @@ target_link_libraries(toolkitHeaders INTERFACE Boost::boost)
 
 
 
-set(EXPORT_OPTS "-Wl,--no-as-needed -Wl,--copy-dt-needed-entries")
-
-macro(linkToolkitVtk2Exe target OnOffscreen)
-    target_link_libraries(${target} toolkit vtk${OnOffscreen} )
-    set_target_properties(${target} PROPERTIES LINK_FLAGS ${EXPORT_OPTS})
-endmacro()
-
-macro(buildLibraryList VTK_LIB_LIST)
-    set(LIBRARY_LIST "")
-    foreach (_l ${VTK_LIB_LIST})
-        get_filename_component(_ln ${_l} NAME)
-        if (LIBRARY_LIST)
-            set(LIBRARY_LIST "${LIBRARY_LIST}, \"${_ln}\"")
-        else()
-            set(LIBRARY_LIST "\"${_ln}\"")
-        endif()
-    endforeach()
-    set(LIBRARY_LIST "${LIBRARY_LIST}, \"libtoolkit.so\"")
-endmacro()
-
-
-if (NOT WIN32)
-
-    buildLibraryList("${VTK_OFFSCREEN_LIBRARIES}")
-    configure_file(sharedLibraryLoader.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/toolkitVtkOffscreenLoader.cpp @ONLY)
-    add_library(toolkitVtkOffscreenLoader SHARED toolkitVtkOffscreenLoader.cpp)
-    add_dependencies(toolkitVtkOffscreenLoader vtkOffscreen)
-    set_target_properties(toolkitVtkOffscreenLoader PROPERTIES LINK_FLAGS ${EXPORT_OPTS})
-    install(
-        TARGETS toolkitVtkOffscreenLoader # EXPORT toolkit_targets
-        LIBRARY DESTINATION lib
-        COMPONENT ${INSIGHT_INSTALL_COMPONENT}
-        )
-
-    buildLibraryList("${VTK_ONSCREEN_LIBRARIES}")
-    configure_file(sharedLibraryLoader.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/toolkitVtkOnscreenLoader.cpp @ONLY)
-    add_library(toolkitVtkOnscreenLoader SHARED toolkitVtkOnscreenLoader.cpp)
-    add_dependencies(toolkitVtkOnscreenLoader vtkOnscreen)
-    set_target_properties(toolkitVtkOnscreenLoader PROPERTIES LINK_FLAGS ${EXPORT_OPTS})
-    install(
-        TARGETS toolkitVtkOnscreenLoader # EXPORT toolkit_targets
-        LIBRARY DESTINATION lib
-        COMPONENT ${INSIGHT_INSTALL_COMPONENT}
-        )
-
-endif()
-
-macro(linkToolkitVtk2ShLib target OnOffscreen)
-    if (WIN32)
-        target_link_libraries(${target} toolkit)
-    else()
-        target_link_libraries(${target} toolkitHeaders toolkitVtk${OnOffscreen}Loader )
-    endif()
-endmacro()
-
-macro(linkToolkitVtk target OnOffscreen)
-    if (WIN32)
-        target_link_libraries(${target} toolkit)
-    else()
-        target_link_libraries(${target} toolkit vtk${OnOffscreen} )
-        set_target_properties(${target} PROPERTIES LINK_FLAGS "-Wl,--no-as-needed -Wl,--copy-dt-needed-entries")
-    endif()
-endmacro()
-
-
 macro(linkToolkit_OF_Exe target)
  version_list_OF()
  foreach (_ofvers ${OF_VERSIONS})
   if (${_ofvers}_FOUND)
-   linkToolkitVtk(${target}${_ofvers} Offscreen)
+   target_link_libraries(${target}${_ofvers} toolkit)
   endif()
  endforeach()
 endmacro()
@@ -571,8 +500,7 @@ macro(linkToolkit_OF_ShLib target)
  version_list_OF()
  foreach (_ofvers ${OF_VERSIONS})
   if (${_ofvers}_FOUND)
-   linkToolkitVtk(${target}${_ofvers} Offscreen)
-   #linkToolkitVtk2ShLib(${target}${_ofvers} Offscreen)
+   target_link_libraries(${target}${_ofvers} toolkit)
   endif()
  endforeach()
 endmacro()
@@ -622,52 +550,7 @@ ENDIF()
 
 
 
-## pull-in modules for VTK on/offscreen in toolkit python wrapper
-IF(INSIGHT_BUILD_PYTHONBINDINGS)
-  if (NOT WIN32)
-    foreach(_variant Offscreen Onscreen)
-        set(TARGETNAME toolkit${_variant})
-        set(PYTARGET ${TARGETNAME}_python)
-        set(IFFILE ${CMAKE_CURRENT_BINARY_DIR}/${TARGETNAME}.i)
-        set_property(SOURCE ${IFFILE} PROPERTY CPLUSPLUS ON)
-        set_property(SOURCE ${IFFILE} PROPERTY SWIG_MODULE_NAME ${TARGETNAME})
-
-        file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/${TARGETNAME}.i "
-%module ${TARGETNAME}
-%{
-#include <iostream>
-%}
-%pythonbegin %{
-import os,sys
-sys.setdlopenflags(os.RTLD_LAZY | os.RTLD_GLOBAL)
-%}
-%pythoncode %{
-from Insight.toolkit import *
-%}
-")
-
-        swig_add_library(${PYTARGET}
-            LANGUAGE python
-            SOURCES ${IFFILE})
-        target_link_libraries(${PYTARGET} vtk${_variant})
-        set_target_properties(${PYTARGET}
-            PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SWIG_OUTDIR}
-            )
-      #  set_target_properties(${PYTARGET}
-      #      PROPERTIES LINK_WHAT_YOU_USE TRUE # has no effect...
-      #      )
-        SET_TARGET_PROPERTIES(${PYTARGET} PROPERTIES LINK_FLAGS "-Wl,--no-as-needed")
-        INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/_${PYTARGET}.so DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
-        INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/${TARGETNAME}.py DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
-    endforeach()
-  endif()
-ENDIF()
-
-if (WIN32)
-  add_pybindings(toolkit "toolkit_win32.i" toolkit)
-else()
-  add_pybindings(toolkit "toolkit.i" toolkit)
-endif()
+add_pybindings(toolkit "toolkit.i" toolkit)
 
 
 #install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${SWIG_RUNTIME} DESTINATION include/toolkit)

@@ -182,13 +182,13 @@ WorkbenchMainWindow::WorkbenchMainWindow(bool logToConsole)
   QMenu *analysisMenu = menuBar()->addMenu( _("&Analysis") );
 
   QAction* a = new QAction( _("New..."), this);
-  a->setShortcut(Qt::ControlModifier + Qt::Key_N);
+  a->setShortcut(Qt::ControlModifier | Qt::Key_N);
   connect(a, &QAction::triggered,
           this, [&]() { newAnalysis(); } );
   analysisMenu->addAction( a );
 
   a = new QAction(_("Open..."), this);
-  a->setShortcut(Qt::ControlModifier + Qt::Key_O);
+  a->setShortcut(Qt::ControlModifier | Qt::Key_O);
   connect(a, &QAction::triggered, this, &WorkbenchMainWindow::onOpenAnalysis );
   analysisMenu->addAction( a );
 

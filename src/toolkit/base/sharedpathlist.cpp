@@ -23,6 +23,7 @@
 #include "base/exception.h"
 #include "base/boost_include.h"
 #include "base/filesystemtools.h"
+#include "base/installationenvironment.h"
 
 #include <cstdlib>
 #include <boost/algorithm/string.hpp>
@@ -45,8 +46,32 @@ SharedPathList::SharedPathList()
   CurrentExceptionContext ec("building list of shared paths");
 
 
-  insertPathRelativeToCurrentExecutable(
-              boost::filesystem::path("..")/"share"/"insight" );
+  // shared directory of the tree, from which the toolkit library was loaded
+  boost::filesystem::path ownSharedDir;
+  if (!installationPrefix().empty())
+  {
+    ownSharedDir = installationPrefix()/"share"/"insight";
+    insertIfNotPresent(ownSharedDir);
+  }
+  else
+  {
+    insertPathRelativeToCurrentExecutable(
+                boost::filesystem::path("..")/"share"/"insight" );
+  }
+
+  // shared directory of the tree, the environment was set up for.
+  // If it is not the tree we are running from (e.g. environment of another tree
+  // inherited from a shell), it must not shadow our own shared directory.
+  boost::filesystem::path foreignSharedDir;
+  if (const char* instdir=getenv("INSIGHT_INSTDIR"))
+  {
+    path envShared = path(instdir)/"share"/"insight";
+    boost::system::error_code ec;
+    if (!ownSharedDir.empty() && !boost::filesystem::equivalent(envShared, ownSharedDir, ec))
+    {
+      foreignSharedDir=envShared;
+    }
+  }
 
   if (char *var_usershareddir=getenv("INSIGHT_USERSHAREDDIR"))
   {
@@ -76,7 +101,17 @@ SharedPathList::SharedPathList()
           is_any_of(":")
 #endif
           );
-    for (const string& s: globals) push_back(s);
+    for (const string& s: globals)
+    {
+      boost::system::error_code ec;
+      if (!foreignSharedDir.empty() && boost::filesystem::equivalent(path(s), foreignSharedDir, ec))
+      {
+        insight::dbg()<<"ignoring shared directory "<<s
+                       <<" of another InsightCAE tree (from environment)"<<std::endl;
+        continue;
+      }
+      push_back(s);
+    }
   }
   else
   {

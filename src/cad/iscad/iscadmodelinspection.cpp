@@ -6,6 +6,12 @@
 #include "cadparameter.h"
 
 #include "TopExp.hxx"
+#include "BRepAdaptor_Curve.hxx"
+#include "BRepAdaptor_Surface.hxx"
+#include "BRepGProp.hxx"
+#include "BRepBndLib.hxx"
+#include "Bnd_Box.hxx"
+#include "GProp_GProps.hxx"
 #include "TopTools_IndexedMapOfShape.hxx"
 
 #include <QFile>
@@ -66,7 +72,7 @@ std::shared_ptr<insight::cad::Feature> builtFeature(
 {
     using insight::cad::FeaturePtr;
 
-    QStringList parts=name.split('.', QString::SkipEmptyParts);
+    QStringList parts=name.split('.', Qt::SkipEmptyParts);
     if (parts.isEmpty())
     {
         error="No feature name given.";
@@ -195,13 +201,31 @@ H::FeatureProperties featureProperties(const insight::cad::Model& model, const Q
     p.volume=tryGet<double>([&]() { return f->modelVolume(); });
     p.surfaceArea=tryGet<double>([&]() { return f->modelSurfaceArea(); });
 
+    // exact bounding box of the geometry: Feature::modelBndBox uses the tessellation
+    // for display, which is too small for round parts (e.g. 49.6 instead of 50)
     try
     {
-        arma::mat bb=f->modelBndBox();
-        p.bbMin=v3(bb.col(0));
-        p.bbMax=v3(bb.col(1));
+        Bnd_Box box;
+        BRepBndLib::AddOptimal(f->shape(), box, false, false);
+        if (!box.IsVoid())
+        {
+            double x0, y0, z0, x1, y1, z1;
+            box.Get(x0, y0, z0, x1, y1, z1);
+            p.bbMin=H::Vec3{x0, y0, z0};
+            p.bbMax=H::Vec3{x1, y1, z1};
+        }
     }
     catch (...) {}
+    if (!p.bbMin || !p.bbMax)
+    {
+        try
+        {
+            arma::mat bb=f->modelBndBox();
+            p.bbMin=v3(bb.col(0));
+            p.bbMax=v3(bb.col(1));
+        }
+        catch (...) {}
+    }
 
     if (p.volume && *p.volume>0)
     {
@@ -231,6 +255,138 @@ H::FeatureProperties featureProperties(const insight::cad::Model& model, const Q
     catch (...) {}
 
     return p;
+}
+
+
+namespace {
+
+H::Vec3 v3(const gp_Pnt& p) { return H::Vec3{p.X(), p.Y(), p.Z()}; }
+H::Vec3 v3(const gp_Dir& d) { return H::Vec3{d.X(), d.Y(), d.Z()}; }
+
+void describeEdge(const TopoDS_Edge& e, H::SelectionInfo::Item& it)
+{
+    GProp_GProps gp;
+    BRepGProp::LinearProperties(e, gp);
+    it.size=gp.Mass();
+    it.cog=v3(gp.CentreOfMass());
+
+    BRepAdaptor_Curve c(e);
+    switch (c.GetType())
+    {
+    case GeomAbs_Line:
+        it.type="line";
+        it.direction=v3(c.Line().Direction());
+        break;
+    case GeomAbs_Circle:
+        it.type="circle";
+        it.direction=v3(c.Circle().Axis().Direction());
+        it.radius=c.Circle().Radius();
+        break;
+    case GeomAbs_Ellipse: it.type="ellipse"; break;
+    case GeomAbs_BSplineCurve: it.type="bspline"; break;
+    case GeomAbs_BezierCurve: it.type="bezier"; break;
+    default: it.type="other";
+    }
+}
+
+void describeFace(const TopoDS_Face& f, H::SelectionInfo::Item& it)
+{
+    GProp_GProps gp;
+    BRepGProp::SurfaceProperties(f, gp);
+    it.size=gp.Mass();
+    it.cog=v3(gp.CentreOfMass());
+
+    BRepAdaptor_Surface s(f);
+    switch (s.GetType())
+    {
+    case GeomAbs_Plane:
+    {
+        it.type="plane";
+        gp_Dir n=s.Plane().Axis().Direction();
+        if (f.Orientation()==TopAbs_REVERSED) n.Reverse();
+        it.direction=v3(n);
+        break;
+    }
+    case GeomAbs_Cylinder:
+        it.type="cylinder";
+        it.direction=v3(s.Cylinder().Axis().Direction());
+        it.radius=s.Cylinder().Radius();
+        break;
+    case GeomAbs_Cone: it.type="cone"; it.direction=v3(s.Cone().Axis().Direction()); break;
+    case GeomAbs_Sphere: it.type="sphere"; it.radius=s.Sphere().Radius(); break;
+    case GeomAbs_Torus: it.type="torus"; it.direction=v3(s.Torus().Axis().Direction()); break;
+    case GeomAbs_BSplineSurface: it.type="bspline"; break;
+    case GeomAbs_SurfaceOfRevolution: it.type="revolution"; break;
+    case GeomAbs_SurfaceOfExtrusion: it.type="extrusion"; break;
+    default: it.type="other";
+    }
+}
+
+}
+
+
+H::SelectionInfo testSelection(
+    const insight::cad::Model& model,
+    const QString& feature,
+    const QString& entity,
+    const QString& rule )
+{
+    H::SelectionInfo r;
+
+    auto f=builtFeature(model, feature, r.error);
+    if (!f)
+        return r;
+
+    bool edges = entity.startsWith("edge");
+    if (!edges && !entity.startsWith("face"))
+    {
+        r.error=QString("Unknown entity \"%1\": use edges or faces.").arg(entity);
+        return r;
+    }
+
+    try
+    {
+        std::string q = rule.trimmed().isEmpty() ? std::string("true") : rule.toStdString();
+        insight::cad::FeatureSetData sel;
+        if (edges)
+        {
+            r.total=f->allEdgesSet().size();
+            sel = rule.trimmed().isEmpty() ? f->allEdgesSet() : f->query_edges(q);
+        }
+        else
+        {
+            r.total=f->allFacesSet().size();
+            sel = rule.trimmed().isEmpty() ? f->allFacesSet() : f->query_faces(q);
+        }
+
+        for (auto id: sel)
+        {
+            H::SelectionInfo::Item it;
+            it.id=int(id);
+            try
+            {
+                if (edges)
+                    describeEdge(f->edge(id), it);
+                else
+                    describeFace(f->face(id), it);
+            }
+            catch (...)
+            {
+                it.type="?";
+            }
+            r.items.append(it);
+        }
+        r.ok=true;
+    }
+    catch (const std::exception& e)
+    {
+        r.error=QString("The selection rule could not be evaluated: %1").arg(QString::fromStdString(e.what()));
+    }
+    catch (...)
+    {
+        r.error="The selection rule could not be evaluated.";
+    }
+    return r;
 }
 
 

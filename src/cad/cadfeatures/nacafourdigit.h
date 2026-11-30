@@ -67,7 +67,52 @@ public:
     CREATE_FUNCTION(NacaFourDigit);
     CLONEABLE(NacaFourDigit);
 
-    void calcProfile(double xc, double tc, double m, double p, double& t, double& yc, double& dycdx) const;
+    static void calcProfile(double xc, double tc, double m, double p, double& t, double& yc, double& dycdx);
+
+    /**
+     * @brief parseCode
+     * decodes a four digit NACA code into thickness, max camber and its location (all relative to chord)
+     */
+    static void parseCode(const std::string& code, double& tc, double& m, double& p);
+
+    /**
+     * number of support points on each side of a section
+     */
+    static const int nProfilePoints = 25;
+
+    /**
+     * @brief The SectionPoints struct
+     * holds the support points of a section
+     */
+    struct SectionPoints
+    {
+        std::vector<gp_Pnt> up, lo; // upper and lower side from LE to TE, nProfilePoints each
+        bool clipped = false;
+        gp_Pnt teCamber; // camber line point of the clipped TE (only set, if clipped)
+        double L; // effective chord length (reduced by offset)
+        arma::mat p_le, p_te;
+    };
+
+    /**
+     * @brief sectionPoints
+     * computes the support points of a section
+     * @param p0 location of the leading edge
+     * @param ex chord direction (unit vector)
+     * @param ey thickness direction (unit vector)
+     * @param L chord length
+     * @param tofs thickness offset
+     * @param clipte length to cut from the trailing edge
+     */
+    static SectionPoints sectionPoints(
+        const arma::mat& p0, const arma::mat& ex, const arma::mat& ey,
+        double L, double tc, double m, double p,
+        double tofs, double clipte );
+
+    /**
+     * @brief sectionWire
+     * creates a closed wire from section points
+     */
+    static TopoDS_Wire sectionWire(const SectionPoints& sp);
 
     operator const TopoDS_Face& () const;
 

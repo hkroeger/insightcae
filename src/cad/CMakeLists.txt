@@ -44,6 +44,7 @@ add_library(insightcad SHARED
   parser_postprocexpressions.cpp
   parser_docexpressions.cpp
   parser_scalarexpressions.cpp
+  parser_functionexpressions.cpp
   parser_vectorexpressions.cpp
   parser_errors.cpp
   datum.cpp
@@ -97,6 +98,13 @@ add_library(insightcad SHARED
   cademesh.h cademesh.cpp
   ivtkoccshape.h ivtkoccshape.cpp
 
+  cadfunctions.h
+  cadfunctions/functionops.cpp
+  cadfunctions/functionops.h
+  cadfunctions/pointtable.cpp
+  cadfunctions/pointtable.h
+  cadfunctions/splinefunction.cpp
+  cadfunctions/splinefunction.h
   cadparameters/constantscalar.cpp
   cadparameters/constantscalar.h
   cadparameters/constantvector.cpp
@@ -277,6 +285,8 @@ add_library(insightcad SHARED
   cadfeatures/line.h
   cadfeatures/maxsurfacecurvature.cpp
   cadfeatures/maxsurfacecurvature.h
+  cadfeatures/maxcurvatureridge.cpp
+  cadfeatures/maxcurvatureridge.h
   cadfeatures/mirror.cpp
   cadfeatures/mirror.h
   cadfeatures/modelfeature.cpp
@@ -284,6 +294,8 @@ add_library(insightcad SHARED
   cadfeatures/modelfeature_rule.h
   cadfeatures/nacafourdigit.cpp
   cadfeatures/nacafourdigit.h
+  cadfeatures/naca4wing.cpp
+  cadfeatures/naca4wing.h
   cadfeatures/offset.cpp
   cadfeatures/offset.h
   cadfeatures/parametricsketch.cpp
@@ -346,6 +358,8 @@ add_library(insightcad SHARED
   cadfeatures/stitchedsolid.h
   cadfeatures/sailcut3d.cpp
   cadfeatures/sailcut3d.h
+  cadfeatures/sailboathull.cpp
+  cadfeatures/sailboathull.h
   cadfeatures/stl.cpp
   cadfeatures/stl.h
   cadfeatures/structuredsurfacemesh.cpp

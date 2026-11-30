@@ -25,7 +25,7 @@
 
 using namespace insight::cad;
 
-Handle_AIS_InteractiveObject QEvaluationItem::createAIS(AIS_InteractiveContext&)
+Handle(AIS_InteractiveObject) QEvaluationItem::createAIS(AIS_InteractiveContext&)
 {
   insight::CurrentExceptionContext ec("creating AIS representation of CAD feature");
   try {

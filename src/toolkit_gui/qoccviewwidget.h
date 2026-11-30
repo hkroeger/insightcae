@@ -14,7 +14,7 @@
 #include "V3d_Plane.hxx"
 #include "AIS_InteractiveContext.hxx"
 #include "AIS_Plane.hxx"
-#include "V3d_Coordinate.hxx"
+
 
 
 #if OCC_VERSION_MAJOR>=7
@@ -187,7 +187,7 @@ class TOOLKIT_GUI_EXPORT QoccViewWidget
   Q_OBJECT
 
 private:
-  std::vector<Handle_V3d_Light> lights_;
+  std::vector<Handle(V3d_Light)> lights_;
 
     mutable bool lastClickWasDoubleClick_;
 
@@ -223,12 +223,12 @@ public:
 
   struct FocusObject
   {
-    Handle_AIS_InteractiveObject ais;
+    Handle(AIS_InteractiveObject) ais;
     bool was_visible;
   };
 
 protected:
-  std::vector<Handle_AIS_InteractiveObject> additionalDisplayObjectsForSelection_;
+  std::vector<Handle(AIS_InteractiveObject)> additionalDisplayObjectsForSelection_;
 
   std::shared_ptr<FocusObject> focussedObject;
 
@@ -238,21 +238,21 @@ public:
   ~QoccViewWidget();
 
 
-  inline Handle_AIS_InteractiveContext&	getContext()
+  inline Handle(AIS_InteractiveContext)&	getContext()
   { return myContext_; }
 
-  inline const Handle_V3d_View& getView() const
+  inline const Handle(V3d_View)& getView() const
   { return myView; }
 
   inline V3d_View& view()
   { return *myView; }
 
-  inline const Handle_V3d_View& getOccView() const
+  inline const Handle(V3d_View)& getOccView() const
   { return myView; }
 
   QPaintEngine* paintEngine() const override;
 
-  QDisplayableModelTreeItem* getOwnerItem(Handle_AIS_InteractiveObject selected);
+  QDisplayableModelTreeItem* getOwnerItem(Handle(AIS_InteractiveObject) selected);
   QDisplayableModelTreeItem* getSelectedItem();
 
   void connectModelTree(QModelTree* mt) const;
@@ -263,8 +263,8 @@ Q_SIGNALS:
 
   void initialized();
   void graphicalSelectionChanged(QDisplayableModelTreeItem* selection, QoccViewWidget* viewer);
-  void mouseMoved   ( V3d_Coordinate X, V3d_Coordinate Y, V3d_Coordinate Z );
-  void pointClicked ( V3d_Coordinate X, V3d_Coordinate Y, V3d_Coordinate Z );
+  void mouseMoved   ( double X, double Y, double Z );
+  void pointClicked ( double X, double Y, double Z );
   void sendStatus   ( const QString aMessage, double timeout=0 );
   //! Just a placeholder for now
   void error ( int errorCode, QString& errorDescription );
@@ -311,7 +311,7 @@ public Q_SLOTS:
   void displayMessage(const QString& msg);
 
   Bnd_Box sceneBoundingBox() const;
-  bool updatePlaneSize(const Handle_AIS_InteractiveObject& ppl, double size);
+  bool updatePlaneSize(const Handle(AIS_InteractiveObject)& ppl, double size);
   void updatePlanesSizes();
 
   void onShow(QDisplayableModelTreeItem* di);
@@ -331,7 +331,7 @@ public Q_SLOTS:
 
   void onUnfocus();
   void doUnfocus(bool newFocusIntended = false);
-  void onFocus(Handle_AIS_InteractiveObject di);
+  void onFocus(Handle(AIS_InteractiveObject) di);
 
   inline double getScale() const { return getView()->Scale(); }
   inline void setScale(double s) { view().SetScale(s); }
@@ -377,21 +377,21 @@ private: // members
 
   Handle(Aspect_Window)             hWnd;
   
-  Handle_V3d_View                 myView;
-  Handle_V3d_Viewer               myViewer;
-  Handle_AIS_InteractiveContext   myContext_;
+  Handle(V3d_View)                 myView;
+  Handle(V3d_Viewer)               myViewer;
+  Handle(AIS_InteractiveContext)   myContext_;
 
 #if ((OCC_VERSION_MAJOR<7)&&(OCC_VERSION_MINOR<7))
-  Handle_V3d_Plane		clipPlane_;
+  Handle(V3d_Plane)		clipPlane_;
 #else
-  Handle_Graphic3d_ClipPlane	clipPlane_;  
+  Handle(Graphic3d_ClipPlane)	clipPlane_;  
 #endif
 
   double                        myCurZoom;
   bool                          myGridSnap;
   AIS_StatusOfDetection		myDetection;
   
-  V3d_Coordinate					
+  double					
                                 myV3dX,
                                 myV3dY,
                                 myV3dZ;
@@ -473,7 +473,7 @@ public:
 //public:
 //  QStringList files;
 
-//  OCCViewScreenshots(/*Handle_AIS_InteractiveContext& context, */QString initPath );
+//  OCCViewScreenshots(/*Handle(AIS_InteractiveContext)& context, */QString initPath );
 
 //public slots:
 //  void screenShot(void);

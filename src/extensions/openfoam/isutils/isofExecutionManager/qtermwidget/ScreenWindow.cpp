@@ -195,7 +195,9 @@ QPoint ScreenWindow::cursorPosition() const
 
 int ScreenWindow::currentLine() const
 {
-    return qBound(0,_currentLine,lineCount()-windowLines());
+    // the display may temporarily have more lines than the screen
+    // (until the new size has been propagated to the emulation)
+    return qBound(0,_currentLine,qMax(0,lineCount()-windowLines()));
 }
 
 void ScreenWindow::scrollBy( RelativeScrollMode mode , int amount )
@@ -212,12 +214,12 @@ void ScreenWindow::scrollBy( RelativeScrollMode mode , int amount )
 
 bool ScreenWindow::atEndOfOutput() const
 {
-    return currentLine() == (lineCount()-windowLines());
+    return currentLine() == qMax(0,lineCount()-windowLines());
 }
 
 void ScreenWindow::scrollTo( int line )
 {
-    int maxCurrentLineNumber = lineCount() - windowLines();
+    int maxCurrentLineNumber = qMax(0, lineCount() - windowLines());
     line = qBound(0,line,maxCurrentLineNumber);
 
     const int delta = line - _currentLine;

@@ -67,6 +67,7 @@ int main(int argc, char* argv[])
         oValidate("validate", "check the task definitions without a model: initial scripts and "
                               "reference solutions are built and the checks are applied to the solutions"),
         oFilter("filter", "run only tasks, whose id or category matches this regular expression", "regex"),
+        oExclude("exclude", "skip tasks, whose id matches this regular expression (e.g. ^holdout_)", "regex"),
         oProvider("provider", "anthropic or openai (any OpenAI compatible server)", "name", "anthropic"),
         oModel("model", "model id (default for anthropic: claude-opus-5-5)", "id"),
         oBaseUrl("base-url", "API base URL (openai: e.g. http://localhost:11434/v1)", "url"),
@@ -83,13 +84,15 @@ int main(int argc, char* argv[])
                    "level", "full"),
         oTools("tools", "tool set: full or basic (for small models)", "set", "full"),
         oRepeat("repeat", "run every task n times", "n", "1"),
+        oNoReminders("no-reminders", "disable the automatic reminders of the agent "
+                                     "(sent when a response ends the turn although the request is apparently not finished)"),
         oMaxSteps("max-steps", "maximum model responses per task", "n", "40"),
         oTimeout("timeout", "maximum time per task in seconds", "s", "900"),
         oBuildTimeout("build-timeout", "maximum time for one model build or inspection in seconds "
                                        "(degenerate geometry can hang OpenCASCADE)", "s", "120"),
         oOut("out", "output file prefix (writes <prefix>.json and <prefix>.md)", "prefix");
 
-    p.addOptions({oTasks, oList, oPrintPrompt, oValidate, oFilter, oProvider, oModel, oBaseUrl, oApiKey, oEffort, oMaxTokens, oContextLength,
+    p.addOptions({oNoReminders, oTasks, oList, oPrintPrompt, oValidate, oFilter, oExclude, oProvider, oModel, oBaseUrl, oApiKey, oEffort, oMaxTokens, oContextLength,
                   oPriceIn, oPriceOut, oPriceCached, oReference, oTools, oRepeat, oMaxSteps,
                   oTimeout, oBuildTimeout, oOut});
     p.process(app);
@@ -130,6 +133,15 @@ int main(int argc, char* argv[])
         QList<EvalTask> sel;
         for (const auto& t: tasks)
             if (re.match(t.id).hasMatch() || re.match(t.category).hasMatch())
+                sel.append(t);
+        tasks=sel;
+    }
+    if (p.isSet(oExclude))
+    {
+        QRegularExpression re(p.value(oExclude));
+        QList<EvalTask> sel;
+        for (const auto& t: tasks)
+            if (!re.match(t.id).hasMatch())
                 sel.append(t);
         tasks=sel;
     }
@@ -224,6 +236,7 @@ int main(int argc, char* argv[])
     if (!cfg.disabledTools.contains("view_model"))
         cfg.disabledTools<<"view_model"; // no 3D view without GUI
     cfg.maxSteps=p.value(oMaxSteps).toInt();
+    cfg.reminders=!p.isSet(oNoReminders);
     cfg.timeoutSeconds=p.value(oTimeout).toInt();
     cfg.repeats=std::max(1, p.value(oRepeat).toInt());
 
@@ -240,20 +253,6 @@ int main(int argc, char* argv[])
     {
         std::cout<<msg.toStdString()<<std::endl;
     });
-    QObject::connect(&runner, &EvalRunner::taskFinished, [](const TaskResult& r)
-    {
-        std::cout<<(r.passed ? "PASS" : "FAIL")<<" "<<r.taskId.toStdString()
-                 <<" ("<<r.modelResponses<<" responses, "<<r.toolCalls<<" tool calls, "
-                 <<int(r.seconds)<<" s"
-                 <<(r.cost>=0 ? QString(", $%1").arg(r.cost, 0, 'f', 3).toStdString() : std::string())
-                 <<")"<<std::endl;
-        for (const auto& c: r.checks)
-            if (!c.passed)
-                std::cout<<"  failed: "<<c.description.toStdString()<<": "<<c.message.toStdString()<<std::endl;
-    });
-
-    auto results=runner.run(tasks);
-
     // ===== reports
     QJsonObject meta{
         {"date", QDateTime::currentDateTime().toString(Qt::ISODate)},
@@ -262,6 +261,7 @@ int main(int argc, char* argv[])
         {"reference", ref},
         {"system_prompt_chars", cfg.systemPrompt.size()},
         {"tools", p.value(oTools)},
+        {"reminders", cfg.reminders},
         {"tasks", taskDir},
         {"repeats", cfg.repeats}
     };
@@ -275,17 +275,40 @@ int main(int argc, char* argv[])
             .arg(QString(modelName).replace(QRegularExpression("[^A-Za-z0-9._-]"), "_"))
             .arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"));
 
+    auto writeReports=[&prefix, &meta](const QList<TaskResult>& results)
     {
-        QFile f(prefix+".json");
-        if (f.open(QIODevice::WriteOnly))
-            f.write(QJsonDocument(EvalRunner::report(results, meta)).toJson());
-    }
-    QString md=EvalRunner::markdownReport(results, meta);
+        {
+            QFile f(prefix+".json");
+            if (f.open(QIODevice::WriteOnly))
+                f.write(QJsonDocument(EvalRunner::report(results, meta)).toJson());
+        }
+        QString md=EvalRunner::markdownReport(results, meta);
+        {
+            QFile f(prefix+".md");
+            if (f.open(QIODevice::WriteOnly|QIODevice::Text))
+                f.write(md.toUtf8());
+        }
+        return md;
+    };
+
+    // the reports are updated after each task, so that an interrupted run is not lost
+    QList<TaskResult> finished;
+    QObject::connect(&runner, &EvalRunner::taskFinished, [&finished, &writeReports](const TaskResult& r)
     {
-        QFile f(prefix+".md");
-        if (f.open(QIODevice::WriteOnly|QIODevice::Text))
-            f.write(md.toUtf8());
-    }
+        std::cout<<(r.passed ? "PASS" : "FAIL")<<" "<<r.taskId.toStdString()
+                 <<" ("<<r.modelResponses<<" responses, "<<r.toolCalls<<" tool calls, "
+                 <<int(r.seconds)<<" s"
+                 <<(r.cost>=0 ? QString(", $%1").arg(r.cost, 0, 'f', 3).toStdString() : std::string())
+                 <<")"<<std::endl;
+        for (const auto& c: r.checks)
+            if (!c.passed)
+                std::cout<<"  failed: "<<c.description.toStdString()<<": "<<c.message.toStdString()<<std::endl;
+        finished.append(r);
+        writeReports(finished);
+    });
+
+    auto results=runner.run(tasks);
+    QString md=writeReports(results);
 
     std::cout<<std::endl<<md.section("\n\n", 0, 1).toStdString()<<std::endl
              <<"Reports: "<<prefix.toStdString()<<".json, "<<prefix.toStdString()<<".md"<<std::endl;

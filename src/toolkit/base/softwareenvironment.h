@@ -33,7 +33,7 @@
 #include <boost/filesystem.hpp>
 #include "base/externalprocess.h"
 
-#include "boost/process.hpp"
+#include "boost/process/v1.hpp"
 
 #include "base/exception.h"
 

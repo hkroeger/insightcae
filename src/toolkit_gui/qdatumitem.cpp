@@ -31,7 +31,7 @@
 
 using namespace insight::cad;
 
-Handle_AIS_InteractiveObject QDatumItem::createAIS(
+Handle(AIS_InteractiveObject) QDatumItem::createAIS(
       AIS_InteractiveContext& context
       )
 {
@@ -39,7 +39,7 @@ Handle_AIS_InteractiveObject QDatumItem::createAIS(
 }
 
 
-Handle_AIS_InteractiveObject QDatumItem::createAIS(
+Handle(AIS_InteractiveObject) QDatumItem::createAIS(
     insight::cad::DatumPtr datum,
     AIS_InteractiveContext& context,
     const gp_Trsf& tr
@@ -54,10 +54,10 @@ Handle_AIS_InteractiveObject QDatumItem::createAIS(
     return //smp_->createAISRepr( context, label );
         buildMultipleConnectedInteractive(context,
           {
-            Handle_AIS_InteractiveObject(
+            Handle(AIS_InteractiveObject)(
              new AIS_Shape( BRepBuilderAPI_MakeVertex(dp->point().Transformed(tr)) )
             ),
-            Handle_AIS_InteractiveObject(new InteractiveText(
+            Handle(AIS_InteractiveObject)(new InteractiveText(
              boost::str(boost::format("PT:%s") % label), insight::Vector(dp->point().Transformed(tr).XYZ())
             ))
            });
@@ -66,9 +66,9 @@ Handle_AIS_InteractiveObject QDatumItem::createAIS(
   {
     return buildMultipleConnectedInteractive(context,
     {
-     Handle_AIS_InteractiveObject(new AIS_Axis(Handle_Geom_Axis1Placement(
+     Handle(AIS_InteractiveObject)(new AIS_Axis(Handle(Geom_Axis1Placement)(
                                                new Geom_Axis1Placement(dp->axis().Transformed(tr))))),
-     Handle_AIS_InteractiveObject(new InteractiveText
+     Handle(AIS_InteractiveObject)(new InteractiveText
        (
          boost::str(boost::format("AX:%s") % label), insight::Vector(dp->point().Transformed(tr).XYZ())
        ))
@@ -77,15 +77,15 @@ Handle_AIS_InteractiveObject QDatumItem::createAIS(
   else if (auto dp = std::dynamic_pointer_cast<DatumPlaneData>(datum))
   {
     auto plt = dp->plane().Transformed(tr);
-    Handle_AIS_Plane aplane(new AIS_Plane(
-            Handle_Geom_Plane(new Geom_Plane(plt))
+    Handle(AIS_Plane) aplane(new AIS_Plane(
+            Handle(Geom_Plane)(new Geom_Plane(plt))
     ));
     aplane->SetCenter(plt.Location()); // will be displayed around origin otherwise
 
     return buildMultipleConnectedInteractive(context,
     {
       aplane,
-      Handle_AIS_InteractiveObject(new InteractiveText
+      Handle(AIS_InteractiveObject)(new InteractiveText
        (
          boost::str(boost::format("PL:%s") % label), insight::Vector(dp->point().Transformed(tr).XYZ())
        ))

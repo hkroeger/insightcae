@@ -121,6 +121,10 @@ void Model::copyVariables(const ModelVariableTable& vars)
         {
             addDatum(name, *dd);
         }
+        else if ( const auto* fd = boost::get<FunctionPtr>( &boost::fusion::at_c<1>(s) ) )
+        {
+            addFunction(name, *fd);
+        }
         else if ( const FeaturePtr* ff = boost::get<FeaturePtr>( &boost::fusion::at_c<1>(s) ) )
         {
             addModelstep(name, *ff, false);
@@ -156,6 +160,7 @@ Model::Model(const Model& o, TreeCloneMap& tcm)
     tcm.clone(o.points_, points_);
     tcm.clone(o.directions_, directions_);
     tcm.clone(o.datums_, datums_);
+    tcm.clone(o.functions_, functions_);
     tcm.clone(o.modelsteps_, modelsteps_);
     tcm.clone(o.vertexFeatures_, vertexFeatures_);
     tcm.clone(o.edgeFeatures_, edgeFeatures_);
@@ -250,6 +255,13 @@ ModelVariableTable Model::allVariables() const
             mvt.push_back(v);
         });
 
+    std::for_each(
+        functions().begin(), functions().end(),
+        [&](const FunctionTableContents::value_type& v)
+        {
+            mvt.push_back(v);
+        });
+
     //modelstepSymbols().for_each(
     std::for_each(
         modelsteps().begin(), modelsteps().end(),
@@ -308,6 +320,7 @@ void Model::forEachSymbolTable(F&& f) const
   f(points_, _("point"));
   f(directions_, _("direction"));
   f(datums_, _("datum"));
+  f(functions_, _("function"));
   f(modelsteps_, _("feature"));
   f(vertexFeatures_, _("vertex set"));
   f(edgeFeatures_, _("edge set"));
@@ -418,6 +431,19 @@ void Model::addDatumIfNotPresent(const std::string& name, DatumPtr value)
         addDatum(name, value);
 }
 
+void Model::addFunction(const std::string& name, FunctionPtr value)
+{
+  warnIfDefinedElsewhere(name, functions_);
+  functions_[name]=value;
+  inheritedSymbols_.erase(name);
+}
+
+void Model::addFunctionIfNotPresent(const std::string& name, FunctionPtr value)
+{
+    if (!functions_.count(name))
+        addFunction(name, value);
+}
+
 
 
 
@@ -488,6 +514,11 @@ void Model::removeDirection(const std::string& name)
 void Model::removeDatum(const std::string& name)
 {
   datums_.erase(name);
+}
+
+void Model::removeFunction(const std::string& name)
+{
+  functions_.erase(name);
 }
 
 void Model::removeModelstep(const std::string& name)
@@ -626,6 +657,14 @@ DatumPtr Model::lookupDatum(const std::string& name) const
   auto obj=datums_.find(name);
   if (obj==datums_.end())
     throw insight::Exception("Could not lookup datum "+name);
+  return obj->second;
+}
+
+FunctionPtr Model::lookupFunction(const std::string& name) const
+{
+  auto obj=functions_.find(name);
+  if (obj==functions_.end())
+    throw insight::Exception("Could not lookup function "+name);
   return obj->second;
 }
 
@@ -783,6 +822,11 @@ const Model::DatumTableContents& Model::datums() const
   // datums_.for_each(SymbolTableContentsInserter<DatumPtr>(result));
   // return result;
   return datums_;
+}
+
+const Model::FunctionTableContents& Model::functions() const
+{
+  return functions_;
 }
 
 const Model::ModelstepTableContents& Model::modelsteps() const

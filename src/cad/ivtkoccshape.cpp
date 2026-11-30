@@ -89,7 +89,7 @@ int ivtkOCCShape::RequestData(
             Bnd_Box box;
     //        BRep_Builder b;
     //        b.UpdateFace(small, tolerance);
-    #if (OCC_VERSION_MAJOR>=7 && OCC_VERSION_MINOR>=4)
+    #if (OCC_VERSION_HEX >= 0x070400)
             IMeshTools_Parameters p;
             p.Angle=0.5;
             p.Deflection=deflection;
@@ -116,11 +116,11 @@ int ivtkOCCShape::RequestData(
 
               for (vtkIdType i=0; i<tri->NbNodes(); ++i)
               {
-                  points->InsertNextPoint( tri->Nodes().Value(i+1).Transformed(L).XYZ().GetData() );
+                  points->InsertNextPoint( tri->Node(i+1).Transformed(L).XYZ().GetData() );
               }
               for (vtkIdType j=0; j<tri->NbTriangles(); ++j)
               {
-                  auto t = tri->Triangles().Value(j+1);
+                  auto t = tri->Triangle(j+1);
                   vtkIdType c[3]={
                       t.Value(1)+i0-1,
                       t.Value(2)+i0-1,

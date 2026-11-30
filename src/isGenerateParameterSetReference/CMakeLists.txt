@@ -7,7 +7,7 @@ set(psdoc_SOURCES
 )
 
 add_executable(isGenerateParameterSetReference ${psdoc_SOURCES})
-target_link_libraries(isGenerateParameterSetReference Boost::system Boost::filesystem Boost::program_options)
-linkToolkitVtk(isGenerateParameterSetReference Offscreen)
+target_link_libraries(isGenerateParameterSetReference Boost::headers Boost::filesystem Boost::program_options)
+target_link_libraries(isGenerateParameterSetReference toolkit)
 
 install(TARGETS isGenerateParameterSetReference RUNTIME DESTINATION bin)

@@ -2,7 +2,7 @@ if (INSIGHT_BUILD_ISCAD)
 
 project(iscad)
 
-find_package(Qt5Network CONFIG REQUIRED)
+find_package(Qt6 CONFIG REQUIRED COMPONENTS Network Charts)
 find_package(Threads REQUIRED)
 # HTTPS via libcurl: Qt's SSL backend of the dependency build does not work with OpenSSL 3
 find_package(CURL REQUIRED)
@@ -23,7 +23,7 @@ add_library(iscadassistant STATIC
 )
 target_enable_qt(iscadassistant)
 set_target_properties(iscadassistant PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(iscadassistant PUBLIC Qt5::Core Qt5::Network PRIVATE CURL::libcurl Threads::Threads)
+target_link_libraries(iscadassistant PUBLIC Qt6::Core Qt6::Network PRIVATE CURL::libcurl Threads::Threads)
 target_include_directories(iscadassistant PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 # the ISCAD language documentation is compiled in as reference for the assistant
@@ -54,6 +54,7 @@ add_executable(iscad
     iqiscadfoldingmargin.cpp iqiscadfoldingmargin.h
     iqiscadcompleter.cpp iqiscadcompleter.h
     scriptpositionmap.cpp scriptpositionmap.h
+    iqsplinefunctioneditor.cpp iqsplinefunctioneditor.h
 
     modelcomponentselectordlg.cpp modelcomponentselectordlg.h
     insertfeaturedlg.cpp insertfeaturedlg.h
@@ -78,12 +79,13 @@ add_executable(iscad
 )
 target_enable_qt(iscad)
 target_link_libraries(iscad
-  Qt5::Widgets
+  Qt6::Widgets
+  Qt6::Charts
   iscadassistant
   toolkit_gui
   ${DXFLIB_LIBRARIES}
   )
-linkToolkitVtk(iscad Onscreen)
+target_link_libraries(iscad toolkit)
 
 target_setup_gettext(iscad iscad)
 
@@ -110,7 +112,7 @@ target_link_libraries(iscad-assistant-eval
   insightcad
   ${DXFLIB_LIBRARIES}
   )
-linkToolkitVtk(iscad-assistant-eval Offscreen)
+target_link_libraries(iscad-assistant-eval toolkit)
 target_include_directories(iscad-assistant-eval
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
  )

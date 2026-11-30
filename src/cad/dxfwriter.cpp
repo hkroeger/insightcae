@@ -27,7 +27,7 @@
 #include "boost/lexical_cast.hpp"
 
 #include "base/exception.h"
-#include "TopTools_ListIteratorOfListOfShape.hxx"
+#include "TopTools_ListOfShape.hxx"
 #include "Geom_Ellipse.hxx"
 
 using namespace std;
@@ -541,7 +541,7 @@ DL_HatchData HatchGenerator::generate()
 void DXFWriter::writeEllipse(const BRepAdaptor_Curve& c, const std::string& layer)
 {
     gp_Elips ellp = c.Ellipse();
-    Handle_Geom_Ellipse ec = Handle_Geom_Ellipse::DownCast(c.Curve().Curve());
+    Handle(Geom_Ellipse) ec = Handle(Geom_Ellipse)::DownCast(c.Curve().Curve());
 
     const gp_Pnt& p= ellp.Location();
 

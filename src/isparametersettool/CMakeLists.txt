@@ -8,7 +8,7 @@ add_executable(isParameterSetTool
 target_link_libraries(isParameterSetTool
     toolkit
     )
-linkToolkitVtk(isParameterSetTool Offscreen)
+target_link_libraries(isParameterSetTool toolkit)
 target_setup_gettext(isParameterSetTool isParameterSetTool)
 target_include_directories(isParameterSetTool
   PUBLIC ${CMAKE_CURRENT_BINARY_DIR}

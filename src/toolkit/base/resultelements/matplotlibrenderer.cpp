@@ -4,7 +4,7 @@
 #include "base/exception.h"
 
 #include <boost/filesystem.hpp>
-#include <boost/process.hpp>
+#include <boost/process/v1.hpp>
 #include <armadillo>
 
 #include <fstream>

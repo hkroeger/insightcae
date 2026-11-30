@@ -45,7 +45,7 @@
 #include "AIS_Point.hxx"
 #include "IntAna_IntConicQuad.hxx"
 #include "AIS_ListOfInteractive.hxx"
-#include "AIS_ListIteratorOfListOfInteractive.hxx"
+#include "AIS_ListOfInteractive.hxx"
 
 #include <cmath>
 #include <iostream>
@@ -295,7 +295,7 @@ bool OCCViewWidgetMeasurePoints::onMouseClick(
 
 void QoccViewWidget::addLights()
 {
-  Handle_V3d_AmbientLight L1 = new V3d_AmbientLight(
+  Handle(V3d_AmbientLight) L1 = new V3d_AmbientLight(
 #if OCC_VERSION_MAJOR<7
         myViewer,
 #endif
@@ -308,7 +308,7 @@ void QoccViewWidget::addLights()
 
   lights_.push_back(L1);
 
-  Handle_V3d_DirectionalLight L2 = new V3d_DirectionalLight(
+  Handle(V3d_DirectionalLight) L2 = new V3d_DirectionalLight(
 #if OCC_VERSION_MAJOR<7
         myViewer,
 #endif
@@ -679,7 +679,7 @@ void QoccViewWidget::onGraphicalSelectionChanged(QDisplayableModelTreeItem* sele
 {
   insight::dbg()<<"onGraphicalSelectionChanged"<<std::endl;
     // Remove previously displayed sub objects from display
-    for (Handle_AIS_InteractiveObject& o: additionalDisplayObjectsForSelection_)
+    for (Handle(AIS_InteractiveObject)& o: additionalDisplayObjectsForSelection_)
     {
         getContext()->Erase(o, false);
     }
@@ -716,7 +716,7 @@ void QoccViewWidget::onGraphicalSelectionChanged(QDisplayableModelTreeItem* sele
         {
             const std::string& name=p.second;
             const arma::mat& xyz=p.first;
-            Handle_AIS_InteractiveObject o
+            Handle(AIS_InteractiveObject) o
             (
                 new insight::cad::InteractiveText(name, xyz)
             );
@@ -767,11 +767,11 @@ void QoccViewWidget::onGraphicalSelectionChanged(QDisplayableModelTreeItem* sele
 //}
 
 
-QDisplayableModelTreeItem* QoccViewWidget::getOwnerItem(Handle_AIS_InteractiveObject selected)
+QDisplayableModelTreeItem* QoccViewWidget::getOwnerItem(Handle(AIS_InteractiveObject) selected)
 {
   insight::CurrentExceptionContext ec("retrieving owner item of interactive shape");
 
-  Handle_Standard_Transient own=selected->GetOwner();
+  Handle(Standard_Transient) own=selected->GetOwner();
   if (!own.IsNull())
   {
     insight::dbg()<<"owner exists"<<std::endl;
@@ -1160,7 +1160,7 @@ void QoccViewWidget::toggleClip(double px, double py, double pz, double nx, doub
 //     clipPlane_->SetCappingHatchOn();
 //     clipPlane_->SetCappingHatch(Aspect_HS_DIAGONAL_45_WIDE);
 
-//     Handle_Graphic3d_AspectFillArea3d ca=clipPlane_->CappingAspect();
+//     Handle(Graphic3d_AspectFillArea3d) ca=clipPlane_->CappingAspect();
 //     ca->SetEdgeOn();
 
     myView->AddClipPlane(clipPlane_);
@@ -1190,11 +1190,11 @@ Bnd_Box QoccViewWidget::sceneBoundingBox() const
 #if OCC_VERSION_MAJOR<7
     for (AIS_ListIteratorOfListOfInteractive i(loi); i.More(); i.Next())
       {
-          Handle_AIS_InteractiveObject o = i.Value();
+          Handle(AIS_InteractiveObject) o = i.Value();
 #else
     for (auto i=loi.cbegin(); i!=loi.cend(); i++)
       {
-          Handle_AIS_InteractiveObject o = *i;
+          Handle(AIS_InteractiveObject) o = *i;
 #endif
           insight::dbg()<<"next item"<<std::endl;
           if (QFeatureItem* it
@@ -1211,11 +1211,11 @@ Bnd_Box QoccViewWidget::sceneBoundingBox() const
     return bbb;
 }
 
-bool QoccViewWidget::updatePlaneSize(const Handle_AIS_InteractiveObject& ppl, double size)
+bool QoccViewWidget::updatePlaneSize(const Handle(AIS_InteractiveObject)& ppl, double size)
 {
 
     bool changed=false;
-    Handle_AIS_Plane pl = Handle_AIS_Plane::DownCast(ppl);
+    Handle(AIS_Plane) pl = Handle(AIS_Plane)::DownCast(ppl);
     if (!pl.IsNull())
     {
         pl->SetSize(size, size);
@@ -1223,15 +1223,15 @@ bool QoccViewWidget::updatePlaneSize(const Handle_AIS_InteractiveObject& ppl, do
         changed=true;
     }
 
-    const PrsMgr_ListOfPresentableObjects& children = ppl->Children();
+    const auto& children = ppl->Children();
     if (children.Extent()>0)
     {
 //        std::cout<<"checking "<<children.Extent()<<" children"<<std::endl;
-        for (PrsMgr_ListOfPresentableObjects::const_iterator i=children.begin(); i!=children.end(); i++)
+        for (auto i=children.begin(); i!=children.end(); i++)
         {
-    //        Handle_AIS_InteractiveObject pplc = Handle_AIS_InteractiveObject::DownCast(*i);
+    //        Handle(AIS_InteractiveObject) pplc = Handle(AIS_InteractiveObject)::DownCast(*i);
     //        if (!pplc.IsNull()) updatePlaneSize(pplc, size);
-            Handle_AIS_ConnectedInteractive pplc2 = Handle_AIS_ConnectedInteractive::DownCast(*i);
+            Handle(AIS_ConnectedInteractive) pplc2 = Handle(AIS_ConnectedInteractive)::DownCast(*i);
             if (!pplc2.IsNull()) changed|=updatePlaneSize(pplc2->ConnectedTo(), size);
         }
     }
@@ -1255,11 +1255,11 @@ void QoccViewWidget::updatePlanesSizes()
 #if OCC_VERSION_MAJOR<7
     for (AIS_ListIteratorOfListOfInteractive i(loi); i.More(); i.Next())
       {
-          Handle_AIS_InteractiveObject o = i.Value();
+          Handle(AIS_InteractiveObject) o = i.Value();
 #else
     for (auto i=loi.cbegin(); i!=loi.cend(); i++)
       {
-          Handle_AIS_InteractiveObject o = *i;
+          Handle(AIS_InteractiveObject) o = *i;
 #endif
         updatePlaneSize(o, size);
     }
@@ -1270,7 +1270,7 @@ void QoccViewWidget::onShow(QDisplayableModelTreeItem* di)
   insight::CurrentExceptionContext ec("showing model tree item in viewer");
   if (di)
     {
-      Handle_AIS_InteractiveObject ais = di->ais( *getContext() );
+      Handle(AIS_InteractiveObject) ais = di->ais( *getContext() );
 
       getContext()->Display
       (
@@ -1294,7 +1294,7 @@ void QoccViewWidget::onHide(QDisplayableModelTreeItem* di)
   insight::CurrentExceptionContext ec("hiding model tree item in viewer");
   if (di)
     {
-      Handle_AIS_InteractiveObject ais = di->ais( *getContext() );
+      Handle(AIS_InteractiveObject) ais = di->ais( *getContext() );
 
       getContext()->Erase
       (
@@ -1428,11 +1428,11 @@ void QoccViewWidget::doUnfocus(bool newFocusIntended)
 #if OCC_VERSION_MAJOR<7
     for (AIS_ListIteratorOfListOfInteractive i(loi); i.More(); i.Next())
       {
-          Handle_AIS_InteractiveObject o = i.Value();
+          Handle(AIS_InteractiveObject) o = i.Value();
 #else
     for (auto i=loi.cbegin(); i!=loi.cend(); i++)
       {
-          Handle_AIS_InteractiveObject o = *i;
+          Handle(AIS_InteractiveObject) o = *i;
 #endif
         if (o!=focussedObject->ais)
           getContext()->SetTransparency(o, 0, false);
@@ -1444,7 +1444,7 @@ void QoccViewWidget::doUnfocus(bool newFocusIntended)
   }
 }
 
-void QoccViewWidget::onFocus(Handle_AIS_InteractiveObject ais)
+void QoccViewWidget::onFocus(Handle(AIS_InteractiveObject) ais)
 {
   if (focussedObject)
     if (focussedObject->ais == ais) return;
@@ -1459,11 +1459,11 @@ void QoccViewWidget::onFocus(Handle_AIS_InteractiveObject ais)
 #if OCC_VERSION_MAJOR<7
   for (AIS_ListIteratorOfListOfInteractive i(loi); i.More(); i.Next())
     {
-        Handle_AIS_InteractiveObject o = i.Value();
+        Handle(AIS_InteractiveObject) o = i.Value();
 #else
   for (auto i=loi.cbegin(); i!=loi.cend(); i++)
     {
-        Handle_AIS_InteractiveObject o = *i;
+        Handle(AIS_InteractiveObject) o = *i;
 #endif
       if (o!=ais)
         getContext()->SetTransparency(o, 0.9, false);
@@ -2340,7 +2340,7 @@ Standard_Real QoccViewWidget::viewPrecision( bool resized )
 //----------------------------------------------------------------------------------------------------------
 //----------------------------------------------------------------------------------------------------------
 
-//OCCViewScreenshots::OCCViewScreenshots(/*Handle_AIS_InteractiveContext& context, */QString initPath)
+//OCCViewScreenshots::OCCViewScreenshots(/*Handle(AIS_InteractiveContext)& context, */QString initPath)
 //: QDialog(NULL)
 //{
 //  format_ = "pnm";
@@ -2382,7 +2382,7 @@ Standard_Real QoccViewWidget::viewPrecision( bool resized )
 //  cout << "Exporting screenshot to: " << fileName.absoluteFilePath().toStdString() << endl;
 //  char fName[fileName.absoluteFilePath().length()+10];
 //  strcpy(fName, fileName.absoluteFilePath().toStdString().c_str());
-//  const Handle_V3d_View& myView = occWidget_->getView();
+//  const Handle(V3d_View)& myView = occWidget_->getView();
 //  myView->Dump(fName);
 //}
 

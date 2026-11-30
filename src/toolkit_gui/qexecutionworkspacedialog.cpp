@@ -106,7 +106,7 @@ void QExecutionWorkspaceDialog::setHostState(const QString& serverLabel, bool on
         ui->cbHost->setItemIcon(
             i, IQRemoteServerStatus::icon(online ? State::Online : State::Offline) );
         ui->cbHost->setItemData(
-            i, online ? _("online") : _("not reachable"), Qt::ToolTipRole );
+            i, QString( online ? _("online") : _("not reachable") ), Qt::ToolTipRole );
     }
 
     updateHostActionButtons();

@@ -4,30 +4,30 @@ add_subdirectory(views)
 add_subdirectory(convergencebyvariance)
 
 
-find_package(Qt5Test CONFIG REQUIRED)
-find_package(Qt5Widgets CONFIG REQUIRED)
+find_package(Qt6 CONFIG REQUIRED COMPONENTS Test)
+find_package(Qt6 CONFIG REQUIRED COMPONENTS Widgets)
 
 add_executable(test_gui_constrainedsketcher constrainedsketcher.cpp)
 target_link_libraries(test_gui_constrainedsketcher
  insightcad toolkit_gui
- Qt5::Test
+ Qt6::Test
  )
-linkToolkitVtk(test_gui_constrainedsketcher Onscreen)
+target_link_libraries(test_gui_constrainedsketcher toolkit)
 
 add_executable(cadviewertest cadviewerwindow.h cadviewerwindow.cpp)
 
 target_link_libraries(cadviewertest
-      Qt5::Widgets
+      Qt6::Widgets
       toolkit_gui
       )
-linkToolkitVtk(cadviewertest Onscreen)
+target_link_libraries(cadviewertest toolkit)
 
 
 
 add_executable(fileselectiondialog fileselectiondialog.cpp)
 
 target_link_libraries(fileselectiondialog
-      Qt5::Widgets
+      Qt6::Widgets
       toolkit_gui
       )
-linkToolkitVtk(fileselectiondialog Onscreen)
+target_link_libraries(fileselectiondialog toolkit)

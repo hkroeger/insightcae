@@ -245,7 +245,7 @@ QVariant IQRemoteFolderModel::headerData(int section, Qt::Orientation orientatio
 {
   if (section==0 && orientation==Qt::Horizontal && role==Qt::DisplayRole)
   {
-    return showFiles_ ? _("Name") : _("Folder Name");
+    return QString( showFiles_ ? _("Name") : _("Folder Name") );
   }
   return QVariant();
 }

@@ -70,7 +70,7 @@ TopoDS_Shape makeOutlineProjection
   gp_Trsf transform=projector.FullTransformation();
   
   
-  Handle_HLRBRep_Algo brep_hlr = new HLRBRep_Algo;
+  Handle(HLRBRep_Algo) brep_hlr = new HLRBRep_Algo;
   brep_hlr->Add( source );
   brep_hlr->Projector( projector );
   brep_hlr->Update();

@@ -95,7 +95,7 @@ void Email::openInDefaultProgram()
 
 
     // Create temporary file and open it in the user's default email composer
-    QString tmpFilePath = QDir::tempPath().append(QString("/ComposedEmail-%1.eml").arg(QDateTime::currentDateTime().toTime_t()));
+    QString tmpFilePath = QDir::tempPath().append(QString("/ComposedEmail-%1.eml").arg(QDateTime::currentDateTime().toSecsSinceEpoch()));
     QFile tmpFile(tmpFilePath);
     if (tmpFile.open(QIODevice::WriteOnly) == false) {
         qCritical() << "Failed opening temp file for email composing:" << tmpFilePath;

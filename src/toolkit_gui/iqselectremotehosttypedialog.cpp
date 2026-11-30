@@ -1,3 +1,5 @@
+#include <QRegularExpressionValidator>
+#include <QRegularExpression>
 #include "iqselectremotehosttypedialog.h"
 #include "ui_iqselectremotehosttypedialog.h"
 #include "iqsetupwsldistributionwizard.h"
@@ -356,7 +358,7 @@ IQSelectRemoteHostTypeDialog::IQSelectRemoteHostTypeDialog(
 {
   ui->setupUi(this);
 
-  auto *vali = new QRegExpValidator(QRegExp("[a-zA-Z][a-zA-Z0-9]*"), this);
+  auto *vali = new QRegularExpressionValidator(QRegularExpression("[a-zA-Z][a-zA-Z0-9]*"), this);
   ui->leServerLabel->setValidator(vali);
 
   if (result_)

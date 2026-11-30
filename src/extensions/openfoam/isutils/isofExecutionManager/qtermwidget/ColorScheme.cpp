@@ -21,6 +21,8 @@
 
 // Own
 #include "ColorScheme.h"
+#include <QRandomGenerator>
+#include <QRegularExpression>
 #include "tools.h"
 
 // Qt
@@ -179,8 +181,7 @@ ColorEntry ColorScheme::colorEntry(int index , uint randomSeed) const
 {
     Q_ASSERT( index >= 0 && index < TABLE_COLORS );
 
-    if ( randomSeed != 0 )
-        qsrand(randomSeed);
+    QRandomGenerator randomGenerator(randomSeed);
 
     ColorEntry entry = colorTable()[index];
 
@@ -191,9 +192,9 @@ ColorEntry ColorScheme::colorEntry(int index , uint randomSeed) const
         const RandomizationRange& range = _randomTable[index];
 
 
-        int hueDifference = range.hue ? (qrand() % range.hue) - range.hue/2 : 0;
-        int saturationDifference = range.saturation ? (qrand() % range.saturation) - range.saturation/2 : 0;
-        int  valueDifference = range.value ? (qrand() % range.value) - range.value/2 : 0;
+        int hueDifference = range.hue ? (int(randomGenerator.bounded(range.hue))) - range.hue/2 : 0;
+        int saturationDifference = range.saturation ? (int(randomGenerator.bounded(range.saturation))) - range.saturation/2 : 0;
+        int  valueDifference = range.value ? (int(randomGenerator.bounded(range.value))) - range.value/2 : 0;
 
         QColor& color = entry.color;
 
@@ -367,9 +368,9 @@ void ColorScheme::readColorEntry(QSettings * s , int index)
         if (hexColorPattern.match(colorStr).hasMatch())
         {
             // Parsing is always ok as already matched by the regexp
-            r = colorStr.midRef(1, 2).toInt(nullptr, 16);
-            g = colorStr.midRef(3, 2).toInt(nullptr, 16);
-            b = colorStr.midRef(5, 2).toInt(nullptr, 16);
+            r = colorStr.mid(1, 2).toInt(nullptr, 16);
+            g = colorStr.mid(3, 2).toInt(nullptr, 16);
+            b = colorStr.mid(5, 2).toInt(nullptr, 16);
             ok = true;
         }
     }
@@ -502,7 +503,7 @@ ColorScheme* KDE3ColorSchemeReader::read()
 
     ColorScheme* scheme = new ColorScheme();
 
-    QRegExp comment(QLatin1String("#.*$"));
+    QRegularExpression comment(QLatin1String("#.*$"));
     while ( !_device->atEnd() )
     {
         QString line(QString::fromUtf8(_device->readLine()));

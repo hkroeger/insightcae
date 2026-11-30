@@ -3,6 +3,7 @@
 
 #include "base/cppextensions.h"
 #include <boost/algorithm/string/case_conv.hpp>
+#include <boost/container_hash/hash.hpp> // definition of boost::hash_range used by filesystem::hash_value
 
 
 
@@ -11,21 +12,6 @@ namespace boost
 {
 namespace filesystem
 {
-
-
-
-
-template < >
-// path& path::append< typename path::iterator >( typename path::iterator begin, typename path::iterator end, const codecvt_type& cvt)
-path&
-path::append< typename path::iterator >(
-    typename path::iterator begin,
-    typename path::iterator end )
-{
-    for( ; begin != end ; ++begin )
-        *this /= *begin;
-    return *this;
-}
 
 
 
@@ -68,7 +54,8 @@ make_relative(
     }
 
     // Now navigate down the directory branch
-    ret.append( itrTo, a_To.end() );
+    for( ; itrTo != a_To.end(); ++itrTo )
+        ret /= *itrTo;
     return ret;
 }
 

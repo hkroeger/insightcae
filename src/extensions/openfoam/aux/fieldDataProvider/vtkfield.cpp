@@ -1,5 +1,8 @@
 #include "vtkfield.h"
 
+#pragma push_macro("Log")
+#undef Log // OpenFOAM macro clashes with vtkLogger::Log
+#include "vtkLogger.h"
 #include "vtkPolyData.h"
 #include "vtkPointData.h"
 #include "vtkPolyDataReader.h"
@@ -10,6 +13,8 @@
 #include "vtkIdTypeArray.h"
 #include "vtkDataObject.h"
 #include "vtkUnstructuredGrid.h"
+#pragma pop_macro("Log")
+
 
 #include "vtkconversion.h"
 #include "base/vtkgridconversion.h"

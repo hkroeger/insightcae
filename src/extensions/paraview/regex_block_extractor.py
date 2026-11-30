@@ -24,7 +24,8 @@ import vtk
 import re
 
 
-@smproxy.filter(name="RegexBlockExtractor", label="Regex Extract Block")
+@smproxy.filter(name="RegexBlockExtractor", label="Regex Extract Block",
+               support_reload=False)
 @smhint.xml('<ShowInMenu category="Filters"/>')
 @smproperty.input(name="Input", port_index=0)
 @smdomain.datatype(dataTypes=["vtkMultiBlockDataSet"], composite_data_supported=True)

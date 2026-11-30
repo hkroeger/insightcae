@@ -1,6 +1,7 @@
 #ifndef IQPARAMETERSETMODEL_H
 #define IQPARAMETERSETMODEL_H
 
+#include "qtboosttypetraits.h"
 #include "base/cppextensions.h"
 #include "base/parameter.h"
 #include "base/parameters/subsetparameter.h"

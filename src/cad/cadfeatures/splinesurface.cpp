@@ -107,7 +107,7 @@ void SplineSurface::build()
         }
     }
     GeomAPI_PointsToBSplineSurface spfbuilder ( pts_col );
-    Handle_Geom_BSplineSurface srf=spfbuilder.Surface();
+    Handle(Geom_BSplineSurface) srf=spfbuilder.Surface();
     setShape ( BRepBuilderAPI_MakeFace ( srf, true ) );
 }
 

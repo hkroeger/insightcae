@@ -72,6 +72,7 @@ public:
 
     SymbolTable symbols() override;
     FeatureProperties featureProperties(const QString& name) override;
+    SelectionInfo testSelection(const QString& feature, const QString& entity, const QString& rule) override;
 
     struct BuildResult
     {

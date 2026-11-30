@@ -18,6 +18,7 @@
  *
  */
 
+#include <iostream>
 #include "lsdyna/femmesh.h"
 
 #include "base/boost_include.h"
@@ -39,6 +40,9 @@
 
 
 using namespace insight;
+using std::cout;
+using std::cerr;
+using std::endl;
 
 
 int main(int argc, char *argv[])

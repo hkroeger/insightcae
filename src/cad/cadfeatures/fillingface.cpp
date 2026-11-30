@@ -255,7 +255,7 @@ FeatureCmdInfoList FillingFace::ruleDocumentation()
         (
             "FillingFace",
          
-            "( <feature:e0>|<edgeSelection:e0>, <feature:e1>|<edgeSelection:e1 [, inverted] )",
+            "( <feature:e0>|<edgeSelection:e0>, <feature:e1>|<edgeSelection:e1> [, inverted] )",
 
             _("Creates an interpolated surface between two edges. The two edges e0 and e1 can be given either as edge features or edge selection sets.")
         )

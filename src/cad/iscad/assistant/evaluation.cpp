@@ -537,6 +537,7 @@ QJsonObject TaskResult::toJson() const
         {"finish_reason", finishReason},
         {"errors", QJsonArray::fromStringList(errors)},
         {"warnings", QJsonArray::fromStringList(warnings)},
+        {"reminders", QJsonArray::fromStringList(reminders)},
         {"max_prompt_tokens", maxPromptTokens},
         {"model_responses", modelResponses},
         {"tool_calls", toolCalls},
@@ -584,6 +585,7 @@ TaskResult EvalRunner::runTask(const EvalTask& task, int run)
     agent.setDisabledTools(cfg_.disabledTools);
     agent.setReferenceIndex(cfg_.referenceIndex);
     agent.setMaxSteps(task.maxSteps>0 ? task.maxSteps : cfg_.maxSteps);
+    agent.setRemindersEnabled(cfg_.reminders);
     agent.setBackend(backendFactory_());
 
     QEventLoop loop;
@@ -600,6 +602,12 @@ TaskResult EvalRunner::runTask(const EvalTask& task, int run)
             });
     connect(&agent, &ISCADAssistantAgent::errorOccurred, this,
             [&res](const QString& msg) { res.errors<<msg; });
+    connect(&agent, &ISCADAssistantAgent::reminderSent, this,
+            [&res, this](const QString& kind, const QString&)
+            {
+                res.reminders<<kind;
+                Q_EMIT progress("  REMINDER: "+kind);
+            });
     connect(&agent, &ISCADAssistantAgent::statusMessage, this,
             [this](const QString& msg) { Q_EMIT progress("  "+msg); });
     connect(&agent, &ISCADAssistantAgent::contextWarning, this,
@@ -780,6 +788,42 @@ QString EvalRunner::markdownReport(const QList<TaskResult>& results, const QJson
     for (auto it=cat.begin(); it!=cat.end(); ++it)
         md+=QString("| %1 | %2/%3 |\n").arg(it.key()).arg(it.value().first).arg(it.value().second);
 
+    // held-out tasks (ids holdout_*, not used for tuning the assistant) separately
+    {
+        int nh=0, ph=0, nt=0, pt=0;
+        for (const auto& r: results)
+        {
+            bool h=r.taskId.startsWith("holdout_");
+            (h ? nh : nt)++;
+            if (r.passed) (h ? ph : pt)++;
+        }
+        if (nh>0 && nt>0)
+            md+=QString("\n| Task set | Passed |\n|---|---|\n| tuning | %1/%2 |\n| held-out | %3/%4 |\n")
+                    .arg(pt).arg(nt).arg(ph).arg(nh);
+    }
+
+    // pass rate per task over the repetitions
+    {
+        QStringList order;
+        QMap<QString, QPair<int,int> > task;
+        for (const auto& r: results)
+        {
+            if (!task.contains(r.taskId)) order<<r.taskId;
+            auto& t=task[r.taskId];
+            ++t.second;
+            if (r.passed) ++t.first;
+        }
+        bool repeated=false;
+        for (const auto& t: task)
+            if (t.second>1) repeated=true;
+        if (repeated)
+        {
+            md+="\n| Task | Passed |\n|---|---|\n";
+            for (const auto& id: order)
+                md+=QString("| %1 | %2/%3 |\n").arg(id).arg(task[id].first).arg(task[id].second);
+        }
+    }
+
     md+="\n| Task | Run | Result | Steps | Tool calls (failed) | Tokens in/cached/out | Max. prompt | Cost | Time | Failed checks, warnings |\n"
         "|---|---|---|---|---|---|---|---|---|---|\n";
     for (const auto& r: results)
@@ -793,6 +837,8 @@ QString EvalRunner::markdownReport(const QList<TaskResult>& results, const QJson
         QString f=failed.join("; ").left(300);
         for (const auto& w: r.warnings)
             f+=(f.isEmpty() ? "" : "; ")+QString("warning: %1").arg(w.left(150));
+        if (!r.reminders.isEmpty())
+            f+=(f.isEmpty() ? "" : "; ")+QString("reminders: %1").arg(r.reminders.join(", "));
         f=f.replace('|', '/').replace('\n', ' ');
         md+=QString("| %1 | %2 | %3 | %4 | %5 (%6) | %7/%8/%9 | %10 | %11 | %12 s | %13 |\n")
                 .arg(r.taskId).arg(r.run+1)

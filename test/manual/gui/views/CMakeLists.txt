@@ -6,7 +6,7 @@ add_executable(test_views
     test_views.cpp
 )
 target_enable_qt(test_views)
-linkToolkitVtk(test_views Onscreen)
+target_link_libraries(test_views toolkit)
 
 target_include_directories(test_views
     PUBLIC ${CMAKE_CURRENT_BINARY_DIR}
@@ -14,4 +14,4 @@ target_include_directories(test_views
 )
 target_link_libraries(test_views
     toolkit_gui
-    Qt5::Widgets)
+    Qt6::Widgets)

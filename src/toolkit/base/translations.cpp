@@ -1,5 +1,6 @@
 
 #include "translations.h"
+#include "installationenvironment.h"
 #include <boost/filesystem.hpp>
 
 GettextInit::GettextInit(const char* domain, const char* directory, InitType it)
@@ -21,7 +22,11 @@ GettextInit::GettextInit(const char* domain, const char* directory, InitType it)
     setlocale(LC_NUMERIC, "C");
 
     boost::filesystem::path tdir;
-    if (auto sd=getenv("INSIGHT_INSTDIR"))
+    if (!insight::installationPrefix().empty())
+    {
+        tdir=insight::installationPrefix()/"share"/"insight";
+    }
+    else if (auto sd=getenv("INSIGHT_INSTDIR"))
     {
         tdir=sd;
         tdir=tdir/"share"/"insight";

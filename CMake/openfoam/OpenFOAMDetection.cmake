@@ -300,7 +300,9 @@ macro(_insight_of_detect ID)
     foreach(_sd ${_INSIGHT_OF_FAMILY_${_of_FAMILY}_SEARCH_DIRS})
       _insight_of_expand(${ID} "${_sd}" _sd)
       if (_sd AND IS_DIRECTORY "${_sd}")
-        string(APPEND ${ID}_LIB_SEARCHFLAGS " -L${_sd}")
+        # -rpath-link: let the linker resolve transitive dependencies of the
+        # OpenFOAM libraries (newer versions split libraries, e.g. thermoTools)
+        string(APPEND ${ID}_LIB_SEARCHFLAGS " -L${_sd} -Wl,-rpath-link,${_sd}")
       endif()
     endforeach()
     string(STRIP "${${ID}_LIB_SEARCHFLAGS}" ${ID}_LIB_SEARCHFLAGS)
@@ -386,7 +388,11 @@ function(_insight_of_setup_target KIND ID targetname sources exename includes)
     COMPILE_FLAGS "${${ID}_CXX_FLAGS}"
     LINK_FLAGS "${_linkflags} ${${ID}_LIB_SEARCHFLAGS}"
     OUTPUT_NAME ${exename}
+    # no RPATH: libraries are found through the OpenFOAM environment
+    # (e.g. the Pstream variant depends on the selected MPI)
     BUILD_WITH_INSTALL_RPATH TRUE
+    INSTALL_RPATH ""
+    INSTALL_RPATH_USE_LINK_PATH FALSE
   )
   target_link_libraries(${targetname} ${${ID}_LIBRARIES} ${ARGN} ${${ID}_EXTRA_LINK_LIBS})
 

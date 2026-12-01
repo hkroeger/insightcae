@@ -453,6 +453,9 @@ ADD_DEFINITIONS(
 
 # OF_VERSIONS: the OpenFOAM versions, for which targets are created.
 # Can be set to a subset before calling setup_*_target_OF; defaults to all detected versions.
+# Either an explicit list (set(OF_VERSIONS OFesi2112 OFesi2506)) or a selection by
+# fork and version range, e.g. select_OF_versions(FORK esi MIN OFesi1806)
+# (see CMake/openfoam/OpenFOAMDetection.cmake).
 macro(version_list_OF)
   if (NOT OF_VERSIONS)
     set(OF_VERSIONS ${INSIGHT_OF_DETECTED_VERSIONS})

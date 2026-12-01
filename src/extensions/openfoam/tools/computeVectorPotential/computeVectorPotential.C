@@ -71,6 +71,7 @@
 #include "fixedValueFvPatchFields.H"
 #include "zeroGradientFvPatchFields.H"
 #include "wedgePolyPatch.H"
+#include "pTraits.H"
 
 #if (OF_VERSION>=020000) && !defined(OF_FORK_extend)
 #define CVP_HAVE_CYCLIC_PAIRS
@@ -475,7 +476,7 @@ public:
 
             // centre on axis: c_nbr = R c_own + (I-R) c
             DenseMatrix K(9);
-            tensor IR = tensor::I - R;
+            tensor IR = pTraits<tensor>::I - R;
             for (int k=0; k<9; k++) K[k]=IR.component(k);
             vector rhs = gn.centre - (R & go.centre);
             std::vector<double> b(3);
@@ -485,7 +486,7 @@ public:
 
             Info<<"  periodic pair "<<ownName<<" -> "<<nbrName
                 <<": rotational, angle "
-                <<std::acos(max(-1.0, min(1.0, -cosAng)))*180.0/constant::mathematical::pi<<" deg"
+                <<std::acos(max(-1.0, min(1.0, -cosAng)))*180.0/M_PI<<" deg"
                 <<", axis "<<ax<<", centre "<<ctr<<endl;
 
             if (haveCentre)
@@ -618,7 +619,12 @@ dictionary solverControls(const fvMesh& mesh, const word& name)
     const dictionary& fvs = mesh.solutionDict();
     if (fvs.found("solvers") && fvs.subDict("solvers").found(name))
     {
-        return dictionary(mesh.solverDict(name));
+        return dictionary(mesh
+#if (OF_VERSION<=010604)
+                                   .solutionDict()
+#endif
+                                   .solverDict(name)
+                               );
     }
 
     dictionary d;

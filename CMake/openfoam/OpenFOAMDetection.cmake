@@ -30,6 +30,9 @@
 # Targets are created with setup_exe_target_for_OF(<ID> ...) and
 # setup_lib_target_for_OF(<ID> ...).
 #
+# select_OF_versions(FORK ... MIN ... MAX ...) selects the versions for the
+# targets of a directory by fork and version range (see below).
+#
 # To support a new OpenFOAM version, add a file to CMake/openfoam/versions/.
 # See the documentation of insight_define_openfoam() below.
 #
@@ -356,6 +359,95 @@ macro(insight_detect_openfoam_versions)
     _insight_of_detect(${_id})
   endforeach()
 endmacro()
+
+
+
+
+#
+# Select the OpenFOAM versions, for which the targets of the current directory
+# are built (alternative to an explicit set(OF_VERSIONS <ID>...) whitelist).
+#
+# select_OF_versions(
+#   [FORK <fork>...]        keep only these forks (vanilla, esi, engys, extend)
+#   [FAMILY <family>...]    keep only these families (openfoam, extend)
+#   [MIN <ID|nnnnnn>]       drop versions whose OF_VERSION is below this bound (inclusive)
+#   [MAX <ID|nnnnnn>]       drop versions whose OF_VERSION is above this bound (inclusive)
+#   [EXCLUDE <ID>...]       drop these versions
+#   [INCLUDE <ID>...]       add these versions regardless of the filters above
+# )
+#
+# The bounds are given either as version ID (its OF_VERSION is used) or as
+# OF_VERSION number. OF_VERSION numbers are not comparable across forks
+# (foam-extend 0106xx, Foundation 0201xx-0700xx, ESI 0400xx-0607xx), so ranges
+# should normally be combined with FORK. Examples:
+#
+#   select_OF_versions(FORK esi MIN OFesi1806)      # all ESI versions from v1806 on
+#   select_OF_versions(FORK vanilla MAX OF23x)      # Foundation versions up to 2.3.x
+#   select_OF_versions(FORK esi MIN OFesi2112 EXCLUDE OFesi2506 INCLUDE OF23x)
+#
+# Sets OF_VERSIONS in the calling scope to the matching detected versions,
+# ordered by OF_VERSION. If no detected version matches, OF_VERSIONS is set
+# to NONE (an empty list would mean "all detected versions").
+#
+function(select_OF_versions)
+  cmake_parse_arguments(S "" "MIN;MAX" "FORK;FAMILY;EXCLUDE;INCLUDE" ${ARGN})
+  if (S_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR "select_OF_versions: unknown arguments ${S_UNPARSED_ARGUMENTS}")
+  endif()
+
+  get_property(_defined GLOBAL PROPERTY INSIGHT_OF_DEFINED_VERSIONS)
+  foreach(_id ${S_EXCLUDE} ${S_INCLUDE})
+    if (NOT _id IN_LIST _defined)
+      message(FATAL_ERROR "select_OF_versions: unknown OpenFOAM version ${_id}")
+    endif()
+  endforeach()
+
+  foreach(_kind FORK FAMILY)
+    set(_known)
+    foreach(_id ${_defined})
+      get_property(_v GLOBAL PROPERTY INSIGHT_OF_${_id}_${_kind})
+      list(APPEND _known ${_v})
+    endforeach()
+    foreach(_v ${S_${_kind}})
+      if (NOT _v IN_LIST _known)
+        message(FATAL_ERROR "select_OF_versions: unknown ${_kind} ${_v}")
+      endif()
+    endforeach()
+  endforeach()
+
+  foreach(_bound MIN MAX)
+    if (DEFINED S_${_bound})
+      if (NOT S_${_bound} MATCHES "^[0-9]+$")
+        if (NOT S_${_bound} IN_LIST _defined)
+          message(FATAL_ERROR "select_OF_versions: ${_bound}: unknown OpenFOAM version ${S_${_bound}}")
+        endif()
+        get_property(S_${_bound} GLOBAL PROPERTY INSIGHT_OF_${S_${_bound}}_OF_VERSION)
+      endif()
+    endif()
+  endforeach()
+
+  set(_result)
+  foreach(_id ${INSIGHT_OF_DETECTED_VERSIONS})
+    get_property(_fork GLOBAL PROPERTY INSIGHT_OF_${_id}_FORK)
+    get_property(_family GLOBAL PROPERTY INSIGHT_OF_${_id}_FAMILY)
+    get_property(_ver GLOBAL PROPERTY INSIGHT_OF_${_id}_OF_VERSION)
+    if (_id IN_LIST S_INCLUDE)
+      list(APPEND _result ${_id})
+    elseif (_id IN_LIST S_EXCLUDE)
+    elseif (S_FORK AND NOT _fork IN_LIST S_FORK)
+    elseif (S_FAMILY AND NOT _family IN_LIST S_FAMILY)
+    elseif (DEFINED S_MIN AND _ver LESS S_MIN)
+    elseif (DEFINED S_MAX AND _ver GREATER S_MAX)
+    else()
+      list(APPEND _result ${_id})
+    endif()
+  endforeach()
+
+  if (NOT _result)
+    set(_result NONE)
+  endif()
+  set(OF_VERSIONS ${_result} PARENT_SCOPE)
+endfunction()
 
 
 

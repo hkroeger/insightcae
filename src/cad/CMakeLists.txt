@@ -95,6 +95,7 @@ add_library(insightcad SHARED
   subshapenumbering.cpp subshapenumbering.h
   polytriangulationelementiterator.h polytriangulationelementiterator.cpp
   polytriangulationnodeiterator.h polytriangulationnodeiterator.cpp
+  discretehydrostatics.h discretehydrostatics.cpp
   cademesh.h cademesh.cpp
   ivtkoccshape.h ivtkoccshape.cpp
 

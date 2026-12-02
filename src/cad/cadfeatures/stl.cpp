@@ -344,7 +344,8 @@ FeatureCmdInfoList STL::ruleDocumentation()
 
           "( <path:filename> [, <feature:other transform feature> ] )",
 
-          _("Import a triangulated surface for display. The result can only be used for display, no operations can be performed on it."
+          _("Import a triangulated surface for display. The result can only be used for display, no modelling operations can be performed on it."
+            " It can be used as hull in Hydrostatics (evaluated from the triangulation, which should be closed). "
             "Transformations can be reused from other transform features. The name of another transformed feature can be provided optionally.")
           )
         };

@@ -37,18 +37,42 @@ class Hydrostatics
 
   /**
    * ship assembly, from which mass and CoG are taken.
-   * Null, if mass_ and CoG_ are given directly.
+   * Null, if CoG_ (and optionally mass_) are given directly.
    */
   FeaturePtr shipmodel_;
+
+  /**
+   * mass, if given directly. If null (and no shipmodel given),
+   * the mass equals the displacement times the water density
+   * (floating equilibrium).
+   */
   ScalarPtr mass_;
   VectorPtr CoG_;
+
+  /**
+   * water density, used for the mass, if no mass is given.
+   * If null, defaultWaterDensity is used.
+   */
+  ScalarPtr waterDensity_;
 
   VectorPtr psurf_;
   VectorPtr nsurf_;
   VectorPtr elong_;
   VectorPtr evert_;
-    
+
+  /**
+   * true, if the hull is only available as triangulation (e.g. STL).
+   * Then the properties are computed from surface integrals
+   * over the triangulation instead of from the BRep.
+   */
+  bool isDiscreteHull() const;
+
 public:
+  /**
+   * water density [kg/m^3], if not specified otherwise
+   */
+  static constexpr double defaultWaterDensity = 1000.;
+
   /**
    * lateral direction
    */
@@ -98,7 +122,10 @@ public:
           );
 
   /**
-   * alternative: mass and centre of gravity are specified directly
+   * alternative: centre of gravity is specified directly.
+   * The mass is specified directly, or, if mass is null,
+   * computed from the displacement and the water density
+   * (waterDensity, or defaultWaterDensity, if null).
    */
   Hydrostatics
       (
@@ -108,22 +135,22 @@ public:
           VectorPtr psurf,
           VectorPtr nsurf,
           VectorPtr elong,
-          VectorPtr evert
+          VectorPtr evert,
+          ScalarPtr waterDensity
           );
 
   /**
-   * parser helper: either shipmodel or mass and CoG need to be given
+   * parser helper: either shipmodel or CoG (and optionally mass
+   * or water density) need to be given
    */
   static PostprocActionPtr createFromParser
       (
+          const std::vector<VectorPtr>& psurf_nsurf_elong_evert,
           FeaturePtr hullvolume,
           const boost::optional<ScalarPtr>& mass,
           const boost::optional<VectorPtr>& CoG,
           const boost::optional<FeaturePtr>& shipmodel,
-          VectorPtr psurf,
-          VectorPtr nsurf,
-          VectorPtr elong,
-          VectorPtr evert
+          const boost::optional<ScalarPtr>& waterDensity
           );
 
 public:

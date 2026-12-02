@@ -46,7 +46,15 @@ size_t Hydrostatics::calcHash() const
 {
   ParameterListHash h;
   h+=*hullvolume_;
-  h+=*shipmodel_;
+  if (shipmodel_)
+  {
+    h+=*shipmodel_;
+  }
+  else
+  {
+    h+=*mass_;
+    h+=*CoG_;
+  }
   h+=*psurf_;
   h+=*nsurf_;
   h+=*elong_;
@@ -69,6 +77,53 @@ Hydrostatics::Hydrostatics
 {}
 
 
+Hydrostatics::Hydrostatics
+(
+  FeaturePtr hullvolume,
+  ScalarPtr mass,
+  VectorPtr CoG,
+  VectorPtr psurf,
+  VectorPtr nsurf,
+  VectorPtr elong,
+  VectorPtr evert
+)
+: hullvolume_(hullvolume),
+  mass_(mass), CoG_(CoG),
+  psurf_(psurf), nsurf_(nsurf),
+  elong_(elong), evert_(evert)
+{}
+
+
+PostprocActionPtr Hydrostatics::createFromParser
+(
+  FeaturePtr hullvolume,
+  const boost::optional<ScalarPtr>& mass,
+  const boost::optional<VectorPtr>& CoG,
+  const boost::optional<FeaturePtr>& shipmodel,
+  VectorPtr psurf,
+  VectorPtr nsurf,
+  VectorPtr elong,
+  VectorPtr evert
+)
+{
+  if (shipmodel && !mass && !CoG)
+  {
+    return create<FeaturePtr,FeaturePtr,VectorPtr,VectorPtr,VectorPtr,VectorPtr>(
+          hullvolume, *shipmodel, psurf, nsurf, elong, evert );
+  }
+  else if (!shipmodel && mass && CoG)
+  {
+    return create<FeaturePtr,ScalarPtr,VectorPtr,VectorPtr,VectorPtr,VectorPtr,VectorPtr>(
+          hullvolume, *mass, *CoG, psurf, nsurf, elong, evert );
+  }
+  else
+  {
+    throw insight::Exception(
+          "Hydrostatics: expected either (hull, shipmodel) or (hull, mass, CoG)!" );
+  }
+}
+
+
 void Hydrostatics::build()
 {
   elat_=arma::cross(nsurf_->value(), elong_->value());
@@ -76,7 +131,16 @@ void Hydrostatics::build()
   std::shared_ptr<Cutaway> submerged_volume = std::dynamic_pointer_cast<Cutaway,Feature>( Cutaway::create(hullvolume_, psurf_, nsurf_) );
   submerged_volume->checkForBuildDuringAccess();
   V_=submerged_volume->modelVolume();
-  m_=shipmodel_->mass();
+  if (shipmodel_)
+  {
+    m_=shipmodel_->mass();
+    G_=shipmodel_->modelCoG();
+  }
+  else
+  {
+    m_=mass_->value();
+    G_=CoG_->value();
+  }
 
   FeaturePtr csf = submerged_volume->providedSubshapes().find("CutSurface")->second;
   if (!csf)
@@ -96,7 +160,6 @@ void Hydrostatics::build()
   pcp.Moments(I_(0), I_(1), I_(2));
   double BM = I_.min()/V_;
 
-  G_ = shipmodel_->modelCoG();
   B_ = submerged_volume->modelCoG();
   M_ = B_ + BM*(evert_->value());
 }
@@ -131,11 +194,15 @@ void Hydrostatics::insertrule(parser::ISCADParser& ruleset)
                  > ruleset.r_vectorExpression > ','
                  > ruleset.r_vectorExpression > ')'
                  > qi::lit("<<")
-                 > '(' > ruleset.r_solidmodel_expression > ','
-                 > ruleset.r_solidmodel_expression > ')' > ';' ) // (1) hull and (2) ship
+                 > '(' > ruleset.r_solidmodel_expression > ','  // (6) hull
+                 // either (7) mass and (8) CoG, or (9) ship model
+                 > -( ruleset.r_scalarExpression >> ',' )
+                 > -( ruleset.r_vectorExpression >> ')' )
+                 > -( ruleset.r_solidmodel_expression >> ')' )
+                 > ';' )
                     [ qi::_val = phx::bind(
-                     &Hydrostatics::create<FeaturePtr,FeaturePtr,VectorPtr,VectorPtr,VectorPtr,VectorPtr>,
-                     qi::_6, qi::_7, qi::_2, qi::_3, qi::_4, qi::_5) ]
+                     &Hydrostatics::createFromParser,
+                     qi::_6, qi::_7, qi::_8, qi::_9, qi::_2, qi::_3, qi::_4, qi::_5) ]
                 )
             );
 }

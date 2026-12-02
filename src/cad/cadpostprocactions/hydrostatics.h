@@ -34,7 +34,14 @@ class Hydrostatics
 {
 
   FeaturePtr hullvolume_;
+
+  /**
+   * ship assembly, from which mass and CoG are taken.
+   * Null, if mass_ and CoG_ are given directly.
+   */
   FeaturePtr shipmodel_;
+  ScalarPtr mass_;
+  VectorPtr CoG_;
 
   VectorPtr psurf_;
   VectorPtr nsurf_;
@@ -84,6 +91,35 @@ public:
       (
           FeaturePtr hullvolume,
           FeaturePtr shipmodel,
+          VectorPtr psurf,
+          VectorPtr nsurf,
+          VectorPtr elong,
+          VectorPtr evert
+          );
+
+  /**
+   * alternative: mass and centre of gravity are specified directly
+   */
+  Hydrostatics
+      (
+          FeaturePtr hullvolume,
+          ScalarPtr mass,
+          VectorPtr CoG,
+          VectorPtr psurf,
+          VectorPtr nsurf,
+          VectorPtr elong,
+          VectorPtr evert
+          );
+
+  /**
+   * parser helper: either shipmodel or mass and CoG need to be given
+   */
+  static PostprocActionPtr createFromParser
+      (
+          FeaturePtr hullvolume,
+          const boost::optional<ScalarPtr>& mass,
+          const boost::optional<VectorPtr>& CoG,
+          const boost::optional<FeaturePtr>& shipmodel,
           VectorPtr psurf,
           VectorPtr nsurf,
           VectorPtr elong,

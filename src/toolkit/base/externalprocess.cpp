@@ -7,6 +7,7 @@
 #include <boost/process/v1/async.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <iostream>
+#include <mutex>
 
 #ifndef WIN32
 #include <boost/process/v1/extend.hpp>
@@ -294,6 +295,29 @@ void Job::runAndTransferOutput
 }
 
 
+namespace {
+
+/**
+ * wait until the process has exited or the timeout has elapsed
+ * @return true, if the process is not running anymore
+ */
+bool waitForExit(boost::process::child& p, boost::chrono::milliseconds timeout)
+{
+  auto until = boost::chrono::steady_clock::now() + timeout;
+  for (;;)
+  {
+    std::error_code ec;
+    if (!p.running(ec) || ec) return true;
+    if (boost::chrono::steady_clock::now() >= until) return false;
+    boost::this_thread::sleep_for(boost::chrono::milliseconds(50));
+  }
+}
+
+}
+
+
+
+
 void Job::ios_run_with_interruption(
     std::function<void(const std::string& line)> processStdOut,
     std::function<void(const std::string& line)> processStdErr )
@@ -301,47 +325,132 @@ void Job::ios_run_with_interruption(
   processStdOut_ = processStdOut;
   processStdErr_ = processStdErr;
 
+  // An exception from a line callback must not end the reader:
+  // the pipe would fill up and the process would block forever on write.
+  // Keep draining and report the first exception after the process has ended.
+  std::mutex mx;
+  std::exception_ptr callbackError;
+
+  auto readLines =
+      [&mx,&callbackError](
+          std::istream& is,
+          const std::function<void(const std::string&)>& processLine )
+      {
+        std::string line;
+        while (extendedGetline<std::istream>(is, line))
+        {
+          if (processLine)
+          {
+            try
+            {
+              processLine(line);
+            }
+            catch (...)
+            {
+              std::lock_guard<std::mutex> l(mx);
+              if (!callbackError) callbackError=std::current_exception();
+            }
+          }
+        }
+      };
 
   insight::Thread outReader, errReader;
-
-  outReader.launch([this](){
-      std::string line;
-      while (extendedGetline<std::istream>(out_, line))
-      {
-          if (processStdOut_)
-          {
-              processStdOut_(line);
-          }
-      }
-  });
-
-  errReader.launch([this](){
-      std::string line;
-      while (extendedGetline<std::istream>(err_, line))
-      {
-          if (processStdErr_)
-          {
-              processStdErr_(line);
-          }
-      }
-  });
+  outReader.launch([&]() { readLines(out_, processStdOut_); });
+  errReader.launch([&]() { readLines(err_, processStdErr_); });
 
 
-  while (process_->running())
+  bool interrupted=false;
+  std::exception_ptr processError;
+  try
   {
-      try
-      {
-          boost::this_thread::interruption_point();
-      }
-      catch (const boost::thread_interrupted& i)
-      {
+    while (process_->running())
+    {
+      // interruption point
+      boost::this_thread::sleep_for(boost::chrono::milliseconds(100));
+    }
+  }
+  catch (const boost::thread_interrupted&)
+  {
+    interrupted=true;
+  }
+  catch (...)
+  {
+    // e.g. process_error from running(): don't leave the process behind
+    processError=std::current_exception();
+  }
+
+
+  {
+    // the cleanup must complete, even if this thread is interrupted (again)
+    boost::this_thread::disable_interruption di;
+
+    auto killHard = [this]()
+    {
+      try { terminate(); } // SIGKILL, whole group, if own process group
+      catch (...) {}
+    };
+
+    if (interrupted || processError)
+    {
 #ifdef WIN32
-          process_->terminate();
+      killHard();
 #else
-          signalProcessGroup(SIGTERM);
-#endif
-          throw i;
+      signalProcessGroup(SIGTERM);
+      if (!waitForExit(*process_, boost::chrono::seconds(5)))
+      {
+        killHard();
       }
+#endif
+    }
+
+    // The readers end at EOF, i.e. when all holders of the pipes' write ends are gone.
+    // A descendant of the process (e.g. the ssh child of rsync) may still hold them.
+    bool outDone=false, errDone=false;
+    auto joinReaders = [&](boost::chrono::milliseconds timeout)
+    {
+      // try_join_for must not be called again on an already joined thread
+      if (!outDone) outDone=outReader.try_join_for(timeout);
+      if (!errDone) errDone=errReader.try_join_for(timeout);
+      return outDone && errDone;
+    };
+
+    if (!joinReaders(boost::chrono::seconds(5)))
+    {
+      killHard();
+      if (!joinReaders(boost::chrono::seconds(5)))
+      {
+        std::cerr << "Warning: output pipes of external process "
+                  << process_->id()
+                  << " are still held open by another process, waiting for it to finish."
+                  << std::endl;
+      }
+    }
+    // if still not finished, the readers' destructors wait
+  }
+
+  if (interrupted)
+  {
+    throw boost::thread_interrupted();
+  }
+  if (processError)
+  {
+    std::rethrow_exception(processError);
+  }
+  if (callbackError)
+  {
+    // don't fail the whole run because of an output processing problem
+    try
+    {
+      std::rethrow_exception(callbackError);
+    }
+    catch (const std::exception& ex)
+    {
+      insight::Warning("error while processing the output of an external process: %s", ex.what());
+    }
+    catch (...)
+    {
+      insight::Warning("unknown error while processing the output of an external process");
+    }
   }
 }
 

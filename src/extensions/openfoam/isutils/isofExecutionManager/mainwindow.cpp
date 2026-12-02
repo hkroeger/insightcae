@@ -392,12 +392,8 @@ MainWindow::MainWindow(const boost::filesystem::path& location, QWidget *parent)
   connect(ui->actionRemote_Local_restart_periodically, &QAction::triggered, this,
           [this]()
           {
-              bool ok;
-              int seconds=QInputDialog::getInt(
-                  this, "Time interval for auto restart",
-                  "Please enter time interval from transfer end to next restart:",
-                  300, -1, INT_MAX, 1, &ok);
-              if (ok)
+              int seconds=askAutoRestartInterval();
+              if (seconds>0)
               {
                 syncRemoteToLocal(false, seconds);
               }
@@ -411,12 +407,8 @@ MainWindow::MainWindow(const boost::filesystem::path& location, QWidget *parent)
   connect(ui->actionRemote_Local_incl_proc_dirs_restart_periodically, &QAction::triggered, this,
           [this]()
           {
-              bool ok;
-              int seconds=QInputDialog::getInt(
-                  this, "Time interval for auto restart",
-                  "Please enter time interval from transfer end to next restart:",
-                  300, -1, INT_MAX, 1, &ok);
-              if (ok)
+              int seconds=askAutoRestartInterval();
+              if (seconds>0)
               {
                   syncRemoteToLocal(true, seconds);
               }
@@ -928,6 +920,31 @@ MainWindow::~MainWindow()
 
 
 
+namespace {
+
+QString formatSeconds(int s)
+{
+  return QString("%1:%2").arg(s/60).arg(s%60, 2, 10, QChar('0'));
+}
+
+}
+
+
+
+
+int MainWindow::askAutoRestartInterval()
+{
+  bool ok;
+  int seconds=QInputDialog::getInt(
+      this, "Time interval for auto restart",
+      "Please enter time interval (in seconds) from transfer end to next restart:",
+      300, 1, INT_MAX, 1, &ok);
+  return ok ? seconds : -1;
+}
+
+
+
+
 void MainWindow::syncLocalToRemote(
     bool includeProcDirs,
     const std::vector<boost::filesystem::path>& selection )
@@ -943,11 +960,23 @@ void MainWindow::syncLocalToRemote(
     statusBar()->addPermanentWidget(pb);
     connect(rstr, &QObject::destroyed, pb, &QProgressBar::deleteLater);
 
+    auto stopBtn = new QPushButton("Stop transfer");
+    stopBtn->setToolTip("Interrupt the running transfer to the remote location");
+    statusBar()->addPermanentWidget(stopBtn);
+    connect(rstr, &QObject::destroyed, stopBtn, &QObject::deleteLater);
+    connect(stopBtn, &QPushButton::clicked, rstr,
+            [rstr,stopBtn]()
+            {
+              stopBtn->setEnabled(false);
+              rstr->interrupt();
+            } );
+
     connect(rstr, &insight::RunSyncToRemote::progressValueChanged, pb, &QProgressBar::setValue);
     connect(rstr, &insight::RunSyncToRemote::progressTextChanged,
             std::bind(&QStatusBar::showMessage, statusBar(), std::placeholders::_1, 0) );
+
     connect(rstr, &insight::RunSyncToRemote::transferFinished, this,
-            [&]()
+            [this]()
             {
               statusBar()->showMessage("Transfer to remote location finished");
               // show the new remote contents
@@ -955,14 +984,28 @@ void MainWindow::syncLocalToRemote(
                 remoteFilesModel_->refreshBelow(QModelIndex());
             }
     );
-    connect(rstr, &insight::RunSyncToRemote::transferFinished, rstr, &QObject::deleteLater);
+    connect(rstr, &insight::RunSyncToRemote::transferInterrupted, this,
+            [this]()
+            {
+              statusBar()->showMessage("Transfer to remote location stopped");
+              if (remoteFilesModel_)
+                remoteFilesModel_->refreshBelow(QModelIndex());
+            }
+    );
+    connect(rstr, &insight::RunSyncToRemote::transferFailed, this,
+            [this](const QString& msg)
+            {
+              statusBar()->showMessage("Transfer to remote location failed: "+msg);
+              QMessageBox::critical(
+                  this, "Transfer failed",
+                  "Transfer to remote location failed:\n"+msg );
+            }
+    );
 
-    auto stopBtn = new QPushButton("STOP");
-    statusBar()->addPermanentWidget(stopBtn);
-    connect(stopBtn, &QPushButton::clicked, rstr,
-            std::bind(&insight::RunSyncToLocal::interrupt, rstr) );
-    connect(rstr, &insight::RunSyncToRemote::transferFinished,
-            stopBtn, &QObject::deleteLater);
+    // clean up in any case
+    connect(rstr, &insight::RunSyncToRemote::transferFinished, rstr, &QObject::deleteLater);
+    connect(rstr, &insight::RunSyncToRemote::transferInterrupted, rstr, &QObject::deleteLater);
+    connect(rstr, &insight::RunSyncToRemote::transferFailed, rstr, &QObject::deleteLater);
 
     statusBar()->showMessage(
         selection.empty() ?
@@ -984,6 +1027,8 @@ void MainWindow::syncRemoteToLocal(
 {
   if (ensureConnected())
   {
+    bool periodic = autoRestartSeconds>0;
+
     auto* rstl = new insight::RunSyncToLocal(
                 remote_->exeConfig(),
                 includeProcDirs,
@@ -993,25 +1038,70 @@ void MainWindow::syncRemoteToLocal(
     statusBar()->addPermanentWidget(pb);
     connect(rstl, &QObject::destroyed, pb, &QProgressBar::deleteLater);
 
+    auto stopBtn = new QPushButton(
+        periodic ? "Stop transfer and auto-restart" : "Stop transfer" );
+    stopBtn->setToolTip(
+        periodic ?
+          "Interrupt the running transfer from the remote location. "
+          "No further periodic transfers will be started."
+        : "Interrupt the running transfer from the remote location" );
+    statusBar()->addPermanentWidget(stopBtn);
+    connect(rstl, &QObject::destroyed, stopBtn, &QObject::deleteLater);
+    connect(stopBtn, &QPushButton::clicked, rstl,
+            [rstl,stopBtn]()
+            {
+              stopBtn->setEnabled(false);
+              rstl->interrupt();
+            } );
+
     connect(rstl, &insight::RunSyncToLocal::progressValueChanged,
             pb, &QProgressBar::setValue);
     connect(rstl, &insight::RunSyncToLocal::progressTextChanged,
             std::bind(&QStatusBar::showMessage, statusBar(), std::placeholders::_1, 0) );
-    connect(rstl, &insight::RunSyncToLocal::transferFinished, rstl, &QObject::deleteLater);
-    connect(rstl, &insight::RunSyncToLocal::transferFinished, rstl,
-            [&]()
+
+    auto timeStamp = []()
+    {
+      return QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm:ss.z : ");
+    };
+
+    connect(rstl, &insight::RunSyncToLocal::transferFinished, this,
+            [this,timeStamp]()
             {
               statusBar()->showMessage(
-                  QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm:ss.z : ")
+                  timeStamp()
                   +"Transfer from remote location to local directory finished" );
             }
     );
-    auto stopBtn = new QPushButton("STOP");
-    statusBar()->addPermanentWidget(stopBtn);
-    connect(stopBtn, &QPushButton::clicked, rstl,
-            std::bind(&insight::RunSyncToLocal::interrupt, rstl) );
-    connect(rstl, &insight::RunSyncToLocal::transferFinished,
-            stopBtn, &QObject::deleteLater);
+    connect(rstl, &insight::RunSyncToLocal::transferInterrupted, this,
+            [this,timeStamp,periodic]()
+            {
+              statusBar()->showMessage(
+                  timeStamp()
+                  +"Transfer from remote location to local directory stopped"
+                  +(periodic ? ", auto-restart cancelled" : "") );
+            }
+    );
+    connect(rstl, &insight::RunSyncToLocal::transferFailed, this,
+            [this,timeStamp,periodic](const QString& msg)
+            {
+              statusBar()->showMessage(
+                  timeStamp()
+                  +"Transfer from remote location to local directory failed: "+msg );
+              if (!periodic)
+              {
+                // in periodic mode, don't block with a dialog:
+                // the next attempt is scheduled anyway
+                QMessageBox::critical(
+                    this, "Transfer failed",
+                    "Transfer from remote location to local directory failed:\n"+msg );
+              }
+            }
+    );
+
+    // clean up in any case
+    connect(rstl, &insight::RunSyncToLocal::transferFinished, rstl, &QObject::deleteLater);
+    connect(rstl, &insight::RunSyncToLocal::transferInterrupted, rstl, &QObject::deleteLater);
+    connect(rstl, &insight::RunSyncToLocal::transferFailed, rstl, &QObject::deleteLater);
 
     statusBar()->showMessage(
         selection.empty() ?
@@ -1019,27 +1109,59 @@ void MainWindow::syncRemoteToLocal(
             QString("Transfer of %1 selected item(s) from remote location to local directory started")
               .arg(selection.size()) );
 
-    if (autoRestartSeconds>0)
+    if (periodic)
     {
-
-      connect(rstl, &insight::RunSyncToLocal::transferFinished, rstl,
+      // Schedule the next transfer after completion or failure,
+      // but not after the user stopped the transfer.
+      auto scheduleRestart =
           [this,includeProcDirs,autoRestartSeconds,selection]()
           {
-            auto timer = new QTimer(this);
-            timer->setSingleShot(true);
-            connect(timer, &QTimer::timeout, this,
-              std::bind(&MainWindow::syncRemoteToLocal, this, includeProcDirs, autoRestartSeconds, selection)
-              );
-            connect(timer, &QTimer::timeout, timer, &QTimer::deleteLater);
+            auto remaining = std::make_shared<int>(autoRestartSeconds);
 
-            auto stopBtn = new QPushButton("STOP");
-            statusBar()->addPermanentWidget(stopBtn);
-            connect(stopBtn, &QPushButton::clicked, timer, &QObject::deleteLater);
-            connect(timer, &QTimer::destroyed, stopBtn, &QObject::deleteLater);
+            auto cancelBtn = new QPushButton;
+            cancelBtn->setToolTip(
+                "Waiting for the next periodic transfer from the remote location. "
+                "Click to cancel the periodic transfer." );
+            auto updateLabel = [cancelBtn,remaining]()
+            {
+              cancelBtn->setText(
+                  QString("Cancel auto-restart (next in %1)")
+                    .arg(formatSeconds(*remaining)) );
+            };
+            updateLabel();
+            statusBar()->addPermanentWidget(cancelBtn);
 
-            timer->start(1000*autoRestartSeconds);
-          }
-      );
+            auto ticker = new QTimer(this);
+            ticker->setInterval(1000);
+            connect(ticker, &QTimer::destroyed, cancelBtn, &QObject::deleteLater);
+            connect(cancelBtn, &QPushButton::clicked, ticker,
+                    [this,ticker]()
+                    {
+                      ticker->stop();
+                      ticker->deleteLater();
+                      statusBar()->showMessage(
+                          "Periodic transfer from remote location cancelled" );
+                    } );
+            connect(ticker, &QTimer::timeout, ticker,
+                    [this,ticker,remaining,updateLabel,
+                     includeProcDirs,autoRestartSeconds,selection]()
+                    {
+                      if (--(*remaining) > 0)
+                      {
+                        updateLabel();
+                      }
+                      else
+                      {
+                        ticker->stop();
+                        ticker->deleteLater();
+                        syncRemoteToLocal(includeProcDirs, autoRestartSeconds, selection);
+                      }
+                    } );
+            ticker->start();
+          };
+
+      connect(rstl, &insight::RunSyncToLocal::transferFinished, this, scheduleRestart);
+      connect(rstl, &insight::RunSyncToLocal::transferFailed, this, scheduleRestart);
     }
 
     rstl->start();

@@ -233,9 +233,17 @@ void SSHLinuxServer::runRsync
   assertRunning();
 
   std::vector<std::string> args(uargs);
-  args.insert(args.begin(), "--info=progress2");
+  args.insert(args.begin(), {
+      "--info=progress2",
+      // fail instead of hanging forever, if the connection is lost
+      "--timeout=120"
+#ifndef WIN32
+      , "-e", "ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3"
+#endif
+      } );
 
-  auto job = std::make_shared<Job>("rsync", args);
+  // own process group: an interrupt reaches the ssh child of rsync as well
+  auto job = Job::forkExternalProcess("rsync", args, true);
   runRSync(*job, pf);
 }
 

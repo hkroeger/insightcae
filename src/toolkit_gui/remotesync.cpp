@@ -2,6 +2,27 @@
 #include "remotesync.h"
 
 
+namespace {
+
+QString exceptionMessage(std::exception_ptr e)
+{
+    try
+    {
+        std::rethrow_exception(e);
+    }
+    catch (const std::exception& ex)
+    {
+        return QString::fromStdString(ex.what());
+    }
+    catch (...)
+    {
+        return QString("unknown error");
+    }
+}
+
+}
+
+
 namespace insight {
 
 
@@ -29,13 +50,25 @@ void RunSyncToRemote::start()
                     );
 
             Q_EMIT transferFinished();
-        }
+        },
+        std::function<void(std::exception_ptr)>(
+            [this](std::exception_ptr e)
+            {
+                failure_=e;
+                Q_EMIT transferFailed(exceptionMessage(e));
+            } ),
+        std::function<void(void)>(
+            [this]()
+            {
+                Q_EMIT transferInterrupted();
+            } )
         );
 }
 
 void RunSyncToRemote::wait()
 {
     join();
+    if (failure_) std::rethrow_exception(failure_);
 }
 
 
@@ -65,13 +98,25 @@ void RunSyncToLocal::start()
                     selection_
                     );
             Q_EMIT transferFinished();
-        }
+        },
+        std::function<void(std::exception_ptr)>(
+            [this](std::exception_ptr e)
+            {
+                failure_=e;
+                Q_EMIT transferFailed(exceptionMessage(e));
+            } ),
+        std::function<void(void)>(
+            [this]()
+            {
+                Q_EMIT transferInterrupted();
+            } )
         );
 }
 
 void RunSyncToLocal::wait()
 {
     join();
+    if (failure_) std::rethrow_exception(failure_);
 }
 
 }

@@ -30,6 +30,18 @@
 #include "occtools.h"
 #include "base/warningdispatcher.h"
 
+#include "vtkPoints.h"
+#include "vtkCellArray.h"
+#include "vtkPolyData.h"
+#include "vtkPolyDataMapper.h"
+#include "vtkActor.h"
+#include "vtkProperty.h"
+#include "vtkPointData.h"
+#include "vtkUnsignedCharArray.h"
+#include "vtkCaptionActor2D.h"
+#include "vtkTextActor.h"
+#include "vtkTextProperty.h"
+
 using namespace boost;
 using namespace std;
 
@@ -146,9 +158,28 @@ bool Hydrostatics::isDiscreteHull() const
 }
 
 
+double Hydrostatics::Result::BM() const
+{
+  return arma::norm(M - B, 2);
+}
+
+
+double Hydrostatics::Result::GM() const
+{
+  return arma::norm(M - G, 2);
+}
+
+
+const Hydrostatics::Result& Hydrostatics::result() const
+{
+  checkForBuildDuringAccess();
+  return result_;
+}
+
+
 void Hydrostatics::build()
 {
-  elat_=arma::cross(nsurf_->value(), elong_->value());
+  result_.elat=arma::cross(nsurf_->value(), elong_->value());
 
   hullvolume_->checkForBuildDuringAccess();
   if (isDiscreteHull())
@@ -177,16 +208,16 @@ void Hydrostatics::build()
     auto r = computeDiscreteHydrostatics(
         hullvolume_->shape(), psurf_->value(), nsurf_->value() );
 
-    V_ = r.V;
-    B_ = r.B;
-    I_ = r.Iwp;
-    M_ = B_ + (I_.min()/V_)*(evert_->value());
+    result_.V = r.V;
+    result_.B = r.B;
+    result_.I = r.Iwp;
+    result_.M = result_.B + (result_.I.min()/result_.V)*(evert_->value());
   }
   else
   {
     std::shared_ptr<Cutaway> submerged_volume = std::dynamic_pointer_cast<Cutaway,Feature>( Cutaway::create(hullvolume_, psurf_, nsurf_) );
     submerged_volume->checkForBuildDuringAccess();
-    V_=submerged_volume->modelVolume();
+    result_.V=submerged_volume->modelVolume();
 
     FeaturePtr csf = submerged_volume->providedSubshapes().find("CutSurface")->second;
     if (!csf)
@@ -202,32 +233,32 @@ void Hydrostatics::build()
     GProp_GProps props;
     BRepGProp::SurfaceProperties(f, props);
     GProp_PrincipalProps pcp = props.PrincipalProperties();
-    I_=arma::zeros(3);
-    pcp.Moments(I_(0), I_(1), I_(2));
-    double BM = I_.min()/V_;
+    result_.I=arma::zeros(3);
+    pcp.Moments(result_.I(0), result_.I(1), result_.I(2));
+    double BM = result_.I.min()/result_.V;
 
-    B_ = submerged_volume->modelCoG();
-    M_ = B_ + BM*(evert_->value());
+    result_.B = submerged_volume->modelCoG();
+    result_.M = result_.B + BM*(evert_->value());
   }
 
   // mass and centre of gravity
   if (shipmodel_)
   {
-    m_=shipmodel_->mass();
-    G_=shipmodel_->modelCoG();
+    result_.m=shipmodel_->mass();
+    result_.G=shipmodel_->modelCoG();
   }
   else
   {
     if (mass_)
     {
-      m_=mass_->value();
+      result_.m=mass_->value();
     }
     else
     {
       // floating equilibrium: mass equals displaced water mass
-      m_=V_*( waterDensity_ ? waterDensity_->value() : defaultWaterDensity );
+      result_.m=result_.V*( waterDensity_ ? waterDensity_->value() : defaultWaterDensity );
     }
-    G_=CoG_->value();
+    result_.G=CoG_->value();
   }
 }
 
@@ -236,14 +267,117 @@ void Hydrostatics::build()
 
 void Hydrostatics::write(std::ostream& console) const
 {
-  console<<"displacement V="<<V_<<endl;
-  console<<"ship mass m="<<m_<<endl;
-  console<<"I="<<I_<<endl;
-  console<<"BM="<<arma::norm(M_ - B_, 2)<<endl;
-  console<<"G="<<G_<<endl;
-  console<<"B="<<B_<<endl;
-  console<<"M="<<M_<<endl;
-  console<<"GM="<<arma::norm(M_ - G_, 2)<<endl;
+  console<<"displacement V="<<result_.V<<endl;
+  console<<"ship mass m="<<result_.m<<endl;
+  console<<"I="<<result_.I<<endl;
+  console<<"BM="<<result_.BM()<<endl;
+  console<<"G="<<result_.G<<endl;
+  console<<"B="<<result_.B<<endl;
+  console<<"M="<<result_.M<<endl;
+  console<<"GM="<<result_.GM()<<endl;
+}
+
+
+
+
+std::vector<vtkSmartPointer<vtkProp> > Hydrostatics::createVTKRepr() const
+{
+  const auto& r = result();
+
+  std::vector<vtkSmartPointer<vtkProp> > props;
+
+  struct Marker
+  {
+    const arma::mat& p;
+    unsigned char rgb[3];
+    std::string label;
+    double offset[2]; // caption offset from point [pixels]
+  };
+  Marker markers[] = {
+    { r.G, {220,  40,  40}, str(format("G\nm = %g") % r.m), {10., 10.} },
+    { r.B, { 40,  90, 220}, str(format("B\nV = %g") % r.V), {10., -40.} },
+    { r.M, { 40, 170,  60}, str(format("M\nBM = %g\nGM = %g") % r.BM() % r.GM()), {10., 10.} }
+  };
+
+  // --- point markers
+  {
+    auto pts = vtkSmartPointer<vtkPoints>::New();
+    auto verts = vtkSmartPointer<vtkCellArray>::New();
+    auto colors = vtkSmartPointer<vtkUnsignedCharArray>::New();
+    colors->SetNumberOfComponents(3);
+    colors->SetName("colors");
+    for (const auto& m: markers)
+    {
+      vtkIdType id = pts->InsertNextPoint(m.p(0), m.p(1), m.p(2));
+      verts->InsertNextCell(1, &id);
+      colors->InsertNextTypedTuple(m.rgb);
+    }
+    auto pd = vtkSmartPointer<vtkPolyData>::New();
+    pd->SetPoints(pts);
+    pd->SetVerts(verts);
+    pd->GetPointData()->SetScalars(colors);
+
+    auto mapper = vtkSmartPointer<vtkPolyDataMapper>::New();
+    mapper->SetInputData(pd);
+    mapper->SetColorModeToDirectScalars();
+    mapper->ScalarVisibilityOn();
+
+    auto actor = vtkSmartPointer<vtkActor>::New();
+    actor->SetMapper(mapper);
+    actor->GetProperty()->SetPointSize(12);
+    actor->GetProperty()->RenderPointsAsSpheresOn();
+    actor->PickableOff();
+    props.push_back(actor);
+  }
+
+  // --- lines B-M and G-M
+  {
+    auto pts = vtkSmartPointer<vtkPoints>::New();
+    vtkIdType iG = pts->InsertNextPoint(r.G(0), r.G(1), r.G(2));
+    vtkIdType iB = pts->InsertNextPoint(r.B(0), r.B(1), r.B(2));
+    vtkIdType iM = pts->InsertNextPoint(r.M(0), r.M(1), r.M(2));
+    auto lines = vtkSmartPointer<vtkCellArray>::New();
+    vtkIdType bm[2] = {iB, iM}, gm[2] = {iG, iM};
+    lines->InsertNextCell(2, bm);
+    lines->InsertNextCell(2, gm);
+    auto pd = vtkSmartPointer<vtkPolyData>::New();
+    pd->SetPoints(pts);
+    pd->SetLines(lines);
+
+    auto mapper = vtkSmartPointer<vtkPolyDataMapper>::New();
+    mapper->SetInputData(pd);
+    mapper->ScalarVisibilityOff();
+
+    auto actor = vtkSmartPointer<vtkActor>::New();
+    actor->SetMapper(mapper);
+    actor->GetProperty()->SetColor(0.5, 0.5, 0.5);
+    actor->GetProperty()->SetLineWidth(1.5);
+    actor->PickableOff();
+    props.push_back(actor);
+  }
+
+  // --- labels
+  for (const auto& m: markers)
+  {
+    double ap[3] = { m.p(0), m.p(1), m.p(2) };
+    double c[3] = { m.rgb[0]/255., m.rgb[1]/255., m.rgb[2]/255. };
+
+    auto caption = vtkSmartPointer<vtkCaptionActor2D>::New();
+    caption->SetCaption(m.label.c_str());
+    caption->BorderOff();
+    caption->SetAttachmentPoint(ap);
+    caption->SetPosition(m.offset[0], m.offset[1]);
+    caption->GetTextActor()->SetTextScaleModeToNone();
+    caption->GetCaptionTextProperty()->SetColor(c);
+    caption->GetCaptionTextProperty()->SetFontSize(13);
+    caption->GetCaptionTextProperty()->FrameOff();
+    caption->GetCaptionTextProperty()->ShadowOff();
+    caption->GetCaptionTextProperty()->BoldOff();
+    caption->PickableOff();
+    props.push_back(caption);
+  }
+
+  return props;
 }
 
 

@@ -148,7 +148,9 @@ HS hydrostatics(
     check(bool(hs), "Hydrostatics object created");
     hs->checkForBuildDuringAccess();
     hs->write(std::cout);
-    return { hs->V_, hs->B_, hs->I_, hs->M_, hs->m_, hs->G_ };
+    const auto& r = hs->result();
+    check(hs->createVTKRepr().size()==5, "Hydrostatics VTK representation: 2 actors + 3 labels");
+    return { r.V, r.B, r.I, r.M, r.m, r.G };
 }
 
 

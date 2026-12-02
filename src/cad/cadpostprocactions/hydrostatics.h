@@ -74,42 +74,68 @@ public:
   static constexpr double defaultWaterDensity = 1000.;
 
   /**
-   * lateral direction
+   * results of the hydrostatic evaluation
    */
-  arma::mat elat_;
-  
-  /**
-   * mass of ship assembly
-   */
-  double m_;
-  
-  /**
-   * displaced volume
-   */
-  double V_;
-  
-  /**
-   * centre of buoyancy
-   */
-  arma::mat B_;
-  
-  /**
-   * centre of gravity
-   */
-  arma::mat G_;
-  
-  /**
-   * metacentre
-   */
-  arma::mat M_;
+  struct Result
+  {
+    /**
+     * lateral direction
+     */
+    arma::mat elat;
+
+    /**
+     * mass of ship assembly
+     */
+    double m = 0.;
+
+    /**
+     * displaced volume
+     */
+    double V = 0.;
+
+    /**
+     * centre of buoyancy
+     */
+    arma::mat B;
+
+    /**
+     * centre of gravity
+     */
+    arma::mat G;
+
+    /**
+     * metacentre
+     */
+    arma::mat M;
+
+    /**
+     * principal moments of inertia of the waterplane area
+     */
+    arma::mat I;
+
+    /**
+     * metacentric radius (distance B-M)
+     */
+    double BM() const;
+
+    /**
+     * metacentric height (distance G-M)
+     */
+    double GM() const;
+  };
+
+private:
+  Result result_;
+
+public:
+  virtual size_t calcHash() const override;
+  virtual void build() override;
 
   /**
-   * principal moments of inertia of the waterplane area
+   * access the hydrostatic results.
+   * Triggers a build, if required.
    */
-  arma::mat I_;
-  
-  virtual size_t calcHash() const;
-  virtual void build();
+  const Result& result() const;
 
   Hydrostatics
       (
@@ -159,7 +185,13 @@ public:
   CREATE_FUNCTION(Hydrostatics);
   
 //  virtual Handle(AIS_InteractiveObject) createAISRepr() const;
-  virtual void write(std::ostream& ) const;
+  virtual void write(std::ostream& ) const override;
+
+  /**
+   * markers at G, B and M with labels
+   * (displacement, mass, BM, GM)
+   */
+  std::vector<vtkSmartPointer<vtkProp> > createVTKRepr() const override;
 
   static void insertrule(parser::ISCADParser& ruleset);
 };

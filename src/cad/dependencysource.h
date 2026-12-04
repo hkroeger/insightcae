@@ -10,6 +10,7 @@
 #include "base/boost_include.h"
 #include "base/factory.h"
 #include "base/exception.h"
+#include "base/stringconv.h"
 
 #include "boost/variant/static_visitor.hpp"
 #include "boost/variant.hpp"
@@ -30,16 +31,52 @@ class TreeCloneMap;
 
 
 
+/**
+ * @brief The DOT class
+ * writes a graphviz digraph. The graph is opened on construction
+ * and closed on destruction.
+ */
 class DOT
     : public std::reference_wrapper<std::ostream>
 {
-    std::set<const DependencySource*> alreadyProcessed_;
+    std::set<const void*> alreadyProcessed_;
 
 public:
-    DOT(std::ostream& os);
+    /**
+     * @param graphAttributes
+     * optional statements, written right after the graph header (e.g. "rankdir=LR;")
+     */
+    DOT(std::ostream& os, const std::string& graphAttributes = std::string());
     ~DOT();
 
-    bool needsOutput(const DependencySource* ds);
+    /**
+     * @brief needsOutput
+     * @return true, if the object was not yet seen. Marks it as seen.
+     */
+    bool needsOutput(const void* obj);
+
+    /**
+     * @brief id
+     * node identifier derived from an object address
+     */
+    static std::string id(const void* obj);
+
+    /**
+     * @brief escape
+     * escape a string for use inside a double-quoted DOT string
+     */
+    static std::string escape(const std::string& s);
+
+    void node(
+        const std::string& id,
+        const std::string& label,
+        const std::string& attributes = std::string() );
+
+    void edge(
+        const std::string& from,
+        const std::string& to,
+        const std::string& label = std::string(),
+        const std::string& attributes = std::string() );
 };
 
 

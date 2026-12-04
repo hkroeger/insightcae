@@ -8,6 +8,7 @@
 #include <functional>
 #include <type_traits>
 #include <utility>
+#include <sstream>
 
 #include "boost/optional.hpp"
 #include "boost/thread.hpp"
@@ -163,8 +164,18 @@ template<class T>
 class SupplementedQuantity
     : public SupplementedQuantityBase
 {
+public:
+    /**
+     * for derived quantities (see supplementedApply):
+     * returns true, if all operands have finished (successfully or not),
+     * i.e. if the quantity can be evaluated without waiting.
+     */
+    typedef std::function<bool()> ReadyProbe;
+
+private:
     std::function<T(ActionProgress&)> function_;
     boost::optional<T> value_;
+    ReadyProbe readyProbe_;
 
 protected:
     void compute(ActionProgress& ap) override
@@ -178,10 +189,22 @@ public:
         const std::string& name,
         ProgressSource progressSource,
         IssueSink issueSink,
-        std::function<T(ActionProgress&)> function )
+        std::function<T(ActionProgress&)> function,
+        ReadyProbe readyProbe = ReadyProbe() )
         : SupplementedQuantityBase(name, progressSource, issueSink),
-        function_(function)
+        function_(function),
+        readyProbe_(readyProbe)
     {}
+
+    /**
+     * evaluates a derived quantity, if it is still pending
+     * and all its operands are finished. Does not wait.
+     */
+    void evaluateIfReady() const
+    {
+        if (readyProbe_ && status()==Pending && readyProbe_())
+            const_cast<SupplementedQuantity*>(this)->tryRun();
+    }
 
     const T& get() const
     {
@@ -225,6 +248,15 @@ struct SupplementedDereference<std::shared_ptr<E> >
 
 
 /**
+ * tag type for constructing a Supplemented<> with an immediately known value
+ * (see Supplemented(SupplementedImmediate, const T&) and immediateValue())
+ */
+struct SupplementedImmediate {};
+
+
+
+
+/**
  * @brief The Supplemented class
  * is a handle to a deferred quantity of type T.
  * It is intended to be used as a member of supplementedInputData classes
@@ -244,6 +276,28 @@ struct SupplementedDereference<std::shared_ptr<E> >
  * - operator*, operator->: the value or, for shared_ptr, the pointee
  * - operator() is forwarded (e.g. element access sp().L_(0) for matrices)
  * - begin()/end() for containers (range-based for loops)
+ *
+ * Combination without deferred(...) boilerplate:
+ * - arithmetic operators (+ - * / and unary -) between Supplemented<> of
+ *   arithmetic type and/or plain arithmetic values (or values converting
+ *   implicitly to arithmetic types, like parameters) return a lazy Supplemented<>:
+ *
+ *     L2_ = 2.*L_ + dx_;   // nothing is computed here
+ *
+ *   Caution: an expression not matching these operators is evaluated eagerly
+ *   through the implicit conversion to const T& (blocks until the operands are computed).
+ *   Assigning such a result to a Supplemented<> of arithmetic type triggers a
+ *   deprecation warning. Intended immediate values are assigned by
+ *
+ *     q_.setImmediate(v);   or   q_ <<= v;   or   q_ = immediateValue(v);
+ *
+ * - supplementedApply(name, f, a, b, ...) does the same for arbitrary functions/types.
+ *
+ * Such derived quantities are not registered in the supplementedInputData
+ * (not computed by launchAll, not part of complete()/errors(), no progress display).
+ * They are evaluated on first access, or, without waiting, as soon as their
+ * status is queried and all operands are finished. Errors of operands
+ * propagate as dependency failures (SupplementedQuantityError::rootQuantity()).
  */
 template<class T>
 class Supplemented
@@ -257,19 +311,98 @@ public:
     Supplemented() = default;
 
     /**
-     * a quantity with an immediately known value
+     * a quantity with an immediately known value.
+     * This is the intended way to assign a plain value, see also immediateValue().
      */
-    Supplemented(const T& value)
+    Supplemented(SupplementedImmediate, const T& value)
         : value_(std::make_shared<T>(value))
+    {}
+
+    /**
+     * implicit conversion of a plain arithmetic value.
+     * Deprecated, because it is mostly reached unintentionally: if an expression
+     * like "q_ = a_ * someWrapper;" does not match the lazy operators,
+     * the Supplemented<> operands are converted into plain values, which blocks
+     * until they are computed, and the result is assigned through this constructor.
+     * Use immediateValue(v) for intentional immediate values.
+     */
+    template<class U=T, std::enable_if_t<std::is_arithmetic<U>::value, int> = 0>
+    [[deprecated("implicit immediate value for Supplemented<> of arithmetic type: "
+                 "the right hand side was evaluated eagerly. "
+                 "If intended, use q.setImmediate(v), q <<= v or q = immediateValue(v). "
+                 "Otherwise make the expression lazy.")]]
+    Supplemented(const T& value)
+        : Supplemented(SupplementedImmediate(), value)
+    {}
+
+    /**
+     * a quantity with an immediately known value (non-arithmetic types)
+     */
+    template<class U=T, std::enable_if_t<!std::is_arithmetic<U>::value, int> = 0>
+    Supplemented(const T& value)
+        : Supplemented(SupplementedImmediate(), value)
     {}
 
     Supplemented(std::shared_ptr<const SupplementedQuantity<T> > q)
         : quantity_(q)
     {}
 
+    /**
+     * @brief setImmediate
+     * assign an immediately known value (intended immediate evaluation,
+     * no deprecation warning). Replaces a previously assigned deferred quantity.
+     */
+    Supplemented& setImmediate(const T& value)
+    {
+        value_=std::make_shared<T>(value);
+        quantity_.reset();
+        return *this;
+    }
+
+    /**
+     * short form of setImmediate(value):
+     *
+     *   q_ <<= 3.;
+     */
+    Supplemented& operator<<=(const T& value)
+    {
+        return setImmediate(value);
+    }
+
     bool isDefined() const
     {
         return bool(quantity_) || bool(value_);
+    }
+
+    /**
+     * true, if the value was assigned directly (not computed)
+     */
+    bool hasImmediateValue() const
+    {
+        return bool(value_);
+    }
+
+    /**
+     * @brief name
+     * @return
+     * the name of the deferred quantity, the value of a directly assigned
+     * arithmetic value or "value"/"undefined".
+     */
+    std::string name() const
+    {
+        if (quantity_) return quantity_->name();
+        if (value_)
+        {
+            if constexpr (std::is_arithmetic<T>::value)
+            {
+                std::ostringstream os;
+                os<<*value_;
+                return os.str();
+            }
+            else
+                return "value";
+        }
+        return "undefined";
     }
 
     /**
@@ -294,6 +427,7 @@ public:
     {
         if (value_) return SupplementedQuantityBase::Done;
         if (!quantity_) return SupplementedQuantityBase::Failed;
+        quantity_->evaluateIfReady();
         return quantity_->status();
     }
 
@@ -306,7 +440,10 @@ public:
     std::exception_ptr error() const
     {
         if (quantity_)
+        {
+            quantity_->evaluateIfReady();
             return quantity_->error();
+        }
         if (!value_)
             return std::make_exception_ptr(
                 insight::Exception("undefined supplemented quantity") );
@@ -341,6 +478,158 @@ public:
     template<class TT=T> auto end() const -> decltype(std::declval<const TT&>().end())
     { return get().end(); }
 };
+
+
+
+
+template<class T>
+struct isSupplemented : std::false_type {};
+
+template<class T>
+struct isSupplemented<Supplemented<T> > : std::true_type {};
+
+
+
+
+/**
+ * @brief immediateValue
+ * @return
+ * a Supplemented<> with the immediately known value v
+ */
+template<class T>
+Supplemented<std::decay_t<T> > immediateValue(T&& v)
+{
+    return Supplemented<std::decay_t<T> >(SupplementedImmediate(), std::forward<T>(v));
+}
+
+
+
+
+/**
+ * @brief supplementedApply
+ * creates a derived quantity f(args...), which is evaluated lazily.
+ * If all arguments are already available, f is evaluated immediately
+ * and a directly assigned value is returned.
+ * f has to be cheap and must not access other supplemented quantities
+ * than the arguments, since the evaluation may happen in status().
+ * @param name
+ * name of the derived quantity (appears in error messages)
+ */
+template<class F, class... A>
+auto supplementedApply(const std::string& name, F f, const Supplemented<A>&... args)
+    -> Supplemented<std::decay_t<std::invoke_result_t<F, const A&...> > >
+{
+    typedef std::decay_t<std::invoke_result_t<F, const A&...> > R;
+
+    bool allDone = ( ... && (args.status()==SupplementedQuantityBase::Done) );
+    if (allDone)
+    {
+        try
+        {
+            return Supplemented<R>( SupplementedImmediate(), R(f(args.get()...)) );
+        }
+        catch (const std::exception&)
+        {
+            // keep the error for access to the result (below)
+        }
+    }
+
+    auto q = std::make_shared<SupplementedQuantity<R> >(
+        name,
+        SupplementedQuantityBase::ProgressSource(),
+        SupplementedQuantityBase::IssueSink(),
+        std::function<R(ActionProgress&)>(
+            [f, args...](ActionProgress&) -> R { return R(f(args.get()...)); } ),
+        [args...]() -> bool
+        {
+            return ( ... && [](SupplementedQuantityBase::Status s)
+                     { return s==SupplementedQuantityBase::Done
+                              || s==SupplementedQuantityBase::Failed; }
+                     (args.status()) );
+        } );
+    return Supplemented<R>(std::shared_ptr<const SupplementedQuantity<R> >(q));
+}
+
+
+
+
+namespace detail {
+
+template<class A, class B>
+using enableIfArithmetic = std::enable_if_t<
+    std::is_arithmetic<A>::value && std::is_arithmetic<B>::value >;
+
+/**
+ * arithmetic type, which a plain (non-Supplemented) operand of type B
+ * represents: B itself, if arithmetic, or the type it converts to,
+ * e.g. double for PrimitiveStaticValueWrap<double>.
+ * Determined by unary plus, which applies the implicit conversion.
+ */
+template<class B, class = void>
+struct PlainArithmetic {};
+
+template<class B>
+struct PlainArithmetic<B, std::void_t<decltype(+std::declval<const B&>())> >
+{
+    typedef std::decay_t<decltype(+std::declval<const B&>())> type;
+};
+
+template<class B, class = void>
+struct isPlainArithmetic : std::false_type {};
+
+template<class B>
+struct isPlainArithmetic<B, std::void_t<typename PlainArithmetic<B>::type> >
+    : std::integral_constant<bool,
+        !isSupplemented<std::decay_t<B> >::value
+        && std::is_arithmetic<typename PlainArithmetic<B>::type>::value >
+{};
+
+template<class A, class B>
+using enableIfArithmeticAndPlain = std::enable_if_t<
+    std::is_arithmetic<A>::value && isPlainArithmetic<B>::value >;
+
+template<class B>
+using PlainArithmeticType = typename PlainArithmetic<B>::type;
+
+}
+
+
+/**
+ * The plain operand may be an arithmetic value or anything, which converts
+ * implicitly into one (e.g. a parameter value PrimitiveStaticValueWrap<double>).
+ */
+#define INSIGHT_SUPPLEMENTED_BINARY_OPERATOR(OP, FUNCTOR) \
+template<class A, class B, class = detail::enableIfArithmetic<A,B> > \
+auto operator OP(const Supplemented<A>& a, const Supplemented<B>& b) \
+{ return supplementedApply("("+a.name()+#OP+b.name()+")", FUNCTOR(), a, b); } \
+\
+template<class A, class B, class = detail::enableIfArithmeticAndPlain<A,B> > \
+auto operator OP(const Supplemented<A>& a, const B& b) \
+{ \
+    typedef detail::PlainArithmeticType<B> PB; \
+    return a OP Supplemented<PB>(SupplementedImmediate(), PB(+b)); \
+} \
+\
+template<class A, class B, class = detail::enableIfArithmeticAndPlain<B,A> > \
+auto operator OP(const A& a, const Supplemented<B>& b) \
+{ \
+    typedef detail::PlainArithmeticType<A> PA; \
+    return Supplemented<PA>(SupplementedImmediate(), PA(+a)) OP b; \
+}
+
+INSIGHT_SUPPLEMENTED_BINARY_OPERATOR(+, std::plus<>)
+INSIGHT_SUPPLEMENTED_BINARY_OPERATOR(-, std::minus<>)
+INSIGHT_SUPPLEMENTED_BINARY_OPERATOR(*, std::multiplies<>)
+INSIGHT_SUPPLEMENTED_BINARY_OPERATOR(/, std::divides<>)
+
+#undef INSIGHT_SUPPLEMENTED_BINARY_OPERATOR
+
+
+template<class A, class = std::enable_if_t<std::is_arithmetic<A>::value> >
+auto operator-(const Supplemented<A>& a)
+{
+    return supplementedApply("(-"+a.name()+")", std::negate<>(), a);
+}
 
 
 

@@ -436,11 +436,132 @@ int main()
 
         {
             cout<<"== directly assigned value"<<endl;
-            Supplemented<double> v(2.);
+            Supplemented<double> v = immediateValue(2.);
             insight::assertion(v.ok() && v==2., "direct value");
             Supplemented<double> u;
             insight::assertion(!u.ok(), "undefined value");
             expectThrow([&]() { double x=u; (void)x; });
+
+            // intended immediate assignment
+            u.setImmediate(5.);
+            insight::assertion(u.hasImmediateValue() && u==5., "setImmediate");
+            u <<= 6.;
+            insight::assertion(u.hasImmediateValue() && u==6., "operator<<=");
+
+            // replaces a deferred quantity
+            DiamondSID sid(false);
+            Supplemented<double> w = sid.e_;
+            insight::assertion(!w.hasImmediateValue(), "expected deferred value");
+            w <<= 7.;
+            insight::assertion(
+                w.hasImmediateValue() && w==7.
+                && sid.e_.status()==SupplementedQuantityBase::Pending,
+                "immediate assignment has to replace the deferred quantity without computing it" );
+        }
+
+        {
+            cout<<"== lazy arithmetic"<<endl;
+
+            // result types
+            static_assert(std::is_same<
+                decltype(immediateValue(1)*immediateValue(2.)),
+                Supplemented<double> >::value, "int*double" );
+            static_assert(std::is_same<
+                decltype(2*immediateValue(1)), Supplemented<int> >::value, "int*int" );
+            static_assert(std::is_same<
+                decltype(DiamondSID(false).b_), Supplemented<double> >::value,
+                "deferred returning a Supplemented expression" );
+
+            // directly assigned operands: immediate result
+            Supplemented<double> x = immediateValue(3.), y = immediateValue(4.);
+            auto z = -x + 2.*y/4 - 1;
+            insight::assertion(z.hasImmediateValue(), "expected immediate value");
+            insight::assertion(fabs(z-(-2.))<1e-12, "unexpected value %g", double(z));
+
+            // deferred operands: nothing is computed until access
+            {
+                DiamondSID sid(false);
+                Supplemented<double> c = 2.*sid.a_ + sid.b_;
+                insight::assertion(!c.hasImmediateValue(), "expected deferred value");
+                insight::assertion(
+                    sid.a_.status()==SupplementedQuantityBase::Pending
+                    && sid.b_.status()==SupplementedQuantityBase::Pending
+                    && c.status()==SupplementedQuantityBase::Pending,
+                    "nothing may be computed when building the expression" );
+                cout<<"  name: "<<c.name()<<endl;
+                insight::assertion(c.name()=="((2*a)+b)", "unexpected name %s", c.name().c_str());
+                insight::assertion(fabs(c-4.)<1e-12, "unexpected value %g", double(c));
+                insight::assertion(sid.b_.status()==SupplementedQuantityBase::Done, "b should be done");
+
+                // operands available: evaluated immediately
+                sid.c_.get();
+                auto d = sid.b_*sid.c_;
+                insight::assertion(d.hasImmediateValue() && d==6., "expected immediate 6");
+            }
+
+            // status() evaluates without waiting, once the operands are finished
+            {
+                DiamondSID sid(false);
+                auto c = sid.c_ - sid.e_;
+                insight::assertion(c.status()==SupplementedQuantityBase::Pending, "expected pending");
+                sid.computeAll();
+                insight::assertion(c.status()==SupplementedQuantityBase::Done, "expected done after computeAll");
+                insight::assertion(c==-7., "unexpected value %g", double(c));
+            }
+
+            // errors of operands propagate
+            {
+                DiamondSID sid(true);
+                auto f = sid.d_*2.;
+                try
+                {
+                    double v=f; (void)v;
+                    throw insight::Exception("expected failure");
+                }
+                catch (const SupplementedQuantityError& e)
+                {
+                    cout<<"  "<<e.what()<<endl;
+                    insight::assertion(e.isDependencyFailure(), "expected dependency failure");
+                    insight::assertion(e.rootQuantity()=="b", "expected root quantity b, got %s", e.rootQuantity().c_str());
+                }
+                insight::assertion(f.status()==SupplementedQuantityBase::Failed, "expected failed");
+                insight::assertion(bool(f.error()), "expected error");
+            }
+
+            // plain operands, which convert implicitly to arithmetic types
+            // (like parameter values): the expression stays lazy
+            {
+                struct ParameterLike
+                {
+                    double value;
+                    operator const double&() const { return value; }
+                };
+                static_assert(detail::isPlainArithmetic<ParameterLike>::value, "ParameterLike");
+                static_assert(!detail::isPlainArithmetic<Supplemented<double> >::value, "Supplemented is not plain");
+                static_assert(!detail::isPlainArithmetic<std::string>::value, "string is not arithmetic");
+
+                ParameterLike n{3.};
+                DiamondSID sid(false);
+                Supplemented<double> t = sid.b_ * n;
+                Supplemented<double> t2 = n * sid.b_ - n;
+                insight::assertion(
+                    !t.hasImmediateValue() && !t2.hasImmediateValue()
+                    && sid.b_.status()==SupplementedQuantityBase::Pending,
+                    "expression with a parameter-like operand has to stay lazy" );
+                insight::assertion(fabs(t-6.)<1e-12, "unexpected value %g", double(t));
+                insight::assertion(fabs(t2-3.)<1e-12, "unexpected value %g", double(t2));
+            }
+
+            // arbitrary functions
+            {
+                DiamondSID sid(false);
+                auto m = supplementedApply(
+                    "max",
+                    [](double a, double b) { return std::max(a,b); },
+                    sid.b_, sid.c_ );
+                insight::assertion(m.status()==SupplementedQuantityBase::Pending, "expected pending");
+                insight::assertion(m==3., "unexpected max %g", double(m));
+            }
         }
     }
     catch (const std::exception& e)

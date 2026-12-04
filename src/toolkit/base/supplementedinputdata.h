@@ -146,30 +146,59 @@ public:
    *
    * The type of the quantity is the return type of the function.
    * It has to match the type of the Supplemented<T> member exactly.
+   * If the function returns a Supplemented<U> (e.g. "return 2.*L_;"),
+   * the quantity is of type U.
    */
   template<class F>
   auto deferred(const std::string& name, F&& f)
   {
       if constexpr (std::is_invocable<F, ActionProgress&>::value)
       {
-          typedef std::decay_t<std::invoke_result_t<F, ActionProgress&> > T;
+          typedef DeferredResultType<std::invoke_result_t<F, ActionProgress&> > T;
           auto q = std::make_shared<SupplementedQuantity<T> >(
               name, progressSource(), issueSink(),
-              std::function<T(ActionProgress&)>(std::forward<F>(f)) );
+              std::function<T(ActionProgress&)>(
+                  [fn=std::forward<F>(f)](ActionProgress& ap) mutable -> T
+                  { return unwrapSupplemented(fn(ap)); } ) );
           registerDeferred(q);
           return Supplemented<T>(q);
       }
       else
       {
-          typedef std::decay_t<std::invoke_result_t<F> > T;
+          typedef DeferredResultType<std::invoke_result_t<F> > T;
           auto q = std::make_shared<SupplementedQuantity<T> >(
               name, progressSource(), issueSink(),
               std::function<T(ActionProgress&)>(
-                  [fn=std::forward<F>(f)](ActionProgress&) mutable { return fn(); } ) );
+                  [fn=std::forward<F>(f)](ActionProgress&) mutable -> T
+                  { return unwrapSupplemented(fn()); } ) );
           registerDeferred(q);
           return Supplemented<T>(q);
       }
   }
+
+private:
+  /**
+   * value type of a deferred quantity, whose function returns R.
+   * A function returning a Supplemented<U> (e.g. "return a_+1.;")
+   * yields a quantity of type U.
+   */
+  template<class R>
+  struct DeferredResult { typedef std::decay_t<R> type; };
+  template<class U>
+  struct DeferredResult<Supplemented<U> > { typedef U type; };
+  template<class R>
+  using DeferredResultType = typename DeferredResult<std::decay_t<R> >::type;
+
+  template<class R>
+  static DeferredResultType<R> unwrapSupplemented(R&& r)
+  {
+      if constexpr (isSupplemented<std::decay_t<R> >::value)
+          return r.get();
+      else
+          return std::forward<R>(r);
+  }
+
+public:
 
 #endif
 
@@ -332,6 +361,13 @@ public:
   const boost::filesystem::path& executionPath() const;
 };
 
+
+// quick definition of deferred quantity
+#define DQN(NAME, EXPRESSION) \
+deferred(NAME, [this]() { return EXPRESSION; } )
+
+#define DQ(EXPRESSION) \
+deferred("temporary", [this]() { return EXPRESSION; } )
 
 
 typedef

@@ -76,6 +76,7 @@ add_library(insightcad SHARED
   cadfeature.cpp
   featurecache.cpp
   cadmodel.cpp
+  batchscreenshot.h batchscreenshot.cpp
   meshing.h
   meshing/gmshcase.h meshing/gmshcase.cpp
   meshing/surfacegmshcase.h meshing/surfacegmshcase.cpp

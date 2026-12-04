@@ -523,7 +523,20 @@ public:
 
 
   void exportX3D(const boost::filesystem::path& file) const;
-  void exportImage(const boost::filesystem::path& pngfile) const;
+
+  /**
+   * @brief setImageSize
+   * set the size of the render window, i.e. the pixel size of exported images
+   */
+  void setImageSize(int width, int height);
+
+  /**
+   * @brief exportImage
+   * render the scene and write it into a bitmap file.
+   * The format is selected from the file extension:
+   * .png (also used, if there is no extension), .jpg/.jpeg, .bmp, .tif/.tiff, .pnm/.ppm
+   */
+  void exportImage(const boost::filesystem::path& imagefile) const;
   std::unique_ptr<TemporaryFile> exportImage() const;
 
   vtkCamera* activeCamera();

@@ -685,7 +685,8 @@ OpenFOAMCase::OpenFOAMCase(const std::string& OFELabel)
 : Case(),
   env_(OFELabel),
   fieldListCompleted_(false),
-  requiredMapMethod_(directMapMethod)
+  requiredMapMethod_(directMapMethod),
+  parentRegion_(nullptr)
 {
 }
 
@@ -693,17 +694,50 @@ OpenFOAMCase::OpenFOAMCase ( const OFEnvironment& env )
 : Case(),
   env_(OFEnvironment(env)),
   fieldListCompleted_(false),
-  requiredMapMethod_(directMapMethod)
+  requiredMapMethod_(directMapMethod),
+  parentRegion_(nullptr)
 {
 }
 
 
-OpenFOAMCase::OpenFOAMCase(const OpenFOAMCase& other)
-: Case(other),
-  env_(other.env_),
-  fieldListCompleted_(false),
-  requiredMapMethod_(other.requiredMapMethod_)
+OpenFOAMCase::OpenFOAMCase(OpenFOAMCase&& other)
+: Case(std::move(other)),
+  env_(std::move(other.env_)),
+  fields_(std::move(other.fields_)),
+  fieldListCompleted_(other.fieldListCompleted_),
+  requiredMapMethod_(other.requiredMapMethod_),
+  parentRegion_(other.parentRegion_),
+  regions_(std::move(other.regions_))
 {
+    other.fields_.clear();
+    other.fieldListCompleted_=false;
+    other.parentRegion_=nullptr;
+    other.regions_.clear();
+    for (auto& r: regions_)
+        r.second->setParentRegion(this);
+}
+
+
+OpenFOAMCase& OpenFOAMCase::operator=(OpenFOAMCase&& other)
+{
+    if (this!=&other)
+    {
+        Case::operator=(std::move(other));
+        env_=std::move(other.env_);
+        fields_=std::move(other.fields_);
+        fieldListCompleted_=other.fieldListCompleted_;
+        requiredMapMethod_=other.requiredMapMethod_;
+        parentRegion_=other.parentRegion_;
+        regions_=std::move(other.regions_);
+
+        other.fields_.clear();
+        other.fieldListCompleted_=false;
+        other.parentRegion_=nullptr;
+        other.regions_.clear();
+        for (auto& r: regions_)
+            r.second->setParentRegion(this);
+    }
+    return *this;
 }
 
 

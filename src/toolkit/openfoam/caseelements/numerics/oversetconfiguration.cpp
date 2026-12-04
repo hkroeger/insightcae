@@ -2,17 +2,17 @@
 
 namespace insight {
 
-OversetConfiguration::OversetConfiguration(OpenFOAMCase& c, ParameterSetInput ip)
-    : cm_(c),
-      p_(ip.forward<Parameters>())
+OversetConfiguration::OversetConfiguration(ParameterSetInput ip)
+    : p_(ip.forward<Parameters>())
 {}
 
-void OversetConfiguration::addFields() const
+void OversetConfiguration::addFields(OpenFOAMCase& c) const
 {
-    cm_.addField("zoneID",	FieldInfo(scalarField, dimless,     FieldValue({-1}), volField ) );
+    c.addField("zoneID",	FieldInfo(scalarField, dimless,     FieldValue({-1}), volField ) );
 }
 
 void OversetConfiguration::addIntoDictionaries (
+        const OpenFOAMCase& c,
         OFdicts& dictionaries,
         const std::string& pName,
         const std::string& fluxName
@@ -55,7 +55,7 @@ void OversetConfiguration::addIntoDictionaries (
                 "Gauss linear uncorrected";
 
         fvSolution.subDict("solvers")["yPsi"]=
-                cm_.stdAsymmSolverSetup();
+                c.stdAsymmSolverSetup();
     }
 }
 

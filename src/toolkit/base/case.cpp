@@ -36,9 +36,25 @@ Case::Case()
 
 }
 
-Case::Case(const Case& other)
-: elements_(other.elements_)
-{}
+Case::Case(Case&& other)
+: elements_()
+{
+    elements_.swap(other.elements_);
+    for (auto& e: elements_)
+        e.rebindCase(*this);
+}
+
+Case& Case::operator=(Case&& other)
+{
+    if (this!=&other)
+    {
+        elements_.clear();
+        elements_.swap(other.elements_);
+        for (auto& e: elements_)
+            e.rebindCase(*this);
+    }
+    return *this;
+}
 
 Case::~Case()
 {}

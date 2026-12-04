@@ -65,7 +65,20 @@ protected:
 public:
     OpenFOAMCase ( const std::string& OFELabel = OFEs::currentOrPreferredOFE() );
     OpenFOAMCase ( const OFEnvironment& env );
-    OpenFOAMCase ( const OpenFOAMCase& other );
+
+    /**
+     * copying is not supported (see Case)
+     */
+    OpenFOAMCase ( const OpenFOAMCase& other ) =delete;
+    OpenFOAMCase& operator= ( const OpenFOAMCase& other ) =delete;
+
+    /**
+     * transfers all elements and regions.
+     * The elements and the region cases are rebound to the new object.
+     */
+    OpenFOAMCase ( OpenFOAMCase&& other );
+    OpenFOAMCase& operator= ( OpenFOAMCase&& other );
+
     virtual ~OpenFOAMCase();
 
     inline void setParentRegion(OpenFOAMCase* pr)

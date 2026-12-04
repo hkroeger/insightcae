@@ -52,7 +52,7 @@ interFoamNumerics::interFoamNumerics(OpenFOAMCase& c, ParameterSetInput ip)
   if ( const auto * os =
           boost::get<Parameters::overset_yes_type>(&p().overset) )
   {
-      overset_.reset(new OversetConfiguration(c, (*os)));
+      overset_.reset(new OversetConfiguration(*os));
   }
 
   alphaname_="alpha1";
@@ -66,7 +66,7 @@ interFoamNumerics::interFoamNumerics(OpenFOAMCase& c, ParameterSetInput ip)
   OFcase().addField(pName_, 	FieldInfo(scalarField, dimPressure, FieldValue({p().pinternal}), volField ) );
   OFcase().addField(alphaname_,	FieldInfo(scalarField, dimless,     FieldValue({p().alphainternal}), volField ) );
 
-  if (overset_) overset_->addFields();
+  if (overset_) overset_->addFields(OFcase());
 }
 
 
@@ -214,7 +214,7 @@ void interFoamNumerics::addIntoDictionaries(OFdicts& dictionaries) const
   if (overset_)
   {
       setApplicationName(dictionaries, "overInterDyMFoam");
-      overset_->addIntoDictionaries(dictionaries, pName_, "phiHbyA");
+      overset_->addIntoDictionaries(OFcase(), dictionaries, pName_, "phiHbyA");
   }
 }
 

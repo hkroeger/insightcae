@@ -22,3 +22,4 @@ endmacro()
 add_subdirectory(caseelements)
 
 createOFTest(OFtransformation)
+createOFTest(OFcasemove)

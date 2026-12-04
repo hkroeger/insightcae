@@ -363,6 +363,8 @@ add_library(insightcad SHARED
   cadfeatures/sailboathull.h
   cadfeatures/stl.cpp
   cadfeatures/stl.h
+  cadfeatures/openfoampatches.cpp
+  cadfeatures/openfoampatches.h
   cadfeatures/structuredsurfacemesh.cpp
   cadfeatures/structuredsurfacemesh.h
   cadfeatures/stringer.cpp
@@ -444,6 +446,8 @@ add_library(insightcad SHARED
   cadpostprocactions/pointdistance.cpp
   cadpostprocactions/pointdistance.h
   cadpostprocactions/diameter.cpp
+  cadpostprocactions/surfacequeries.cpp
+  cadpostprocactions/surfacequeries.h
   cadpostprocactions/diameter.h
   cadpostprocactions/solidproperties.cpp
   cadpostprocactions/solidproperties.h

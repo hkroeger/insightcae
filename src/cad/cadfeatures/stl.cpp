@@ -106,6 +106,15 @@ size_t STL::calcHash() const
     h+=vpd->Get(); // memory address
   }
 
+  addTransformToHash(h);
+
+  return h.getHash();
+}
+
+
+
+void STL::addTransformToHash(ParameterListHash& h) const
+{
   if (const auto* trsf = boost::get<gp_Trsf>(&transform_))
   {
     h+=*trsf;
@@ -114,8 +123,6 @@ size_t STL::calcHash() const
   {
     h+=*ofeat;
   }
-
-  return h.getHash();
 }
 
 
@@ -154,25 +161,52 @@ STL::STL(GeometrySpecification geometry,
 
 
 
+std::unique_ptr<gp_Trsf> STL::geometryTransformation() const
+{
+  std::unique_ptr<gp_Trsf> tr;
+  if (const auto* trsf = boost::get<gp_Trsf>(&transform_))
+  {
+    tr.reset(new gp_Trsf(*trsf));
+  }
+  else if (const auto* ofeat = boost::get<FeaturePtr>(&transform_))
+  {
+    tr.reset(new gp_Trsf(Transform::calcTrsfFromOtherTransformFeature(*ofeat)));
+  }
+  return tr;
+}
+
+
+
+
+vtkSmartPointer<vtkPolyData> STL::readGeometry()
+{
+  CurrentExceptionContext ex(_("reading STL geometry"));
+
+  vtkSmartPointer<vtkPolyData> pd;
+
+  if (const auto* fname = boost::get<boost::filesystem::path>(&geometry_))
+  {
+    vtkSmartPointer<vtkSTLReader> stl = vtkSmartPointer<vtkSTLReader>::New();
+    stl->SetFileName(fname->string().c_str());
+    stl->Update();
+    pd=stl->GetOutput();
+  }
+  else if (const auto* vpd = boost::get<vtkSmartPointer<vtkPolyData> >(&geometry_))
+  {
+    pd=*vpd;
+  }
+
+  return pd;
+}
+
+
+
+
 void STL::build()
 {
   ExecTimer t("STL::build() ["+featureSymbolName()+"]");
 
-    CurrentExceptionContext ex(_("reading STL geometry"));
-
-    vtkSmartPointer<vtkPolyData> pd;
-
-    if (const auto* fname = boost::get<boost::filesystem::path>(&geometry_))
-    {
-      vtkSmartPointer<vtkSTLReader> stl = vtkSmartPointer<vtkSTLReader>::New();
-      stl->SetFileName(fname->string().c_str());
-      stl->Update();
-      pd=stl->GetOutput();
-    }
-    else if (const auto* vpd = boost::get<vtkSmartPointer<vtkPolyData> >(&geometry_))
-    {
-      pd=*vpd;
-    }
+    vtkSmartPointer<vtkPolyData> pd = readGeometry();
 
 
     vtkSmartPointer<vtkPolyDataNormals> split = vtkSmartPointer<vtkPolyDataNormals>::New();
@@ -228,15 +262,7 @@ void STL::build()
     }
 
     // transform points, if required
-    std::unique_ptr<gp_Trsf> tr;
-    if (const auto* trsf = boost::get<gp_Trsf>(&transform_))
-    {
-      tr.reset(new gp_Trsf(*trsf));
-    }
-    else if (const auto* ofeat = boost::get<FeaturePtr>(&transform_))
-    {
-      tr.reset(new gp_Trsf(Transform::calcTrsfFromOtherTransformFeature(*ofeat)));
-    }
+    auto tr = geometryTransformation();
     if (tr)
     {
       CurrentExceptionContext ex(_("applying transformation"));

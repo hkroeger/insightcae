@@ -37,6 +37,7 @@ IQISCADModelRebuilder::~IQISCADModelRebuilder()
     if (!abandoned_)
     {
         removeNonRecreatedSymbols();
+        insight::cad::cache.trim();
         insight::cad::cache.printSummary(std::cout);
     }
 }

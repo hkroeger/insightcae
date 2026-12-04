@@ -78,6 +78,13 @@ struct OFPatchSurface
    */
   std::vector<int64_t> faceVerts;
 
+  /**
+   * @brief patchFaces
+   * face index range [begin, end) of each contained patch.
+   * Only filled by readPolyMeshPatchSurface.
+   */
+  std::map<std::string, std::pair<size_t,size_t> > patchFaces;
+
   inline size_t nPoints() const { return points.size()/3; }
   inline size_t nFaces() const { return faceOffsets.empty() ? 0 : faceOffsets.size()-1; }
 };
@@ -111,6 +118,16 @@ OFPatchSurface readPatchSurface(
     const std::string& patchNamePattern,
     const std::string& regionName = std::string(),
     const std::string& time = "constant" );
+
+
+/**
+ * @brief subSurface
+ * extract the faces [faceBegin, faceEnd) into a separate surface.
+ * Only the referenced points are copied.
+ */
+OFPatchSurface subSurface(
+    const OFPatchSurface& surf,
+    size_t faceBegin, size_t faceEnd );
 
 
 /**

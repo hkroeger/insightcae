@@ -21,6 +21,7 @@
 #define STL_H
 
 #include "cadfeature.h"
+#include "parameterlisthash.h"
 #include "MeshVS_Mesh.hxx"
 
 #include "boost/variant.hpp"
@@ -54,6 +55,8 @@ public:
 
 private:
   GeometrySpecification geometry_;
+
+protected:
   TransformationSpecification transform_;
 
   STL(const STL&o, TreeCloneMap& tcm);
@@ -62,6 +65,21 @@ private:
   STL(GeometrySpecification geometry,
       TransformationSpecification transform);
 
+  /**
+   * hash contribution of the transformation specification
+   */
+  void addTransformToHash(ParameterListHash& h) const;
+
+  /**
+   * the transformation to apply to the geometry, null if none
+   */
+  std::unique_ptr<gp_Trsf> geometryTransformation() const;
+
+  /**
+   * provides the surface to triangulate.
+   * Derived classes may override this to read their geometry from other sources.
+   */
+  virtual vtkSmartPointer<vtkPolyData> readGeometry();
 
 protected:
     Handle(Poly_Triangulation) aSTLMesh_;

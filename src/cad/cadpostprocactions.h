@@ -29,6 +29,7 @@
 #include "cadpostprocactions/solidproperties.h"
 #include "cadpostprocactions/pointdistance.h"
 #include "cadpostprocactions/diameter.h"
+#include "cadpostprocactions/surfacequeries.h"
 #include "cadpostprocactions/cuttingstockoptimizer.h"
 
 #endif

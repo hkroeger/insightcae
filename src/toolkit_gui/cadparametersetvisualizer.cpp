@@ -2,6 +2,7 @@
 #include <exception>
 
 #include "cadparametersetvisualizer.h"
+#include "featurecache.h"
 #include "base/exception.h"
 #include "base/exceptionhandling.h"
 #include "base/warningdispatcher.h"
@@ -560,6 +561,11 @@ void CADParameterSetModelVisualizer::launch(IQCADItemModel *model)
                 {
                     inputDataErrors.push_back({"input data", sidError_});
                 }
+
+                // the features of the previous input data are released by now:
+                // limit the retained ones
+                insight::cad::cache.trim();
+                insight::cad::cache.printSummary(std::cout);
 
                 auto err=aggregatedError(inputDataErrors);
                 success_=!err;

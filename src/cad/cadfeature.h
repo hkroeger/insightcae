@@ -418,6 +418,13 @@ public:
    */
   virtual arma::mat surfaceInertia(int axis=0) const;
   
+  /**
+   * rough estimate of the memory in bytes, which is occupied by the build
+   * results (topology, geometry, triangulation, subshape numbering).
+   * Does not trigger a build. Used for limiting the feature cache.
+   */
+  size_t resultMemoryEstimate() const;
+
   virtual double modelVolume() const;
   virtual double modelSurfaceArea() const;
   virtual double minDist(const arma::mat& p) const;
@@ -593,6 +600,18 @@ public:
 
   Handle(Poly_Triangulation) triangulation(double tol=1e-3) const;
   vtkSmartPointer<vtkPolyData> triangulationToVTK(double tol=1e-3) const;
+
+  /**
+   * @brief samplePoints
+   * points on the geometry in global coordinates, xyz interleaved.
+   * These are the nodes of the triangulation (see triangulation()) and,
+   * for non-discrete features, additionally the vertices and points
+   * of the discretized edges (so that wire-only features are covered as well).
+   * For BRep features, the result approximates the geometry within the deflection.
+   * @param tol
+   * deflection, relative to the bounding box size
+   */
+  std::vector<double> samplePoints(double tol=1e-3) const;
 
   void setBOMDescription(
       const BOMDescriptionData &desc );

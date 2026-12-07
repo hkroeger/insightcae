@@ -185,6 +185,12 @@ std::string Feature::name() const
 }
 
 
+std::set<std::string> Feature::createdPatches() const
+{
+    return {};
+}
+
+
 
 defineType(Geometry);
 addToFactoryTable(Feature, Geometry);
@@ -306,6 +312,28 @@ void Geometry::modifyFiles(
 bool Geometry::producesPrismLayers() const
 {
   return p().nLayers>0;
+}
+
+
+std::set<std::string> Geometry::createdPatches() const
+{
+    // geometry is always written as single-region STL (see fileName()),
+    // so snappyHexMesh names the patch like the surface
+    auto n=cleanName();
+
+    if (auto *fz=boost::get<Parameters::zone_faceZone_type>(&p().zone))
+    {
+        if (fz->faceType==Parameters::zone_faceZone_type::internal)
+            return {};
+        else // baffle, boundary: master/slave patch pair
+            return { n, n+"_slave" };
+    }
+    else if (boost::get<Parameters::zone_cellZone_type>(&p().zone))
+    {
+        return {}; // faceType internal
+    }
+
+    return { n };
 }
 
 
@@ -704,6 +732,20 @@ void setNoQualityCtrls(OFDictData::dict& qualityCtrls)
 
   qualityCtrls["minTetQuality"]=-1;  
 }
+
+std::set<std::string> createdPatches(const snappyHexMeshConfiguration::Parameters& cfg)
+{
+    std::set<std::string> patches;
+    for (const auto& f: cfg.features)
+    {
+        auto fp=f->createdPatches();
+        patches.insert(fp.begin(), fp.end());
+    }
+    return patches;
+}
+
+
+
 
 double computeFinalLayerThickness(double totalLayerThickness, double expRatio, int nlayer)
 {

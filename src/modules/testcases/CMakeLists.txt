@@ -22,6 +22,8 @@ endif()
 add_library(testcases SHARED
   airfoilsection.cpp airfoilsection.h
   flatplatebl.cpp flatplatebl.h
+  parallelefficiency.cpp parallelefficiency.h
+  parallelefficiencystudy.cpp parallelefficiencystudy.h
   ${testcases_SOURCES}
 )
 target_add_PDL(testcases)

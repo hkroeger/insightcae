@@ -67,6 +67,11 @@ relativeMovingBodies = array [
     includedset "insight::relativeMovingBody::Parameters"
 ] *0 "bodies that move relative to the main body"
 
+followingMRFZones = array [ set {
+    zoneName = string "rotor" "name of the MRF zone (as defined by the MRFZone case element)"
+    coordinateSystemName = string "" "name of the body, whose motion the MRF zone follows. Leave empty, if there is only one body."
+} ] *0 "MRF zones, whose origin and axis follow the motion of a body (e.g. propellers on a moving hull). The origin and axis in the MRF zone definition refer to the initial position of the body."
+
 <<<PARAMETERSET
 */
 

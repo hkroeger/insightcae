@@ -25,6 +25,7 @@ inherits BoundaryCondition::Parameters
 wallVelocity = vector (0 0 0) "Velocity of the wall surface"
 rotating = bool false "Whether the wall is rotating"
 CofR = vector (0 0 0) "Center of rotation"
+rotatingWithMRFZone = string "" "Name of an MRF zone (MRFZone case element), whose rotation the wall follows in addition to the mesh motion (e.g. propeller blades on a moving hull). The wall velocity is then the mesh motion velocity plus the current rotation of the MRF zone, and the patch is added to the non-rotating patches of the zone. Leave empty for a normal wall. Requires OpenFOAM v2112 or newer; wallVelocity and rotating are ignored."
 roughness_z0 = double 0 "Wall roughness height"
 
 meshmotion = dynamicclassconfig "insight::MeshMotionBC::MeshMotionBC" default "PassiveMeshMotion" "Mesh motion properties at the boundary"
@@ -45,6 +46,9 @@ public:
         const OFDictData::dict& boundaryDict,
         ParameterSetInput ip = Parameters()
     );
+
+    //- name of the MRF zone, whose rotation the wall follows (empty if none)
+    const std::string& rotatingWithMRFZone() const;
 
     void addIntoDictionaries ( OFdicts& dictionaries ) const override;
     void addIntoFieldDictionaries ( OFdicts& dictionaries ) const override;

@@ -90,6 +90,8 @@ test_solver(dymesh_displacementfvmotionsolver)
 test_solver(dymesh_rigidbodymotiondynamicmesh)
 test_solver(dymesh_solidbodymotiondynamicmesh)
 test_solver(dymesh_velocitytetfemmotionsolver)
+# wall rotating with an MRF zone on a moving mesh (movingRotatingWallVelocity)
+test_solver(bc_WallBC_rotatingWithMRFZone)
 
 ##
 ## Thermo

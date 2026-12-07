@@ -4,6 +4,8 @@ set(PRJ extendedRigidBodyMotion)
 set(SRC 
     movingmeshpart.cpp movingmeshpart.h
     relativemovingbody.cpp relativemovingbody.h
+    followingmrfzone.cpp followingmrfzone.h
+    movingrotatingwallvelocity.cpp movingrotatingwallvelocity.h
 
  extendedRigidBodyMotion.C
  additionalforceandmoment.cpp

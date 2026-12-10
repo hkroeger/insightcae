@@ -62,3 +62,7 @@ target_enable_qt(testcasesgui)
 target_link_libraries(testcasesgui testcases toolkit_gui)
 
 install(TARGETS testcasesgui LIBRARY DESTINATION lib COMPONENT ${INSIGHT_INSTALL_COMPONENT})
+
+
+# feature manifests of the analyses, see test/analyses/README.md
+insight_register_analysis_manifests(testcases test/features)

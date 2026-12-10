@@ -34,6 +34,7 @@ add_dependencies(testexe_toolkit_resultset testexe_pdl)
 target_link_libraries(testexe_toolkit_resultset test_pdl_header)
 
 add_toolkit_test(toolkit_parametermodification)
+add_toolkit_test(toolkit_parameterset_onlymodified)
 add_toolkit_test(toolkit_simplelatex)
 add_toolkit_test(toolkit_latexlog)
 add_toolkit_test(toolkit_meminfo)

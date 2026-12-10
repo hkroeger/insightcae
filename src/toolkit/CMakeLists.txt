@@ -64,6 +64,7 @@ add_library(toolkit SHARED
     base/supplementedquantity.cpp base/supplementedquantity.h
     base/analysis.cpp base/analysis.h
     base/analysislibrary.cpp base/analysislibrary.h
+    base/analysisfeatures.cpp base/analysisfeatures.h
     base/analysisparameterpropositions.h base/analysisparameterpropositions.cpp
     base/extendedgrammar.h base/extendedgrammar.cpp
 
@@ -554,3 +555,8 @@ add_pybindings(toolkit "toolkit.i" toolkit)
 
 
 #install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${SWIG_RUNTIME} DESTINATION include/toolkit)
+
+
+# feature manifests shared by all OpenFOAM analyses (abstract OpenFOAMAnalysis),
+# see test/analyses/README.md
+insight_register_analysis_manifests(toolkit openfoam/test/features)

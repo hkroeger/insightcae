@@ -67,6 +67,13 @@ namespace insight {
 class ConvergenceAnalysisDisplayer;
 
 
+/**
+ * modify the controlDict in memory such that the solver stops after
+ * nTimeSteps time steps and writes the final time step
+ */
+void limitNumberOfTimeSteps(OFdicts& dicts, int nTimeSteps);
+
+
 template<class Base>
 class OpenFOAMAnalysisTemplate : public Base
 {
@@ -86,6 +93,7 @@ run = set
  potentialinit 	= 	bool 	false 	"Whether to initialize the flow field by potentialFoam when no mapping is done" *hidden
  evaluateonly	= 	bool 	false 	"Whether to skip solver run and do only the evaluation"
  preprocessonly	= 	bool 	false 	"Whether to only prepare the case and stop before launching the solver" *hidden
+ limitTimeSteps	= 	int 	0 	"If larger than zero, the solver run is stopped after this number of time steps (for tests)" *hidden
 } "Execution parameters"
 
 mesh = set
@@ -378,6 +386,14 @@ public:
 
         parentProgress.logMessage(_("Applying custom modifications to dictionaries."));
         applyCustomOptions(runCase, dicts);
+
+        if (p().run.limitTimeSteps>0)
+        {
+            parentProgress.logMessage(
+                str(boost::format(_("Limiting the solver run to %d time steps."))
+                    % p().run.limitTimeSteps ) );
+            limitNumberOfTimeSteps(*dicts, p().run.limitTimeSteps);
+        }
 
         // might have changed
         if (boost::filesystem::exists(dir/"system"/"decomposeParDict"))

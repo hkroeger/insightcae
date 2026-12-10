@@ -49,3 +49,7 @@ target_sources(GenericModules_python
   PRIVATE
     numericalwindtunnel_gui.h
 )
+
+
+# feature manifests of the analyses, see test/analyses/README.md
+insight_register_analysis_manifests(genericmodules test/features)

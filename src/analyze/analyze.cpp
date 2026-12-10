@@ -28,6 +28,7 @@
 #include "base/linearalgebra.h"
 #include "base/analysis.h"
 #include "base/analysislibrary.h"
+#include "base/analysisfeatures.h"
 #include "base/analysisthread.h"
 #include "base/progressdisplayer/textprogressdisplayer.h"
 #include "base/streamtoprogressdisplayer.h"
@@ -285,6 +286,7 @@ int main(int argc, char *argv[])
       ("list-libraries", _("list the add-on libraries, which were found and loaded, and exit"))
       ("list-ofes", _("list the available OpenFOAM environments and exit"))
       ("list-analyses", _("list the available analysis types and exit"))
+      ("list-features", po::value<std::string>(), _("list the switchable features (bool, selection, selectable subset, array) and the other parameters of the given analysis type and exit"))
       ("input-file,f", po::value< std::string >(),_("Specifies input file."))
       ("output-file,o", po::value< std::string >(),_("Specifies output file. May be a PDF report or an ISR InsightCAE XML result set."))
 #ifdef HAVE_WT
@@ -430,11 +432,17 @@ int main(int argc, char *argv[])
             }
         }
 
-        if ( vm.count("list-libraries") || vm.count("list-ofes") || vm.count("list-analyses") )
+        if ( vm.count("list-libraries") || vm.count("list-ofes") || vm.count("list-analyses")
+            || vm.count("list-features") )
         {
             if (vm.count("list-libraries")) listLibraries(std::cout);
             if (vm.count("list-ofes")) listOFEs(std::cout);
             if (vm.count("list-analyses")) listAnalyses(std::cout);
+            if (vm.count("list-features"))
+            {
+                auto ps = Analysis::defaultParameters()(vm["list-features"].as<std::string>());
+                analysisfeatures::extractFeatures(*ps).print(std::cout);
+            }
             exit(0);
         }
         

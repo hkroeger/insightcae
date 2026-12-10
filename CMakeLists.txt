@@ -600,6 +600,26 @@ macro(casebuilder_test_OF TEST_NAME INPUT_FILE)
 endmacro()
 
 
+# Registers a directory with analysis feature manifests (*.features) of a
+# module (the label of its .module file), see test/analyses/README.md.
+# The manifests are checked and their test configurations are turned into
+# ctests, when tests are built. Add-ons, which are not configured, register
+# nothing, so their tests simply don't exist.
+#   insight_register_analysis_manifests(<module> <dir> [REQUIRES_MODULES <module>...])
+function(insight_register_analysis_manifests MODULE DIR)
+  cmake_parse_arguments(ARG "" "" "REQUIRES_MODULES" ${ARGN})
+  get_filename_component(_dir ${DIR} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+  if (INSIGHT_CURRENT_ADDON)
+    set(_addon ${INSIGHT_CURRENT_ADDON})
+  else()
+    set(_addon core)
+  endif()
+  string(REPLACE ";" "," _req "${ARG_REQUIRES_MODULES}")
+  set_property(GLOBAL APPEND PROPERTY INSIGHT_ANALYSIS_MANIFEST_DIRS
+      "${MODULE}|${_dir}|${_addon}|${_req}")
+endfunction()
+
+
 macro(insight_workflow_test TEST_NAME INPUT_FILE)
     set(TESTDIR ${CMAKE_CURRENT_BINARY_DIR}/${TEST_NAME})
     add_test(NAME ${TEST_NAME}
@@ -660,6 +680,15 @@ macro(add_shared_file TARGET DSTLOCATION)
   set(TARGETNAME "${TARGET}_files_${TARGETNAME}")
   copy_shared_files(${TARGETNAME} ${DSTLOCATION} ${ARGN})
   add_dependencies(${TARGET} ${TARGETNAME})
+
+  # remember the configured analysis modules (used by test/analyses: module
+  # files of add-ons, which were switched off, may remain in the build tree)
+  if ("${DSTLOCATION}" STREQUAL "modules.d")
+    foreach(_modfile ${ARGN})
+      get_filename_component(_modlabel ${_modfile} NAME_WE)
+      set_property(GLOBAL APPEND PROPERTY INSIGHT_CONFIGURED_MODULES ${_modlabel})
+    endforeach()
+  endif()
 
 endmacro(add_shared_file)
 

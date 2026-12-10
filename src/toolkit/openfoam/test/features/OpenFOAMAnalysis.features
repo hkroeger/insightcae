@@ -1,0 +1,17 @@
+# Features common to all OpenFOAM analyses
+# (parameters of OpenFOAMAnalysisTemplate, src/toolkit/openfoam/openfoamanalysis.h).
+# Inherited by the manifests of all OpenFOAM analyses ("inherits OpenFOAMAnalysis").
+abstract OpenFOAMAnalysis
+
+# serial and decomposed case setup
+value   run/np                   1 2
+feature run/potentialinit        false true
+
+feature eval/reportdicts         false true   scope=eval
+feature eval/skipmeshquality     false true   scope=eval
+
+ignore  run/preprocessonly       reason="set by the test driver"
+ignore  run/evaluateonly         reason="needs an existing case: evaluation tests use it explicitly"
+
+# smoke runs (full runs incl. evaluation): stop the solver early
+smoke   run/limitTimeSteps=20

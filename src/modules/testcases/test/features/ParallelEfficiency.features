@@ -1,0 +1,16 @@
+# Feature manifest of analysis "Parallel Efficiency" (parallelefficiency.h)
+# Note: this analysis overrides operator() and ignores run/preprocessonly,
+# so each configuration runs the complete (tiny) benchmark.
+analysis "Parallel Efficiency"
+library  testcases
+inherits OpenFOAMAnalysis
+base     ParallelEfficiency.base.ist
+
+feature benchmark/solver          simpleFoam interFoam
+feature benchmark/npSpacing       geometric linear
+
+# factory-backed: representatives only
+feature fluid/turbulenceModel     kOmegaSST laminar  open
+ignore  fluid/turbulenceModel/*/freeSurfaceProductionDamping  reason="covered by the case element tests"
+
+interact benchmark/solver fluid/turbulenceModel

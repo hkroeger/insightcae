@@ -1,0 +1,7 @@
+# Analyses of this module without a feature manifest yet: <analysis> <reason>
+"Airfoil 2D"                                manifest pending
+"Airfoil 2D Polar"                          parameter study over "Airfoil 2D": manifest pending
+"Channel Flow Test Case (Axial Cyclic)"     manifest pending
+"Flat Plate Boundary Layer Test Case"       manifest pending
+"Pipe Flow Test Case (Axial Cyclic)"        manifest pending
+"Parallel Efficiency vs. Cell Count"        parameter study over "Parallel Efficiency": manifest pending

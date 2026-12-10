@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tiny benchmark for the feature tests -->
+<root>
+	<subset name="benchmark">
+		<double name="nCells" value="3000"/>
+		<int name="maxNp" value="2"/>
+		<int name="nNp" value="2"/>
+		<int name="nSteps" value="3"/>
+		<int name="nWarmup" value="1"/>
+	</subset>
+	<subset name="run">
+		<int name="np" value="1"/>
+	</subset>
+	<analysis name="Parallel Efficiency"/>
+</root>

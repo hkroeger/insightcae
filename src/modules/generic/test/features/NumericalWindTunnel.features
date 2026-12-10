@@ -1,0 +1,40 @@
+# Feature manifest of analysis "Numerical Wind Tunnel" (numericalwindtunnel.h)
+# See doc/docs/api/insightcae-api.md (section "Testing") for the format.
+analysis "Numerical Wind Tunnel"
+library  genericmodules
+inherits OpenFOAMAnalysis
+base     NumericalWindTunnel.base.ist     # 1 m sphere, very coarse mesh
+
+feature geometry/objects                           "#1" "#2"  restrict="at least one object is needed"
+feature geometry/verticalPlacement                 atHeight centered onCeiling onFloor
+feature geometry/verticalPlacement/atHeight/height absolute relativeToDomain
+
+feature mesh/longitudinalSymmetry                  false true
+feature mesh/refinementZones                       "#0" "#1"  restrict="one zone exercises the zone code"
+feature mesh/refinementZones/0/geometry            box box_centered
+value   mesh/nlayer                                0 2
+
+feature operation/inflow                           cyclicBC homogeneousInflow
+feature operation/boundaryConditions/bottomWall    fixedBottomWall movingBottomWall bottomSymmetryPlane
+feature operation/boundaryConditions/sides         fixedSideWalls sideSymmetryPlane sideOutlet
+feature operation/boundaryConditions/topWall       fixedTopWall movingTopWall topSymmetryPlane
+
+# factory-backed: representatives only, all models are covered by the case element tests
+feature fluid/turbulenceModel                      kOmegaSST realizableKE SpalartAllmaras  open
+ignore  fluid/turbulenceModel/*/freeSurfaceProductionDamping  reason="only relevant for VOF"
+
+feature eval/allForces/includeBottomWall           false true                  scope=eval
+feature eval/allForces/includeTopWall              false true                  scope=eval
+feature eval/evaluateMeanResistance                false true                  scope=eval
+feature eval/referenceAreaProjectionDirection      frontal lateral vertical    scope=eval
+
+interact mesh/longitudinalSymmetry operation/boundaryConditions/sides geometry/verticalPlacement
+
+# reference run (Layer 4, only with INSIGHT_TEST_ANALYSIS_REFERENCE=ON):
+# drag of a sphere, D = 1 m, Re_D = 6.7e4, kOmegaSST, steady.
+# The expected value is the result of this setup on OFesi2112 (2026-12-09),
+# i.e. a regression baseline, not the experiment: fully turbulent RANS has
+# no laminar separation and behaves like the supercritical regime
+# (experiment there: cd = 0.1...0.2), not like the subcritical one (0.47).
+reference "sphere drag" base=NumericalWindTunnel.reference.ist geometry/verticalPlacement=centered operation/boundaryConditions/bottomWall=fixedBottomWall run/np=4
+expect    "sphere drag" forcesAllObjects/cr  0.144  tol=0.1

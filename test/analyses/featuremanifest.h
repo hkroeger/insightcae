@@ -230,10 +230,17 @@ struct ModuleInfo
     std::set<std::string> loadedModules;
     std::map<std::string, std::string> providerOfAnalysis; // analysis -> module
     std::map<std::string, boost::filesystem::path> moduleConfigFile;
+    std::map<std::string, boost::filesystem::path> moduleLibrary; // module -> library file
     std::map<std::string, std::vector<std::string> > analysesOfModule;
 
     static ModuleInfo fromLoader();
     bool isLoaded(const std::string& module) const;
+
+    /**
+     * module label from a module label or a library name
+     * ("libfoo.so", "libfoo" or "foo"); empty if unknown
+     */
+    std::string findModule(const std::string& moduleOrLibrary) const;
 };
 
 
@@ -359,6 +366,20 @@ std::string generateSkeleton(
  * add NEW lines for unclassified features and STALE markers;
  * returns the new file contents
  */
+/**
+ * contents of the NOT_YET_COVERED file of a module after adding all its
+ * analyses, which have neither a manifest nor an entry yet
+ * (existing contents of the file are kept)
+ */
+std::string addNotYetCovered(
+    const Repository& repo,
+    const ModuleInfo& mi,
+    const std::string& module,
+    const boost::filesystem::path& file, // existing NOT_YET_COVERED file or empty
+    const std::string& reason,
+    std::vector<std::string>* added );
+
+
 std::string updateManifest(
     const Repository& repo,
     const Manifest& m,

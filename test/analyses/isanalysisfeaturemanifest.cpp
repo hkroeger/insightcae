@@ -54,6 +54,12 @@ void usage(std::ostream& os)
 "                                  mark STALE entries\n"
 "  check [--tree-root <dir>] [--no-configs]\n"
 "                                  check all manifests of the registered directories\n"
+"  not-yet-covered <module|library> [--reason <text>] [--write | -o <file>]\n"
+"                                  add all analyses of a module (e.g. an add-on\n"
+"                                  library) without manifest to its NOT_YET_COVERED\n"
+"                                  file (default reason: \"manifest pending\");\n"
+"                                  --write updates the file in the registered\n"
+"                                  directory of the module\n"
 "  configs <manifest> [--write]    generate the test configurations (<manifest>.configs)\n"
 "  run <manifest> <config-id> [--ofe <name>] [--workdir <dir>] [--case-from <dir>]\n"
 "                                  run one test configuration\n"
@@ -683,6 +689,52 @@ int main(int argc, char* argv[])
                       << diag.errors.size() << " errors, "
                       << diag.warnings.size() << " warnings)" << std::endl;
             return ok ? 0 : 1;
+        }
+        else if (cmd=="not-yet-covered")
+        {
+            auto name=args.next("module or library");
+            std::string reason="manifest pending";
+            bool write=false;
+            fs::path out;
+            while (args.more())
+            {
+                auto o=args.next("option");
+                if (o=="--reason") reason=args.next("--reason");
+                else if (o=="--write") write=true;
+                else if (o=="-o") out=args.next("-o");
+                else throw insight::Exception("unknown option %s", o.c_str());
+            }
+            if (write && !out.empty())
+                throw insight::Exception("--write and -o are exclusive");
+
+            auto mod=mi.findModule(name);
+            if (mod.empty())
+                throw insight::Exception("\"%s\" is neither a known module nor the library of one", name.c_str());
+
+            // existing file in the registered directory of the module
+            fs::path regFile;
+            for (const auto& r: repo.registrations)
+                if (r.module==mod) regFile=r.dir/"NOT_YET_COVERED";
+            if (write && regFile.empty())
+                throw insight::Exception(
+                    "module \"%s\" has no registered manifest directory (--dir %s=<dir>)",
+                    mod.c_str(), mod.c_str());
+
+            fs::path file = write ? regFile : out;
+            fs::path base = (!out.empty() && fs::exists(out)) ? out : regFile;
+
+            std::vector<std::string> added;
+            auto text=addNotYetCovered(repo, mi, mod, base, reason, &added);
+            if (file.empty())
+                std::cout << text;
+            else
+            {
+                std::ofstream(file.string()) << text;
+                std::cerr << "wrote " << file.string() << std::endl;
+            }
+            std::cerr << "module \"" << mod << "\": " << added.size() << " analyses added"
+                      << (added.empty() ? "" : " ("+boost::join(added, ", ")+")") << std::endl;
+            return finish(diag, verbose) ? 0 : 1;
         }
         else if (cmd=="configs")
         {

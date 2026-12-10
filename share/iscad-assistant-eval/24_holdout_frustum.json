@@ -1,0 +1,28 @@
+{
+  "id": "holdout_frustum",
+  "category": "create",
+  "description": "truncated cone",
+  "prompt": "Create a truncated cone named `frustum` along the Z axis: base at z=0 with 40 mm diameter, top at z=30 mm with 20 mm diameter.",
+  "script": "",
+  "solution": "frustum: Cone(O, 30*EZ, 40, 20);\n",
+  "checks": [
+    {
+      "type": "builds"
+    },
+    {
+      "type": "feature",
+      "feature": "frustum",
+      "volume": 21991.148575,
+      "bbox_size": [
+        40,
+        40,
+        30
+      ],
+      "bbox_min": [
+        -20,
+        -20,
+        0
+      ]
+    }
+  ]
+}

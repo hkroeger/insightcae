@@ -1,0 +1,24 @@
+{
+  "id": "holdout_move_hole",
+  "category": "modify",
+  "description": "move an existing hole",
+  "prompt": "Move the hole 20 mm in +X direction.",
+  "script": "# plate with a hole\nL = 100;\nW = 60;\nT = 10;\nD = 12;\n\nplate: Box(O, L*EX, W*EY, T*EZ)\n - Cylinder(0.5*L*EX + 0.5*W*EY - EZ, ax (T+2)*EZ, D);\n",
+  "solution": "# plate with a hole\nL = 100;\nW = 60;\nT = 10;\nD = 12;\n\nplate: Box(O, L*EX, W*EY, T*EZ)\n - Cylinder((0.5*L+20)*EX + 0.5*W*EY - EZ, ax (T+2)*EZ, D);\n",
+  "checks": [
+    {
+      "type": "builds"
+    },
+    {
+      "type": "feature",
+      "feature": "plate",
+      "volume": 58869.0,
+      "cog": [
+        49.6158,
+        30,
+        5
+      ],
+      "n_faces": 7
+    }
+  ]
+}

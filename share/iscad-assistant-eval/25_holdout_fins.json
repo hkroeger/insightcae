@@ -1,0 +1,29 @@
+{
+  "id": "holdout_fins",
+  "category": "create",
+  "description": "hub with radial fins",
+  "prompt": "Create a part named `hub`: a cylinder of 20 mm diameter and 30 mm height along Z, standing on the XY plane and centered on the Z axis, with four radial fins (4 mm thick, 30 mm high), which reach out to 25 mm from the axis. The fins point in the +X, +Y, -X and -Y directions. `hub` must be a single solid.",
+  "script": "",
+  "solution": "fin = Box(-2*EY, 25*EX, 4*EY, 30*EZ);\nhub: Cylinder(O, ax 30*EZ, 20)\n | fin\n | Rotate(fin, 90*deg*EZ, O)\n | Rotate(fin, 180*deg*EZ, O)\n | Rotate(fin, 270*deg*EZ, O);\n",
+  "checks": [
+    {
+      "type": "builds"
+    },
+    {
+      "type": "feature",
+      "feature": "hub",
+      "volume": 16657.0,
+      "bbox_size": [
+        50,
+        50,
+        30
+      ],
+      "bbox_min": [
+        -25,
+        -25,
+        0
+      ],
+      "n_solids": 1
+    }
+  ]
+}

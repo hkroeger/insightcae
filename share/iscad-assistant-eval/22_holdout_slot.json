@@ -1,0 +1,29 @@
+{
+  "id": "holdout_slot",
+  "category": "create",
+  "description": "plate with an obround slot",
+  "prompt": "Create a plate named `plate` of 100 mm (X) x 40 mm (Y) x 10 mm (Z) with a corner at the origin. Cut a through slot (along Z) with rounded ends into it: slot width 10 mm, the centers of the two end arcs are 30 mm apart along X, and the slot is centered on the plate.",
+  "script": "",
+  "solution": "slot = Box(35*EX+15*EY-EZ, 30*EX, 10*EY, 12*EZ)\n | Cylinder(35*EX+20*EY-EZ, ax 12*EZ, 10)\n | Cylinder(65*EX+20*EY-EZ, ax 12*EZ, 10);\nplate: Box(O, 100*EX, 40*EY, 10*EZ) - slot;\n",
+  "checks": [
+    {
+      "type": "builds"
+    },
+    {
+      "type": "feature",
+      "feature": "plate",
+      "volume": 36214.6,
+      "bbox_size": [
+        100,
+        40,
+        10
+      ],
+      "cog": [
+        50,
+        20,
+        5
+      ],
+      "n_faces": 11
+    }
+  ]
+}

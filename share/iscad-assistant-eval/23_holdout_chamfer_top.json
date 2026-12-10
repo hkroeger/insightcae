@@ -1,0 +1,29 @@
+{
+  "id": "holdout_chamfer_top",
+  "category": "create",
+  "description": "chamfer of the top edges",
+  "prompt": "Create a block named `block` of 60 mm (X) x 40 mm (Y) x 20 mm (Z) with a corner at the origin and chamfer the four edges of its top face by 3 mm.",
+  "script": "",
+  "solution": "b0 = Box(O, 60*EX, 40*EY, 20*EZ);\nblock: Chamfer(b0?edges('CoG.z > 19'), 3);\n",
+  "checks": [
+    {
+      "type": "builds"
+    },
+    {
+      "type": "feature",
+      "feature": "block",
+      "volume": 47136,
+      "bbox_size": [
+        60,
+        40,
+        20
+      ],
+      "bbox_min": [
+        0,
+        0,
+        0
+      ],
+      "n_faces": 10
+    }
+  ]
+}

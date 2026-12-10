@@ -163,7 +163,7 @@ public:
           value_=getMandatoryAttribute<T>(*child, "value");
           triggerValueChanged();
         }
-        else
+        else if (insight::Parameter::warnAboutMissingNodes())
         {
           insight::Warning(
                 boost::str(

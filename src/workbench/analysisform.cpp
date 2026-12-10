@@ -129,6 +129,7 @@ void AnalysisForm::saveState(
 
         insight::hierarchicalData::Element::OutputProperties op;
         op.skipParameterDescription=true;
+        op.onlyModifiedParameters=save_only_modified_;
         p->saveToNode(doc, rootNode, op);
     }
 
@@ -187,6 +188,7 @@ AnalysisForm::AnalysisForm(
   analysisName_(analysisName),
   isOpenFOAMAnalysis_(false),
   pack_parameterset_(true),
+  save_only_modified_(false),
   actionProgress_(actionProgress)
 {
     autosaveLastWriteTimer_.setSingleShot(true);
@@ -385,6 +387,7 @@ AnalysisForm::AnalysisForm(
     QSettings settings("silentdynamics", "workbench");
 
     pack_parameterset_ = settings.value("pack_parameterset", QVariant(true)).toBool();
+    save_only_modified_ = settings.value("save_only_modified", QVariant(false)).toBool();
 
     connectLocalActions();
     connectRemoteActions();
@@ -617,6 +620,19 @@ WidgetWithDynamicMenuEntries* AnalysisForm::createMenus(WorkbenchMainWindow* mw)
              }
     );
 
+    act_only_modified_=new QAction(_("Save only &modified parameters (differing from defaults)"), this);
+    act_only_modified_->setCheckable(true);
+
+    menu_parameters->addAction( act_only_modified_ );
+    connect( act_only_modified_, &QAction::triggered, act_only_modified_,
+             [&]()
+             {
+                DBG_SLOT(QAction::triggered);
+               save_only_modified_ = act_only_modified_->isChecked();
+               updateSaveMenuLabel();
+             }
+    );
+
     updateSaveMenuLabel();
 
     auto act_merge_=new QAction(_("&Merge other parameter set into current..."), this);
@@ -752,6 +768,7 @@ void AnalysisForm::closeEvent(QCloseEvent * event)
           settings.setValue(parameterEditorStateKey(), peditor_->saveState());
 
           settings.setValue("pack_parameterset", QVariant(pack_parameterset_) );
+          settings.setValue("save_only_modified", QVariant(save_only_modified_) );
 
           doCleanupOnRegularExit();
 
@@ -806,6 +823,20 @@ void AnalysisForm::onSaveParametersAs()
                   DBG_SLOT(QCheckBox::destroyed);
 
                   pack_parameterset_=cb->isChecked();
+              } );
+
+              auto *cbm = new QCheckBox;
+              cbm->setText(_("Only modified: write only parameters which differ from their default values"));
+              fdl->addWidget(cbm, last_row+1, 0, 1, -1);
+
+              cbm->setChecked(save_only_modified_);
+
+              QObject::connect(cbm, &QCheckBox::toggled, cbm,
+                               [this](bool checked)
+                               {
+                  DBG_SLOT(QCheckBox::toggled);
+
+                  save_only_modified_=checked;
               } );
           }
           ))

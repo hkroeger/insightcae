@@ -345,7 +345,7 @@ const rapidxml::xml_node<>* OpenFOAMCaseDirectoryParameter::readFromNode
 
         triggerValueChanged();
     }
-    else
+    else if (insight::Parameter::warnAboutMissingNodes())
     {
         insight::Warning(
             "No xml node found with type '%s' and name '%s', default value '%s' is used.",

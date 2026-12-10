@@ -457,7 +457,7 @@ ParameterSet::readFromNode(
           }
       }
   }
-  else
+  else if (insight::Parameter::warnAboutMissingNodes())
   {
     insight::Warning(
           boost::str(

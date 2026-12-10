@@ -221,7 +221,7 @@ LabeledArrayKeySelectionParameter::readFromNode (
         // arrayParameterPath_ is kept (comes from the parameter definition)
         triggerValueChanged();
     }
-    else
+    else if (insight::Parameter::warnAboutMissingNodes())
     {
         insight::Warning(
             boost::str(

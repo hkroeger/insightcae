@@ -126,7 +126,7 @@ const rapidxml::xml_node<>* MatrixParameter::readFromNode
     value_.load(iss, arma::raw_ascii);
     triggerValueChanged();
   }
-  else
+  else if (insight::Parameter::warnAboutMissingNodes())
   {
     insight::Warning(
           boost::str(

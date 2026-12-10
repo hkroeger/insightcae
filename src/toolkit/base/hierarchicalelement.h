@@ -259,6 +259,12 @@ public:
         Filter filter;
         bool skipParameterDescription;
 
+        /**
+         * write only values, which differ from the default values.
+         * Currently evaluated by AnalysisParameterSet (which knows its defaults).
+         */
+        bool onlyModifiedParameters;
+
         OutputProperties();
         OutputProperties(const Filter& f);
     };

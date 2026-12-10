@@ -243,7 +243,7 @@ public:
                 getMandatoryAttribute<base_value_type>(*child, "value")
                 );
         }
-        else
+        else if (insight::Parameter::warnAboutMissingNodes())
         {
           insight::Warning(
                 boost::str(

@@ -200,13 +200,20 @@ protected:
   // ======== control elements
   QPushButton *save_log_btn_, *send_log_btn_, *clear_log_btn_, *auto_scroll_down_btn_;
 
-  QPointer<QAction> act_save_, act_pack_;
+  QPointer<QAction> act_save_, act_pack_, act_only_modified_;
 
   /**
    * @brief pack_parameterset_
    * store preference for pack/not packing the parameter set during saving
    */
   bool pack_parameterset_;
+
+  /**
+   * @brief save_only_modified_
+   * store preference for writing only parameters,
+   * which differ from their default values
+   */
+  bool save_only_modified_;
 
   std::set<insight::JobPtr> externalProcesses_;
 

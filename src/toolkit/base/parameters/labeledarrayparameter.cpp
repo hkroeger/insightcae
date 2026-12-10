@@ -887,7 +887,7 @@ LabeledArrayParameter::readFromNode (
 
         finalizeRead();
     }
-    else
+    else if (insight::Parameter::warnAboutMissingNodes())
     {
         insight::Warning(
             boost::str(

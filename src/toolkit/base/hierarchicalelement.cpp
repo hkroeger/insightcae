@@ -911,13 +911,15 @@ PlaintextRepresentableValue::~PlaintextRepresentableValue()
 
 
 Element::OutputProperties::OutputProperties()
-    : skipParameterDescription(false)
+    : skipParameterDescription(false),
+      onlyModifiedParameters(false)
 {}
 
 
 Element::OutputProperties::OutputProperties(const Filter &f)
     : filter(f),
-      skipParameterDescription(false)
+      skipParameterDescription(false),
+      onlyModifiedParameters(false)
 {}
 
 

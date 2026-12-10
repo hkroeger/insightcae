@@ -488,7 +488,7 @@ const rapidxml::xml_node<>* ArrayParameter::readFromNode(
 
         triggerValueChanged();
     }
-    else
+    else if (insight::Parameter::warnAboutMissingNodes())
     {
         insight::Warning(
             boost::str(

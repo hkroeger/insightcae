@@ -223,6 +223,27 @@ bool Parameter::isModified(const ParameterSet &defaultValues) const
 
 
 
+namespace {
+thread_local int missingNodesExpectedLevel = 0;
+}
+
+Parameter::MissingNodesExpected::MissingNodesExpected()
+{
+    ++missingNodesExpectedLevel;
+}
+
+Parameter::MissingNodesExpected::~MissingNodesExpected()
+{
+    --missingNodesExpectedLevel;
+}
+
+bool Parameter::warnAboutMissingNodes()
+{
+    return missingNodesExpectedLevel<=0;
+}
+
+
+
 void Parameter::resolveRelativePaths(const boost::filesystem::path &baseDirectory)
 {
     for (size_t i=0; i<nChildren(); ++i)

@@ -46,11 +46,16 @@ void AnalysisForm::updateSaveMenuLabel()
   if (act_save_)
   {
         QString packed = pack_parameterset_ ? (QString(" ")+_("(packed)")) : "";
-      act_save_->setText(_("&Save parameter set")+packed);
+        QString onlyModified = save_only_modified_ ? (QString(" ")+_("(only modified)")) : "";
+      act_save_->setText(_("&Save parameter set")+packed+onlyModified);
   }
   if (act_pack_)
   {
     act_pack_->setChecked(pack_parameterset_);
+  }
+  if (act_only_modified_)
+  {
+    act_only_modified_->setChecked(save_only_modified_);
   }
 }
 

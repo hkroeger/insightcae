@@ -296,6 +296,27 @@ public:
 
     bool isModified(const ParameterSet& defaultValues) const;
 
+    /**
+     * @brief The MissingNodesExpected class
+     * while an instance exists, reading parameters from XML nodes
+     * does not warn about missing nodes (in the current thread).
+     * Used for files, which contain only the values that differ from the defaults.
+     */
+    class MissingNodesExpected
+    {
+    public:
+        MissingNodesExpected();
+        ~MissingNodesExpected();
+        MissingNodesExpected(const MissingNodesExpected&) = delete;
+        MissingNodesExpected& operator=(const MissingNodesExpected&) = delete;
+    };
+
+    /**
+     * @brief warnAboutMissingNodes
+     * @return false, if an instance of MissingNodesExpected is active in this thread
+     */
+    static bool warnAboutMissingNodes();
+
     inline const SimpleLatex& description() const
     {
         return description_;

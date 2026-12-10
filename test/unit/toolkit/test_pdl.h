@@ -29,8 +29,7 @@
 #include "base/parameters/simpledimensionedparameter.h"
 #include "openfoam/caseelements/turbulencemodel.h"
 
-#include "test_pdl__SubPS__Parameters_headers.h"
-#include "test_pdl__TestPDL__Parameters_headers.h"
+#include "test_pdl_pdl.h"
 
 namespace insight {
 
@@ -53,11 +52,11 @@ typedef PropertyLibrary<BrakePad, &libSubDir> BrakePads;
 class SubPS
 {
 public:
-#include "test_pdl__SubPS__Parameters.h"
+#include TEST_PDL_PDL_SubPS
 /*
-PARAMETERSET>>> SubPS Parameters
+PARAMETERSET>>>
 
-W = dimensionedScalar Length millimeters 1.0 "One millimeter"
+W = dimensionedScalar Length "si::millimeters" 1.0 "One millimeter"
 
 subInt    = int    1       "int in includedset"
 subBool   = bool   false   "bool in includedset"
@@ -154,9 +153,9 @@ class Outline_SketchParameters
 {
 public:
 public:
-#include "test_pdl__Outline_SketchParameters__Parameters.h"
+#include TEST_PDL_PDL_Outline_SketchParameters
 /*
-PARAMETERSET>>> Outline_SketchParameters Parameters
+PARAMETERSET>>>
 
 L = double 1.0 "[mm] One millimeter"
 
@@ -201,13 +200,13 @@ class TestPDL
 {
 
 public:
-#include "test_pdl__TestPDL__Parameters.h"
+#include TEST_PDL_PDL_TestPDL
 /*
-PARAMETERSET>>> TestPDL Parameters
+PARAMETERSET>>>
 
 subps = includedset "insight::SubPS::Parameters" ""
 
-L = dimensionedScalar Length millimeters 1.0 "One millimeter"
+L = dimensionedScalar Length "si::millimeters" 1.0 "One millimeter"
 
 ap = array [ double 1. "" ] *2 ""
 
@@ -343,7 +342,7 @@ allTypes = set {
     atsDt    = datetime 2024-06-01 12:00 "datetime inside set"
     atsVec   = vector  (0.0 1.0 0.0) "vector inside set"
     atsMat   = matrix  [[1.0, 0.0], [0.0, 1.0]] "matrix inside set"
-    atsDimSc = dimensionedScalar Length meters 2.0 "dimensioned scalar inside set"
+    atsDimSc = dimensionedScalar Length "si::meters" 2.0 "dimensioned scalar inside set"
     atsSel   = selection (atsCat atsDog atsBird) atsCat "selection inside set"
     atsDr    = doubleRange (10.0 20.0 30.0) "doubleRange inside set"
     atsPath  = path   ""  "path inside set"

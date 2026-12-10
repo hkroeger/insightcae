@@ -86,6 +86,14 @@ defineStaticFunctionTable2(
     Analysis, DescriptionFunctions, descriptions );
 
 
+std::map<std::string, boost::filesystem::path>& Analysis::definingLibraries()
+{
+    // function-local: may be used during static initialization of module libraries
+    static std::map<std::string, boost::filesystem::path> libs;
+    return libs;
+}
+
+
 
 void Analysis::resetParameters(
     std::shared_ptr<supplementedInputDataBase> sid )

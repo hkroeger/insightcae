@@ -21,38 +21,49 @@ namespace bfs = boost::filesystem;
 namespace insight {
 
 
-namespace {
-
-bfs::path locateLoadedModule()
+bfs::path sharedObjectContaining(const void* addr)
 {
 #ifdef WIN32
   HMODULE hm = nullptr;
   if (GetModuleHandleExA(
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
           | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        reinterpret_cast<LPCSTR>(&locateLoadedModule), &hm ))
+        reinterpret_cast<LPCSTR>(addr), &hm ))
   {
     char buf[MAX_PATH];
     if (GetModuleFileNameA(hm, buf, MAX_PATH)>0)
       return bfs::path(buf);
   }
-  return bfs::path();
 #else
-  // the shared object which contains this function, i.e. libtoolkit.
-  // This also works, if the library is loaded into a foreign host
-  // process (python, pvpython, OpenFOAM solver)
   Dl_info info;
-  if ( dladdr(reinterpret_cast<void*>(&locateLoadedModule), &info)
+  if ( dladdr(addr, &info)
       && info.dli_fname && info.dli_fname[0] )
   {
     return bfs::path(info.dli_fname);
   }
+#endif
+  return bfs::path();
+}
+
+
+
+
+namespace {
+
+bfs::path locateLoadedModule()
+{
+  // the shared object which contains this function, i.e. libtoolkit.
+  // This also works, if the library is loaded into a foreign host
+  // process (python, pvpython, OpenFOAM solver)
+  auto mod = sharedObjectContaining(reinterpret_cast<const void*>(&locateLoadedModule));
+  if (!mod.empty()) return mod;
+#ifndef WIN32
   // fallback: the executable
   boost::system::error_code ec;
   auto exe = bfs::read_symlink("/proc/self/exe", ec);
   if (!ec) return exe;
-  return bfs::path();
 #endif
+  return bfs::path();
 }
 
 }

@@ -26,7 +26,7 @@ PlotCurve::PlotCurve()
 }
 
 PlotCurve::PlotCurve(const PlotCurve& o)
-: xy_(o.xy_), plotcmd_(o.plotcmd_), plaintextlabel_(o.plaintextlabel_)
+: xy_(o.xy_), plotcmd_(o.plotcmd_), style_(o.style_), plaintextlabel_(o.plaintextlabel_)
 {}
 
 
@@ -328,6 +328,45 @@ bool Chart::isEqual(const Element &op) const
 }
 
 
+namespace {
+
+// the curve style as attributes of the PlotCurve node. Only written, if the
+// style differs from the default (curves defined by a plot command); absent
+// attributes are read as the default, as in files written before the style
+// was stored
+void appendStyleAttributes(
+    rapidxml::xml_document<>& doc,
+    rapidxml::xml_node<>& node,
+    const PlotCurveStyle& st )
+{
+    if (st==PlotCurveStyle()) return;
+    appendAttribute(doc, node, "color", st.color_ );
+    appendAttribute(doc, node, "lineWidth", st.lineWidth_ );
+    appendAttribute(doc, node, "dashType", st.dashType_ );
+    appendAttribute(doc, node, "withPoints", int(st.withPoints_) );
+    appendAttribute(doc, node, "withLines", int(st.withLines_) );
+    appendAttribute(doc, node, "errorLines", int(st.errorLines_) );
+    appendAttribute(doc, node, "styleTitle", st.title_ );
+    appendAttribute(doc, node, "axisY", st.ax_y_ );
+}
+
+PlotCurveStyle readStyleAttributes(const rapidxml::xml_node<>& node)
+{
+    PlotCurveStyle st;
+    st.color_=getOptionalAttributeOrDefault<int>(node, "color", st.color_);
+    st.lineWidth_=getOptionalAttributeOrDefault<int>(node, "lineWidth", st.lineWidth_);
+    st.dashType_=getOptionalAttributeOrDefault<int>(node, "dashType", st.dashType_);
+    st.withPoints_=getOptionalAttributeOrDefault<int>(node, "withPoints", st.withPoints_)!=0;
+    st.withLines_=getOptionalAttributeOrDefault<int>(node, "withLines", st.withLines_)!=0;
+    st.errorLines_=getOptionalAttributeOrDefault<int>(node, "errorLines", st.errorLines_)!=0;
+    st.title_=getOptionalAttributeOrDefault<std::string>(node, "styleTitle", st.title_);
+    st.ax_y_=getOptionalAttributeOrDefault<int>(node, "axisY", st.ax_y_);
+    return st;
+}
+
+}
+
+
 rapidxml::xml_node<>* Chart::appendToNode
 (
     const std::string& name,
@@ -349,6 +388,7 @@ rapidxml::xml_node<>* Chart::appendToNode
         auto pcnode = appendNode(doc, *child, "PlotCurve");
         appendAttribute(doc, pcnode, "plaintextlabel", pc.plaintextlabel() );
         appendAttribute(doc, pcnode, "plotcmd", pc.plotcmd_ );
+        appendStyleAttributes(doc, pcnode, pc.style_);
         writeMatToXMLNode ( pc.xy_, doc, pcnode );
     }
 
@@ -379,7 +419,9 @@ Chart::readFromNode(
     arma::mat xy;
     xy.load(iss, arma::raw_ascii);
 
-    plc_.push_back(PlotCurve(xy, plaintextlabel, plotcmd));
+    PlotCurve pc(xy, plaintextlabel, plotcmd);
+    pc.style_=readStyleAttributes(*e);
+    plc_.push_back(pc);
   }
   return child;
 }

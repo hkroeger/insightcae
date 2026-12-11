@@ -263,8 +263,8 @@ ResultSetPtr PythonAnalysis::operator() ( ProgressDisplayer& )
         if (o.is_none())
         {
             throw insight::Exception(
-                "Python analysis "+scriptfile_.string()+": executeAnalysis returned None"
-                " (a ResultSet is required)" );
+                "Python analysis %s: executeAnalysis returned None"
+                " (a ResultSet is required)", scriptfile_.string().c_str() );
         }
         // ResultSet is wrapped with %unique_ptr: the python object holds a
         // plain insight::ResultSet*, whose ownership is taken over here
@@ -277,8 +277,8 @@ ResultSetPtr PythonAnalysis::operator() ( ProgressDisplayer& )
         }
         if (!SWIG_IsOK(SWIG_ConvertPtr(o.ptr(), (void **) &res, rs_descr, SWIG_POINTER_DISOWN)) || !res) {
             throw insight::Exception(
-                "Python analysis "+scriptfile_.string()+": executeAnalysis has to return"
-                " an Insight.toolkit.ResultSet" );
+                "Python analysis %s: executeAnalysis has to return"
+                " an Insight.toolkit.ResultSet", scriptfile_.string().c_str() );
         }
         return ResultSetPtr(res);
     }
@@ -288,8 +288,10 @@ ResultSetPtr PythonAnalysis::operator() ( ProgressDisplayer& )
         // report the python traceback as an error of the analysis
         auto msg = fetchPythonError();
         std::cerr << msg << std::endl;
+        // the message is a printf format: never pass the traceback as format
         throw insight::Exception(
-            "Python analysis "+scriptfile_.string()+" failed:\n"+msg );
+            "Python analysis %s failed:\n%s",
+            scriptfile_.string().c_str(), msg.c_str() );
     }
 }
 
@@ -341,6 +343,18 @@ PythonAnalysisLoader::PythonAnalysisLoader()
                             Analysis::defaultParameters().emplace(
                                 analysisName,
                                 [scriptfile](){ return PythonAnalysis::defaultParameters(scriptfile); }
+                                );
+
+                            // the workbench queries these tables for every
+                            // analysis; lookup throws on missing entries
+                            Analysis::compatibleOperatingSystemFunctions().emplace(
+                                analysisName,
+                                &Analysis::compatibleOperatingSystems
+                                );
+
+                            Analysis::propositionsForParameter().emplace(
+                                analysisName,
+                                &Analysis::getPropositionsForParameter
                                 );
 
 

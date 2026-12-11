@@ -42,6 +42,14 @@ public:
   static std::string category(
       const boost::filesystem::path& scriptfile );
 
+  /**
+   * name and description from the optional script function
+   * description() (returning a string or a (name, description) tuple);
+   * defaults to the script path
+   */
+  static AnalysisDescription description(
+      const boost::filesystem::path& scriptfile );
+
   typedef supplementedInputDataBase supplementedInputData;
 
 public:

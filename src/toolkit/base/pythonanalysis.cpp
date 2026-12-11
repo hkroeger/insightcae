@@ -51,6 +51,61 @@ using namespace boost::python;
 
 
 
+namespace
+{
+
+/**
+ * takes the pending python exception and returns its formatted traceback
+ * (also clears the error indicator). The GIL must be held.
+ */
+std::string fetchPythonError()
+{
+    PyObject *type=nullptr, *value=nullptr, *tb=nullptr;
+    PyErr_Fetch(&type, &value, &tb);
+    if (!type) return "(no python error set)";
+    PyErr_NormalizeException(&type, &value, &tb);
+    if (tb && value) PyException_SetTraceback(value, tb);
+
+    std::string msg;
+    try
+    {
+        auto obj = [](PyObject* o) { return o ? object(handle<>(borrowed(o))) : object(); };
+        object lines = import("traceback").attr("format_exception")(
+            obj(type), obj(value), obj(tb) );
+        msg = extract<std::string>( boost::python::str("").attr("join")(lines) );
+    }
+    catch (const error_already_set&)
+    {
+        PyErr_Clear();
+        try { msg = extract<std::string>( boost::python::str(object(handle<>(borrowed(value)))) ); }
+        catch (const error_already_set&) { PyErr_Clear(); msg="(unprintable python error)"; }
+    }
+    Py_XDECREF(type);
+    Py_XDECREF(value);
+    Py_XDECREF(tb);
+    return msg;
+}
+
+
+/**
+ * python code which loads the script as module 'mod'
+ */
+std::string loadScriptCode(const boost::filesystem::path& scriptfile)
+{
+    return boost::str( boost::format(
+        "import sys, importlib.util, importlib.machinery;"
+        "_ldr = importlib.machinery.SourceFileLoader('module', %s);"
+        "mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('module', _ldr));"
+        "sys.modules['module'] = mod;"
+        "_ldr.exec_module(mod);" // imp was removed in python 3.12
+        ) % ("r'''"+scriptfile.string()+"'''") );
+}
+
+}
+
+
+
+
 
 
 std::unique_ptr<ParameterSet> PythonAnalysis::defaultParameters(
@@ -124,6 +179,44 @@ std::string PythonAnalysis::category(
 
 
 
+AnalysisDescription PythonAnalysis::description(
+    const boost::filesystem::path& scriptfile )
+{
+    AnalysisDescription d{ scriptfile.string(), "" };
+
+    acquire_py_GIL locker;
+
+    try
+    {
+        object main_module(handle<>(borrowed(PyImport_AddModule("__main__"))));
+        object main_namespace = main_module.attr("__dict__");
+        handle<> ignore(PyRun_String(
+            ( loadScriptCode(scriptfile) +
+              "desc = mod.description() if hasattr(mod, 'description') else None\n"
+              "if isinstance(desc, str): desc=(desc, '')\n"
+              "if desc is not None: desc=(str(desc[0]), str(desc[1]) if len(desc)>1 else '')\n"
+            ).c_str(),
+            Py_file_input,
+            main_namespace.ptr(),
+            main_namespace.ptr() )
+        );
+        object desc = main_namespace["desc"];
+        if (!desc.is_none())
+        {
+            d.name = extract<std::string>(desc[0]);
+            d.description = extract<std::string>(desc[1]);
+        }
+    }
+    catch (const error_already_set &)
+    {
+        PyErr_Print();
+    }
+    return d;
+}
+
+
+
+
 PythonAnalysis::PythonAnalysis(
     const boost::filesystem::path& scriptfile,
     const std::shared_ptr<supplementedInputDataBase>& sid )
@@ -159,31 +252,44 @@ ResultSetPtr PythonAnalysis::operator() ( ProgressDisplayer& )
         main_module.attr("workdir")=executionPath().string();
         
         handle<> ignore(PyRun_String(
-            boost::str( boost::format(
-                "import sys, importlib.util, importlib.machinery;_ldr = importlib.machinery.SourceFileLoader('module', '%s');mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('module', _ldr));sys.modules['module'] = mod;_ldr.exec_module(mod);" // imp was removed in python 3.12
-                "result=mod.executeAnalysis(parameters,workdir)"
-            ) % scriptfile_.string() ).c_str(),
+            ( loadScriptCode(scriptfile_) +
+              "result=mod.executeAnalysis(parameters,workdir)" ).c_str(),
             Py_file_input,
             main_namespace.ptr(),
             main_namespace.ptr() )
         );
         
         object o =  extract<object>(main_namespace["result"]);
-        ResultSetPtr *res;
+        if (o.is_none())
+        {
+            throw insight::Exception(
+                "Python analysis "+scriptfile_.string()+": executeAnalysis returned None"
+                " (a ResultSet is required)" );
+        }
+        // ResultSet is wrapped with %unique_ptr: the python object holds a
+        // plain insight::ResultSet*, whose ownership is taken over here
+        ResultSet *res = nullptr;
         static swig_type_info *rs_descr = nullptr;
         if (!rs_descr) {
-            rs_descr = SWIG_TypeQuery("insight::ResultSetPtr *");    /* Get the type descriptor structure for Foo */
-            assert(rs_descr);
+            rs_descr = SWIG_TypeQuery("insight::ResultSet *");
+            insight::assertion(rs_descr!=nullptr,
+                "SWIG type insight::ResultSet is not registered");
         }
-        if ((SWIG_ConvertPtr(o.ptr(), (void **) &res, rs_descr, SWIG_POINTER_DISOWN) == -1)) {
-            throw insight::Exception("Could not convert return value!");
+        if (!SWIG_IsOK(SWIG_ConvertPtr(o.ptr(), (void **) &res, rs_descr, SWIG_POINTER_DISOWN)) || !res) {
+            throw insight::Exception(
+                "Python analysis "+scriptfile_.string()+": executeAnalysis has to return"
+                " an Insight.toolkit.ResultSet" );
         }
-        return std::move(*res);
+        return ResultSetPtr(res);
     }
     catch (const error_already_set &)
     {
-        PyErr_Print();
-        return ResultSetPtr();
+        // a failed python analysis must not end with an empty result:
+        // report the python traceback as an error of the analysis
+        auto msg = fetchPythonError();
+        std::cerr << msg << std::endl;
+        throw insight::Exception(
+            "Python analysis "+scriptfile_.string()+" failed:\n"+msg );
     }
 }
 
@@ -219,7 +325,7 @@ PythonAnalysisLoader::PythonAnalysisLoader()
                             
                             Analysis::descriptions().emplace(
                                 analysisName,
-                                [scriptfile](){ return AnalysisDescription{ scriptfile.string(), "" }; }
+                                [scriptfile](){ return PythonAnalysis::description(scriptfile); }
                                 );
 
                             Analysis::categories().emplace(

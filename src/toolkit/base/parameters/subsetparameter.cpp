@@ -666,7 +666,19 @@ const arma::mat& ParameterSet::getVector ( const std::string& name ) const
 
 const boost::filesystem::path ParameterSet::getPath ( const std::string& name, const boost::filesystem::path& basePath ) const
 {
-  return this->get<PathParameter> ( name ) .filePath();
+  // paths are stored relative to the base directory of the parameter set
+  // (e.g. the directory of the input file): return the full path
+  const auto& pp = this->get<PathParameter> ( name );
+  auto fp = pp.filePath();
+  if (!fp.empty() && fp.is_relative())
+  {
+    if (!basePath.empty())
+      return basePath / fp;
+    auto efp = pp.expandedFilePath(true);
+    if (!efp.empty())
+      return efp;
+  }
+  return fp;
 }
 
 

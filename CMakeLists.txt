@@ -10,6 +10,12 @@ if(POLICY CMP0167)
   cmake_policy(SET CMP0167 NEW)
 endif()
 
+# DEPFILE paths of custom commands (e.g. SWIG dependency files) are
+# interpreted relative to the binary dir of the command (Ninja)
+if(POLICY CMP0116)
+  cmake_policy(SET CMP0116 NEW)
+endif()
+
 project(InsightCAE)
 
 enable_language (C)
@@ -382,6 +388,34 @@ if (INSIGHT_BUILD_OPENFOAM)
     endif()
 
 endif()
+
+
+# Default OpenFOAM environment: used by the toolkit, if no environment is
+# specified explicitly (e.g. empty parameter run/OFEname).
+# It is the newest detected version (highest OF_VERSION, all forks). If no
+# installation is detected (e.g. on Windows or without INSIGHT_BUILD_OPENFOAM),
+# the following fallback is used.
+set(INSIGHT_DEFAULT_OFE_FALLBACK        OFesi2606)
+set(INSIGHT_DEFAULT_OFE_FALLBACK_ENV_ID 670)
+set(INSIGHT_DEFAULT_OFE "" CACHE STRING
+  "Default OpenFOAM environment (empty: newest detected OpenFOAM version)")
+if (INSIGHT_DEFAULT_OFE)
+  set(INSIGHT_DEFAULT_OFE_ID ${INSIGHT_DEFAULT_OFE})
+elseif (INSIGHT_OF_DETECTED_VERSIONS)
+  # list is ordered by OF_VERSION
+  list(GET INSIGHT_OF_DETECTED_VERSIONS -1 INSIGHT_DEFAULT_OFE_ID)
+else()
+  set(INSIGHT_DEFAULT_OFE_ID ${INSIGHT_DEFAULT_OFE_FALLBACK})
+endif()
+get_property(INSIGHT_DEFAULT_OFE_ENV_ID GLOBAL PROPERTY INSIGHT_OF_${INSIGHT_DEFAULT_OFE_ID}_ENV_ID)
+if (NOT INSIGHT_DEFAULT_OFE_ENV_ID)
+  if (INSIGHT_DEFAULT_OFE_ID STREQUAL INSIGHT_DEFAULT_OFE_FALLBACK)
+    set(INSIGHT_DEFAULT_OFE_ENV_ID ${INSIGHT_DEFAULT_OFE_FALLBACK_ENV_ID})
+  else()
+    message(FATAL_ERROR "INSIGHT_DEFAULT_OFE=${INSIGHT_DEFAULT_OFE_ID} is not a defined OpenFOAM version")
+  endif()
+endif()
+message(STATUS "Default OpenFOAM environment: ${INSIGHT_DEFAULT_OFE_ID} (version ${INSIGHT_DEFAULT_OFE_ENV_ID})")
 
 
 find_package(Intl REQUIRED)
@@ -779,12 +813,14 @@ macro (add_pybindings TARGETNAME IFFILE LIBS)
     set_property(SOURCE ${IFFILE} PROPERTY CPLUSPLUS ON)
     set_property(SOURCE ${IFFILE} PROPERTY INCLUDE_DIRECTORIES ${toolkit_SOURCE_DIR})
     set_property(SOURCE ${IFFILE} PROPERTY SWIG_MODULE_NAME ${TARGETNAME})
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.20")
+      # let swig write a depfile (-MD) listing all %include'd .i files and headers.
+      # Must be a source property set before swig_add_library, which evaluates it.
+      set_property(SOURCE ${IFFILE} PROPERTY USE_SWIG_DEPENDENCIES TRUE)
+    endif()
     swig_add_library(${PYTARGET}
         LANGUAGE python
         SOURCES ${IFFILE})
-    if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.20")
-      set_property(TARGET ${PYTARGET} PROPERTY SWIG_USE_SWIG_DEPENDENCIES TRUE)
-    endif()
     target_link_libraries(${PYTARGET} ${LIBS})
     # the module is installed as a file (not as a target), so CMake does not
     # rewrite its RPATH on installation: use the relative install RPATH in the build dir too

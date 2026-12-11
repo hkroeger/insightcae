@@ -12,6 +12,7 @@
 #include "boost/algorithm/string.hpp"
 #include "boost/format.hpp"
 #include "boost/lexical_cast.hpp"
+#include "boost/optional.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -1016,6 +1017,19 @@ bool necessaryInputMissing(const hierarchicalData::Element& e)
 
 
 
+namespace {
+// array cardinality "#<n>", if the value is one
+boost::optional<int> arrayCardinality(const std::string& v)
+{
+    std::smatch m;
+    static const std::regex re("^#([0-9]+)$");
+    if (std::regex_match(v, m, re))
+        return std::stoi(m[1]);
+    return boost::none;
+}
+}
+
+
 std::vector<std::string> checkManifest(
     const EffectiveManifest& em,
     Diagnostics& diag )
@@ -1069,6 +1083,40 @@ std::vector<std::string> checkManifest(
             }
             if (reach.listedValues(e.path).empty())
                 diag.error(e.loc, "feature \""+e.path+"\" has no available value");
+
+            // arrays: the elements of the tested sizes have to be provided by
+            // the base parameter set (added elements get default values,
+            // identical elements would mostly be nonsense input)
+            if (f->kind==analysisfeatures::FeatureKind::Array
+                || f->kind==analysisfeatures::FeatureKind::LabeledArray)
+            {
+                int nMax=0;
+                for (const auto& v: e.values)
+                    if (auto n=arrayCardinality(v)) nMax=std::max(nMax, *n);
+                if (nMax>=2)
+                {
+                    try
+                    {
+                        auto ps=base.cloneAs<ParameterSet>();
+                        analysisfeatures::resolveFeaturePath(*ps, e.path, true);
+                        auto nBase=arrayCardinality(
+                            analysisfeatures::currentFeatureValue(*ps, e.path) );
+                        if (nBase && *nBase<nMax)
+                            diag.error(e.loc, str(boost::format(
+                                "the base parameter set provides only %d element(s) of \"%s\","
+                                " but #%d is tested: add meaningful elements to %s"
+                                " (missing elements would get default values)")
+                                % *nBase % e.path % nMax
+                                % (em.base.empty() ? std::string("a base parameter set")
+                                                   : em.base.filename().string()) ) );
+                    }
+                    catch (const std::exception& exc)
+                    {
+                        diag.warning(e.loc, "cannot check the number of elements of \""
+                                     +e.path+"\" in the base parameter set: "+exc.what());
+                    }
+                }
+            }
         }
         else
         {
@@ -1819,8 +1867,9 @@ std::string generateSkeleton(
        << "#  - every switch is listed with all its values; remove values only with\n"
        << "#    restrict=\"<reason>\", or mark factory-backed selections \"open\"\n"
        << "#  - array values are element counts: #0 = empty, #1 = one element,\n"
-       << "#    #2 = two elements (more are not tested); missing elements are copies\n"
-       << "#    of the last one in the base parameter set\n"
+       << "#    #2 = two elements (more are not tested); a configuration uses the\n"
+       << "#    first n elements of the base parameter set, which therefore has to\n"
+       << "#    provide meaningful elements for #2 (added elements get default values)\n"
        << "#  - add scope=eval to features, which only affect the evaluation\n"
        << "#  - add exclude/interact/regression rules, see doc/docs/api/insightcae-api.md\n"
        << "analysis " << quoteIfNeeded(analysis) << "\n"

@@ -7,7 +7,10 @@
 # the installations and sets up the following variables for every detected
 # version <ID> (e.g. OFesi2112):
 #
-#   <ID>_FOUND            TRUE, if the installation was found
+#   <ID>_FOUND            TRUE, if the installation was found and is not excluded
+#   INSIGHT_BUILD_<ID>    option (created for found installations, default ON):
+#                         OFF excludes the installation from the build, it is then
+#                         treated like a missing one (<ID>_FOUND FALSE)
 #   <ID>_BASHRC           path of the OpenFOAM etc/bashrc (cache variable,
 #                         can be set manually to point to an installation)
 #   <ID>_DIR              installation root (WM_PROJECT_DIR)
@@ -248,6 +251,21 @@ macro(_insight_of_detect ID)
   set(${ID}_FOUND FALSE)
 
   if (${ID}_BASHRC)
+    # switch to exclude a found installation from the build
+    option(INSIGHT_BUILD_${ID}
+      "Build the InsightCAE OpenFOAM extensions for ${ID} (installation found at ${${ID}_BASHRC})" ON)
+  endif()
+
+  if (NOT ${ID}_BASHRC)
+    message(STATUS "OpenFOAM ${ID}: not found")
+  elseif (NOT INSIGHT_BUILD_${ID})
+    message(STATUS "OpenFOAM ${ID}: found ${${ID}_BASHRC}, but excluded (INSIGHT_BUILD_${ID}=OFF)")
+    # remove the environment files of an earlier configure run,
+    # so that the excluded version is not offered at runtime
+    file(REMOVE
+      "${CMAKE_BINARY_DIR}/share/insight/ofes.d/${_of_SHORTCUT}.ofe"
+      "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/insight.bashrc.${_of_SHORTCUT}")
+  else()
     message(STATUS "OpenFOAM ${ID}: found ${${ID}_BASHRC}")
 
     get_filename_component(${ID}_ETC_DIR ${${ID}_BASHRC} PATH)
@@ -325,8 +343,6 @@ macro(_insight_of_detect ID)
 
     set(${ID}_FOUND TRUE)
     list(APPEND INSIGHT_OF_DETECTED_VERSIONS ${ID})
-  else()
-    message(STATUS "OpenFOAM ${ID}: not found")
   endif()
 endmacro()
 

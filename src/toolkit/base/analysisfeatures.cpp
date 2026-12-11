@@ -315,31 +315,22 @@ int parseCardinality(const std::string& value)
 
 
 /**
- * Enlarges an array to n elements. New elements are copies of the last
- * existing element (so that necessary inputs like geometry files, which are
- * set in the base parameter set, stay valid), or defaults, if it is empty.
+ * Enlarges an array to n elements. New elements get the default values.
+ * (They are not copied from existing elements: identical elements, e.g. two
+ * objects at the same place, are mostly nonsense input. Meaningful elements
+ * have to be provided by the parameter set, e.g. the base parameters of a
+ * feature manifest.)
  */
 void growArray(ArrayParameter& arr, int n)
 {
     while (arr.size()<n)
-    {
-        if (arr.size()>0)
-            arr.appendValue(arr.element(arr.size()-1).cloneAs<Parameter>());
-        else
-            arr.appendEmpty();
-    }
+        arr.appendEmpty();
 }
 
 void growArray(LabeledArrayParameter& larr, int n)
 {
     while (larr.size()<n)
-    {
-        if (larr.size()>0)
-            larr.appendValue(
-                larr.childElement(larr.size()-1).cloneAs<Parameter>() );
-        else
-            larr.appendEmpty();
-    }
+        larr.appendEmpty();
 }
 
 } // anonymous namespace

@@ -337,7 +337,7 @@ int runConfiguration(
     if (em.isOpenFOAMAnalysis)
     {
         if (ofe.empty())
-            ofe=params->getString("run/OFEname");
+            ofe=OFEs::resolve(params->getString("run/OFEname"));
         if (!OFEs::list().count(ofe))
         {
             std::cout << "SKIPPED: OpenFOAM environment \"" << ofe << "\" is not available" << std::endl;

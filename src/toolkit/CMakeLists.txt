@@ -438,6 +438,10 @@ target_compile_definitions(toolkit
 # location of the python modules relative to the tree root (same in build dir and installation)
 set_property(SOURCE base/pythoninterface.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "INSIGHT_PYTHON_MODULE_RELPATH=\"${INSIGHT_INSTALL_PYTHON_PATH_REL}\"")
+# default OpenFOAM environment (selected in the top level CMakeLists.txt)
+set_property(SOURCE openfoam/ofes.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+    "INSIGHT_DEFAULT_OFE=\"${INSIGHT_DEFAULT_OFE_ID}\""
+    "INSIGHT_DEFAULT_OFE_VERSION=${INSIGHT_DEFAULT_OFE_ENV_ID}")
 
 target_link_libraries(toolkit PUBLIC ${Intl_LIBRARY})
 target_link_libraries(toolkit PUBLIC ${ARMADILLO_LIBRARY})

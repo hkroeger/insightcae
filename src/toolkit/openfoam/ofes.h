@@ -21,6 +21,17 @@ public:
     static OFEs& list();
 
     static std::vector<std::string> all();
+
+    /**
+     * returns the label of the environment to use: the given name or,
+     * if it is empty, the default environment (preferredOFE())
+     */
+    static std::string resolve ( const std::string& name );
+
+    /**
+     * returns the environment of the given name.
+     * An empty name denotes the default environment (preferredOFE()).
+     */
     static const OFEnvironment& get ( const std::string& name );
 
     /**
@@ -28,6 +39,10 @@ public:
      */
     static std::string detectCurrentOFE(bool *currentOFEDefined=nullptr);
     static std::string currentOrPreferredOFE();
+    /**
+     * the default environment: newest OpenFOAM version detected at build time
+     * (or a fallback defined in CMake, if none was detected)
+     */
     static std::string preferredOFE();
     static const OFEnvironment& getCurrent ( );
     static const OFEnvironment& getPreferred();

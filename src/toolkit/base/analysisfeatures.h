@@ -111,7 +111,8 @@ extern const std::vector<std::string> arrayCardinalityValues;
 /**
  * Returns the parameter at the given feature path.
  * If "activate" is set, selectable subsets on the way are switched to the
- * alternative named in the path and arrays are enlarged as needed.
+ * alternative named in the path and arrays are enlarged as needed
+ * (with elements having the default values).
  * Otherwise, an exception is thrown, if the path is not active.
  */
 hierarchicalData::Element& resolveFeaturePath(

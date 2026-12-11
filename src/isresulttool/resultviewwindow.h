@@ -24,6 +24,7 @@
 #include <QMainWindow>
 
 #include "iqresultsetdisplayerwidget.h"
+#include "iqresultsetcomparisonwidget.h"
 
 namespace Ui {
 class ResultViewWindow;
@@ -43,6 +44,26 @@ public:
 
 private:
   Ui::ResultViewWindow *ui;
+};
+
+
+
+/**
+ * @brief The ComparisonViewWindow class
+ * shows several result sets side by side
+ */
+class ComparisonViewWindow : public QMainWindow
+{
+  Q_OBJECT
+
+  insight::IQResultSetComparisonWidget *viewer_;
+
+public:
+  explicit ComparisonViewWindow(QWidget *parent = nullptr);
+
+  void loadResults(
+      std::vector<std::unique_ptr<insight::ResultSet> >&& results,
+      const QStringList& labels );
 };
 
 #endif // RESULTVIEWWINDOW_H

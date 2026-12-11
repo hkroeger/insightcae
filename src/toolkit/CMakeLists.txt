@@ -182,6 +182,8 @@ add_library(toolkit SHARED
     base/resultelements/resultsection.cpp base/resultelements/resultsection.h
     base/resultelements/chart.cpp base/resultelements/chart.h
     base/resultelements/chartrenderer.cpp base/resultelements/chartrenderer.h
+    base/resultelements/chartcomparison.cpp base/resultelements/chartcomparison.h
+    base/resultsetcomparison.cpp base/resultsetcomparison.h
     base/resultelements/polarchart.cpp base/resultelements/polarchart.h
     base/resultelements/polarchartrenderer.cpp base/resultelements/polarchartrenderer.h
     base/resultelements/latexgnuplotrenderer.h base/resultelements/latexgnuplotrenderer.cpp

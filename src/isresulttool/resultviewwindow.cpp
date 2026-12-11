@@ -76,3 +76,27 @@ void ResultViewWindow::loadResults(
 {
     viewer_->loadResults(std::move(results));
 }
+
+
+
+
+ComparisonViewWindow::ComparisonViewWindow(QWidget *parent)
+  : QMainWindow(parent),
+    viewer_(new insight::IQResultSetComparisonWidget(this))
+{
+  setWindowTitle("InsightCAE Result Set Comparison");
+  setWindowIcon(QIcon(":/logo_insight_cae.png"));
+  setCentralWidget(viewer_);
+  resize(1400, 900);
+}
+
+
+
+
+void ComparisonViewWindow::loadResults(
+    std::vector<std::unique_ptr<insight::ResultSet> >&& results,
+    const QStringList& labels )
+{
+  viewer_->loadResults(std::move(results), labels);
+  setWindowTitle("InsightCAE Result Set Comparison - "+labels.join(", "));
+}

@@ -26,6 +26,8 @@
 
 #include "qimage.h"
 
+#include <QPixmap>
+
 namespace insight {
 
 class TOOLKIT_GUI_EXPORT QChart
@@ -56,6 +58,15 @@ public:
     QVariant previewInformation(int role) const override;
     void createFullDisplay(QVBoxLayout *layout) override;
 };
+
+/**
+ * @brief renderChartPixmap
+ * renders the chart into a pixmap. Does not throw: if rendering fails,
+ * a placeholder image is returned and the error message is stored in errorMessage.
+ */
+TOOLKIT_GUI_EXPORT QPixmap renderChartPixmap(
+    const insight::Chart& chart,
+    QString* errorMessage = nullptr );
 
 } // namespace insight
 

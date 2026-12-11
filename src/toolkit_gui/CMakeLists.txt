@@ -184,6 +184,9 @@ add_library(toolkit_gui SHARED
        iqaddfilterdialog.cpp iqaddfilterdialog.h
        iqselectresultelementsdialog.h iqselectresultelementsdialog.cpp
        iqresultsetdisplayerwidget.h iqresultsetdisplayerwidget.cpp
+       iqresultsetcomparisonmodel.h iqresultsetcomparisonmodel.cpp
+       iqresultsetcomparisonwidget.h iqresultsetcomparisonwidget.cpp
+       iqchartcomparisondisplay.h iqchartcomparisondisplay.cpp
 
        iqdebugstream.cpp iqdebugstream.h
        qinsighterror.cpp qinsighterror.h

@@ -41,7 +41,8 @@ class GnuplotRenderer
     {
      if ( !pc.plotcmd_.empty() )
      {
-      if (!is_first) { gp << ","; is_first=false; }
+      if (!is_first) gp << ",";
+      is_first=false;
       if ( pc.xy_.n_rows>0 )
       {
        gp<<"'-' "<<pc.plotcmd_;

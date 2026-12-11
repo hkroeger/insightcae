@@ -4,19 +4,12 @@
 %include <std_shared_ptr.i>
 %include <boost_shared_ptr.i>
 
-%shared_ptr(insight::Image);
-%shared_ptr(insight::Comment);
-%shared_ptr(insight::Chart);
-%shared_ptr(insight::PolarChart);
-%shared_ptr(insight::ScalarResult);
-%shared_ptr(insight::VectorResult);
-%shared_ptr(insight::NumericalResult<double> );
-%shared_ptr(insight::NumericalResult<arma::mat> );
-%shared_ptr(insight::TabularResult);
-%shared_ptr(insight::AttributeTableResult);
-%shared_ptr(insight::ResultSection);
-%shared_ptr(insight::PlotField);
-%shared_ptr(insight::PolarContourChart);
+// The result elements are wrapped as plain classes, like their bases
+// (hierarchicalData::Element, ResultElement, ResultElementCollection): with
+// %shared_ptr on the derived classes only, SWIG rejects them as "self" of
+// the inherited methods (insert, setOrder, ...) and as arguments of type
+// const ResultElement&. No wrapped function takes or returns a shared_ptr of
+// a result element.
 
 %unique_ptr(insight::hierarchicalData::Element);
 %unique_ptr(insight::ParameterSet);
@@ -179,7 +172,7 @@
         PyObject *e1 = PySequence_GetItem($input, i);
         if (PyNumber_Check(e1)) 
         {
-            vIn(i)=(float)PyFloat_AsDouble(e1);
+            vIn(i)=PyFloat_AsDouble(e1);
         } else if (PySequence_Check(e1))
         {
             if (PySequence_Length(e1) != jLen)
@@ -190,7 +183,7 @@
                 PyObject *e2 = PySequence_GetItem(e1, j);
                 if (PyNumber_Check(e2)) 
                 {
-                    vIn(i,j)=(float)PyFloat_AsDouble(e2);
+                    vIn(i,j)=PyFloat_AsDouble(e2);
                 }
                 else
                 {

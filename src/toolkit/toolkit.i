@@ -34,6 +34,7 @@
 #include "base/resultelements/tabularresult.h"
 #include "base/resultelements/resultsection.h"
 #include "base/resultelements/polarchart.h"
+#include "base/resultelements/fileresult.h"
 #include "base/resultelements/image.h"
 #include "base/resultelements/contourchart.h"
 #include "base/resultelements/comment.h"
@@ -243,6 +244,23 @@ insight::AnalysisLibraryLoader::analysisLibraries();
 
 %include "base/parametersetinput.h"
 %include "base/supplementedinputdata.h"
+
+// SWIG does not match some of the overrides of hierarchicalData::Element's
+// pure virtual functions (e.g. isEqual(const Element&), declared with the
+// injected class name) and would treat these concrete classes as abstract,
+// i.e. generate no constructors for them
+%feature("notabstract") insight::ResultSet;
+%feature("notabstract") insight::ResultSection;
+%feature("notabstract") insight::ScalarResult;
+%feature("notabstract") insight::VectorResult;
+%feature("notabstract") insight::TabularResult;
+%feature("notabstract") insight::AttributeTableResult;
+%feature("notabstract") insight::Comment;
+%feature("notabstract") insight::Chart;
+%feature("notabstract") insight::PolarChart;
+%feature("notabstract") insight::PolarContourChart;
+%feature("notabstract") insight::Image;
+
 %include "base/resultelement.h"
 %include "base/resultelementcollection.h"
 %include "base/resultset.h"
@@ -252,12 +270,45 @@ insight::AnalysisLibraryLoader::analysisLibraries();
 %include "base/resultelements/vectorresult.h"
 %include "base/resultelements/tabularresult.h"
 %include "base/resultelements/resultsection.h"
+%include "base/resultelements/chart.h" // base of PolarChart
 %include "base/resultelements/polarchart.h"
+// base of Image: without it, Image has no ResultElement base in python
+%include "base/resultelements/fileresult.h"
 %include "base/resultelements/image.h"
 %include "base/resultelements/contourchart.h"
 %include "base/resultelements/comment.h"
-%include "base/resultelements/chart.h"
 %include "base/resultelements/attributeresulttable.h"
+
+// table contents from python: the C++ interfaces take SimpleLatex vectors
+// and variant values, which are not wrapped
+%extend insight::TabularResult {
+    void setData(
+        const std::vector<std::string>& headings,
+        const arma::mat& rows,
+        const std::vector<std::string>& rowLabels = std::vector<std::string>() )
+    {
+        insight::TabularResult::Headings h(headings.begin(), headings.end());
+        insight::TabularResult::RowLabels rl(rowLabels.begin(), rowLabels.end());
+        if (!rl.empty() && rl.size()!=rows.n_rows)
+            throw insight::Exception("TabularResult.setData: %d row labels for %d rows",
+                                     int(rl.size()), int(rows.n_rows));
+        if (rows.n_rows>0 && rows.n_cols!=h.size())
+            throw insight::Exception("TabularResult.setData: %d headings for %d columns",
+                                     int(h.size()), int(rows.n_cols));
+        $self->setTableData(h, insight::TabularResult::toTable(rows), rl);
+    }
+}
+
+%extend insight::AttributeTableResult {
+    void appendAttribute(const std::string& name, const std::string& value)
+    {
+        auto names=$self->names();
+        auto values=$self->values();
+        names.push_back(insight::SimpleLatex(name));
+        values.push_back(insight::AttributeTableResult::AttributeValue(value));
+        $self->setTableData(names, values);
+    }
+}
 
 %include "base/parameter.h"
 %include "base/parameters/simpleparameter.h"

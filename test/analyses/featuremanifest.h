@@ -37,6 +37,18 @@ struct Diagnostics
 {
     std::vector<std::string> errors, warnings, infos;
 
+    /**
+     * the same messages with their source location, in the order of
+     * reporting (for the GUI: grouping by file, jump to line)
+     */
+    struct Item
+    {
+        enum Severity { Info, Warning, Error } severity;
+        SourceLocation loc;
+        std::string message;
+    };
+    std::vector<Item> items;
+
     void error(const SourceLocation& l, const std::string& msg);
     void warning(const SourceLocation& l, const std::string& msg);
     void info(const SourceLocation& l, const std::string& msg);
@@ -155,6 +167,18 @@ struct Requirement
 };
 
 
+/**
+ * additional parameter set file, which provides the content of
+ * selectable subset alternatives, that the base parameter set does not select
+ * (a parameter set file contains only the selected alternatives)
+ */
+struct AlternativesFile
+{
+    boost::filesystem::path file; // absolute
+    SourceLocation loc;
+};
+
+
 struct Manifest
 {
     enum Kind { Analysis, Abstract, Fragment } kind = Analysis;
@@ -165,6 +189,7 @@ struct Manifest
     boost::filesystem::path file;
     boost::filesystem::path base; // absolute, empty if none
     SourceLocation baseLoc;
+    std::vector<AlternativesFile> alternatives;
     uint32_t seed = 1;
 
     std::vector<Requirement> requirements;
@@ -188,6 +213,111 @@ struct Manifest
 
 
 Manifest parseManifest(const boost::filesystem::path& file, Diagnostics& diag);
+
+/**
+ * parse manifest text (e.g. an unsaved editor buffer);
+ * file is used for relative paths and source locations
+ */
+Manifest parseManifestText(
+    const std::string& text,
+    const boost::filesystem::path& file,
+    Diagnostics& diag );
+
+std::string readFile(const boost::filesystem::path& file);
+
+
+
+
+// ------------------------------------------------------------
+// serialization of single directives (without comment)
+// ------------------------------------------------------------
+
+/**
+ * key=value attribute, value quoted if needed (restrict="...")
+ */
+std::string attributeToken(const std::string& key, const std::string& value);
+
+std::string entryLine(const Entry& e);
+std::string ignoreLine(const std::vector<std::string>& patterns, const std::string& reason);
+std::string ruleLine(const Rule& r);
+std::string requirementsLine(const std::vector<Requirement>& reqs);
+std::string smokeLine(const Assignments& a);
+/**
+ * file names are written relative to manifestDir
+ */
+std::string referenceLine(const Reference& r, const boost::filesystem::path& manifestDir);
+std::string expectLine(const Expectation& x);
+std::string checkLine(const Check& c, const boost::filesystem::path& manifestDir);
+
+/**
+ * a feature line with all values of an extracted feature (ignore line for
+ * hidden features) and a comment with kind and default, prefixed by marker
+ */
+std::string featureLine(const analysisfeatures::ExtractedFeature& f, const std::string& marker);
+
+
+
+
+/**
+ * Line based editing of manifest text, which keeps the comments.
+ * Line numbers are 1-based, like SourceLocation::line.
+ */
+class ManifestText
+{
+public:
+    std::vector<std::string> lines;
+
+    enum Section
+    {
+        Header,         // analysis, library, inherits, base, alternatives, requires, seed
+        Classification, // feature, value, ignore
+        Rules,          // exclude, interact, regression
+        Runs,           // check, smoke
+        References      // reference, expect
+    };
+
+    explicit ManifestText(const std::string& text);
+    std::string text() const;
+
+    /**
+     * splits a line into the directive part (trailing white space removed)
+     * and the comment (without "#", trimmed)
+     */
+    static void splitComment(const std::string& line, std::string& directive, std::string& comment);
+    static bool isMarkerComment(const std::string& comment);
+    static std::string withoutMarkers(const std::string& comment);
+    static Section sectionOf(const std::string& directive);
+
+    /**
+     * replaces the directive of line n, keeps the comment (at its column, if
+     * possible); removes NEW/STALE markers, if dropMarkers is set
+     */
+    void replaceDirective(int n, const std::string& directive, bool dropMarkers=true);
+    void removeLine(int n);
+    /**
+     * inserts after line "after" (0: before the first line), returns the new line number
+     */
+    int insertLine(int after, const std::string& line);
+    /**
+     * inserts the line after the last directive of its section; if there is
+     * none, after the last directive of an earlier section (separated by an
+     * empty line), otherwise at the end. Returns the new line number.
+     */
+    int addDirective(const std::string& line);
+    bool removeMarker(int n);
+    int removeAllMarkers();
+};
+
+
+
+
+struct EffectiveManifest;
+
+/**
+ * lines of own entries and ignores, which refer to features or parameters,
+ * which don't exist (any more). checkManifest has to be run on em first.
+ */
+std::vector<int> staleLines(const Manifest& m, const EffectiveManifest& em);
 
 
 struct Registration
@@ -268,6 +398,7 @@ struct EffectiveManifest
     std::map<std::string, std::set<std::string> > fragmentValues;
 
     boost::filesystem::path base;
+    std::vector<AlternativesFile> alternatives; // along the inheritance chain + fragment
 
     std::vector<Requirement> requirements;
     std::map<std::string, Entry> entries; // by path
@@ -296,11 +427,30 @@ EffectiveManifest resolve(
 
 
 /**
- * parameters (base or defaults)
+ * parameters (base or defaults), with the unselected selectable subset
+ * alternatives filled from the alternatives files (if given)
+ * Problems with the alternatives files are reported to diag, if given.
  */
 std::unique_ptr<ParameterSet> loadBaseParameters(
     const std::string& analysis,
-    const boost::filesystem::path& base );
+    const boost::filesystem::path& base,
+    const std::vector<AlternativesFile>& alternatives = {},
+    Diagnostics* diag = nullptr );
+
+/**
+ * copies the alternatives of the selectable subsets in alt, which are
+ * not selected in base, into the (unselected) alternatives of base.
+ * Recurses into the alternatives, which are selected in both,
+ * and into common array elements.
+ * provided: the paths ("<subset path>/<key>") already provided (by earlier files),
+ * duplicates: paths in alt, which were already provided.
+ * Returns the number of copied alternatives.
+ */
+int mergeAlternatives(
+    ParameterSet& base,
+    const ParameterSet& alt,
+    std::set<std::string>& provided,
+    std::vector<std::string>& duplicates );
 
 
 /**
@@ -349,6 +499,19 @@ struct ConfigurationSet
 ConfigurationSet generateConfigurations(
     const EffectiveManifest& em,
     Diagnostics& diag );
+
+
+enum class ConfigsState { UpToDate, Outdated, Missing, Unknown };
+
+/**
+ * compares the .configs file of manifest m with the configurations
+ * generated from em. expectedText receives the generated file contents.
+ */
+ConfigsState configsState(
+    const Manifest& m,
+    const EffectiveManifest& em,
+    std::string* expectedText=nullptr,
+    Diagnostics* diag=nullptr );
 
 
 /**

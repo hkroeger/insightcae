@@ -18,10 +18,37 @@ target_link_libraries(isAnalysisFeatureManifest toolkit openfoamtestcase)
 set_target_properties(isAnalysisFeatureManifest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+# registrations of this build tree (used, when no --dir is given)
+set(_dirsfile "${CMAKE_CURRENT_BINARY_DIR}/manifest-dirs.txt")
+target_compile_definitions(isAnalysisFeatureManifest PRIVATE
+    "INSIGHT_MANIFEST_DIRS_FILE=\"${_dirsfile}\""
+    "INSIGHT_BUILD_DIR=\"${CMAKE_BINARY_DIR}\"")
+
+# GUI mode ("gui" command), if the GUI components are built
+if (TARGET toolkit_gui)
+    target_sources(isAnalysisFeatureManifest PRIVATE
+        gui/featuremanifestgui.cpp gui/featuremanifestgui.h
+        gui/manifestsession.cpp gui/manifestsession.h
+        gui/iqfeaturemanifestwindow.cpp gui/iqfeaturemanifestwindow.h
+        gui/iqmanifesteditor.cpp gui/iqmanifesteditor.h
+        gui/iqmanifestdialogs.cpp gui/iqmanifestdialogs.h
+        gui/iqconfigurationspanel.cpp gui/iqconfigurationspanel.h
+    )
+    target_enable_qt(isAnalysisFeatureManifest)
+    target_link_libraries(isAnalysisFeatureManifest toolkit_gui Qt6::Widgets)
+    target_compile_definitions(isAnalysisFeatureManifest PRIVATE INSIGHT_FEATUREMANIFEST_GUI)
+endif()
+
 
 add_executable(test_coveringarray test_coveringarray.cpp coveringarray.cpp)
 target_include_directories(test_coveringarray PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME analysis_coveringarray COMMAND test_coveringarray)
+
+# line based manifest editing (used by the GUI)
+add_executable(test_manifesttext test_manifesttext.cpp featuremanifest.cpp coveringarray.cpp)
+target_include_directories(test_manifesttext PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(test_manifesttext toolkit)
+add_test(NAME analysis_manifest_text COMMAND test_manifesttext)
 
 
 get_property(_registrations GLOBAL PROPERTY INSIGHT_ANALYSIS_MANIFEST_DIRS)
@@ -49,6 +76,34 @@ set(_tool $<TARGET_FILE:isAnalysisFeatureManifest>)
 get_property(_configuredmodules GLOBAL PROPERTY INSIGHT_CONFIGURED_MODULES)
 list(REMOVE_DUPLICATES _configuredmodules)
 string(REPLACE ";" " " _configuredmodules_str "${_configuredmodules}")
+
+set(_dirsfile_content "# manifest directories of this build tree, written by CMake (test/analyses)\n")
+foreach(_reg ${_registrations})
+    string(REPLACE "|" ";" _f "${_reg}")
+    list(GET _f 0 _module)
+    list(GET _f 1 _dir)
+    string(APPEND _dirsfile_content "dir \"${_module}=${_dir}\"\n")
+endforeach()
+string(APPEND _dirsfile_content "filtermodules ${_configuredmodules_str}\n")
+file(GENERATE OUTPUT ${_dirsfile} CONTENT "${_dirsfile_content}")
+
+# GUI: curation steps on a copy of the manifest of the add-on example
+# "Dummy Analysis" (offscreen), incl. writing .configs and running configurations
+if (TARGET toolkit_gui)
+    foreach(_reg ${_registrations})
+        string(REPLACE "|" ";" _f "${_reg}")
+        list(GET _f 0 _module)
+        list(GET _f 1 _dir)
+        if (_module STREQUAL "dummies" AND EXISTS "${_dir}/DummyAnalysis.features")
+            add_test(NAME analysis_manifest_gui
+                COMMAND ${_tool} --dirs-file ${_dirsfile} gui --selftest "${_dir}/DummyAnalysis.features")
+            set_tests_properties(analysis_manifest_gui PROPERTIES
+                LABELS "analysis-manifest"
+                TIMEOUT 1500
+                ENVIRONMENT "QT_QPA_PLATFORM=offscreen;INSIGHT_FILTERMODULES=dummies")
+        endif()
+    endforeach()
+endif()
 
 # gate: every analysis of every module of this build tree has a manifest
 # (or is listed in NOT_YET_COVERED), manifests are complete and the

@@ -5,6 +5,9 @@
  */
 
 #include "featuremanifest.h"
+#ifdef INSIGHT_FEATUREMANIFEST_GUI
+#include "gui/featuremanifestgui.h"
+#endif
 
 #include "base/exception.h"
 #include "base/exceptionhandling.h"
@@ -24,16 +27,30 @@
 #include "boost/algorithm/string.hpp"
 #include "boost/format.hpp"
 #include "boost/process/v1/search_path.hpp"
+#include "boost/process/v1/child.hpp"
+#include "boost/process/v1/io.hpp"
+#include "boost/process/v1/args.hpp"
+#include "boost/process/v1/start_dir.hpp"
+#include "boost/property_tree/ptree.hpp"
+#include "boost/property_tree/json_parser.hpp"
 
 #include <iostream>
 #include <fstream>
 #include <cstdlib>
 #include <cmath>
 #include <sys/wait.h>
+#include <unistd.h>
+#include <regex>
+#include <sstream>
+#include <algorithm>
+#include <cstring>
+#include <cerrno>
 
 namespace fs = boost::filesystem;
 using namespace insight;
 using namespace insight::featuremanifest;
+
+int dispatch(const std::vector<std::string>& argl, int argc, char* argv[]);
 
 
 
@@ -41,12 +58,24 @@ using namespace insight::featuremanifest;
 namespace {
 
 
+fs::path defaultDirsFile()
+{
+#ifdef INSIGHT_MANIFEST_DIRS_FILE
+    return fs::path(INSIGHT_MANIFEST_DIRS_FILE);
+#else
+    return fs::path();
+#endif
+}
+
+
 void usage(std::ostream& os)
 {
     os <<
-"usage: isAnalysisFeatureManifest [--dir <module>=<dir>]... [-v] <command> ...\n"
+"usage: isAnalysisFeatureManifest [--dir <module>=<dir>]... [--dirs-file <file>] [-v] <command> ...\n"
 "\n"
 "commands:\n"
+"  gui [<manifest>]                graphical curation of the manifests: all commands\n"
+"                                  below in one window (default without command)\n"
 "  list <analysis>                 list the features and values of an analysis\n"
 "  generate <analysis> [--library <module>] [--inherits <name>]... [-o <file>]\n"
 "                                  write a manifest skeleton\n"
@@ -61,6 +90,11 @@ void usage(std::ostream& os)
 "                                  --write updates the file in the registered\n"
 "                                  directory of the module\n"
 "  configs <manifest> [--write]    generate the test configurations (<manifest>.configs)\n"
+"  ctest-rerun [<n> | <test name or regex>] [--list] [--build-dir <dir>]\n"
+"                                  run a ctest of the build tree (default: the first\n"
+"                                  failed test of the last ctest run) with its command\n"
+"                                  line and environment in this process, for debugging\n"
+"                                  with one run configuration; --list numbers the failed tests\n"
 "  run <manifest> <config-id> [--ofe <name>] [--workdir <dir>] [--case-from <dir>]\n"
 "                                  run one test configuration\n"
 "                                  (exit code 0: passed, 77: skipped, other: failed);\n"
@@ -68,7 +102,12 @@ void usage(std::ostream& os)
 "                                  in --case-from (the work directory of smk01)\n"
 "\n"
 "--dir registers a manifest directory of a module (repeatable). The directories\n"
-"are needed for inherited and extending manifests and for \"check\".\n";
+"are needed for inherited and extending manifests and for \"check\".\n"
+"Without --dir, the registrations are read from --dirs-file, by default from\n"
+"the file written by the build tree of this executable:\n"
+"  " << defaultDirsFile().string() << "\n"
+"It also sets INSIGHT_FILTERMODULES to the modules configured in that build,\n"
+"if the variable is not set.\n";
 }
 
 
@@ -94,6 +133,29 @@ Registration parseRegistration(const std::string& s)
     if (p==std::string::npos)
         throw insight::Exception("--dir expects <module>=<directory>, got \"%s\"", s.c_str());
     return Registration{ s.substr(0,p), fs::absolute(s.substr(p+1)) };
+}
+
+
+/**
+ * reads the registrations from a file written by the build:
+ *   dir <module>=<directory>
+ *   filtermodules <module>...
+ */
+void readDirsFile(const fs::path& f, std::vector<Registration>& regs, std::string& filterModules)
+{
+    std::ifstream is(f.string());
+    if (!is)
+        throw insight::Exception("could not read the manifest directories file %s", f.string().c_str());
+    std::string l;
+    while (std::getline(is, l))
+    {
+        auto t=tokenize(l);
+        if (t.size()<2) continue;
+        if (t[0]=="dir")
+            regs.push_back(parseRegistration(t[1]));
+        else if (t[0]=="filtermodules")
+            filterModules=boost::join(std::vector<std::string>(t.begin()+1, t.end()), " ");
+    }
 }
 
 
@@ -331,7 +393,7 @@ int runConfiguration(
     }
 
     auto params = (ref && !ref->base.empty())
-                  ? loadBaseParameters(em.analysis, ref->base)
+                  ? loadBaseParameters(em.analysis, ref->base, em.alternatives)
                   : em.baseParameters->cloneAs<ParameterSet>();
 
     if (em.isOpenFOAMAnalysis)
@@ -565,39 +627,340 @@ int runConfiguration(
 }
 
 
+/**
+ * The module libraries are loaded during the static initialization of
+ * libtoolkit, i.e. before main: a changed INSIGHT_FILTERMODULES needs a new
+ * process image. A debugger follows the exec.
+ */
+[[noreturn]] void reexecSelf(const std::vector<std::string>& argl)
+{
+    std::vector<std::string> a{"/proc/self/exe"};
+    a.insert(a.end(), argl.begin(), argl.end());
+    std::vector<char*> av;
+    for (const auto& x: a) av.push_back(const_cast<char*>(x.c_str()));
+    av.push_back(nullptr);
+    std::cout.flush();
+    std::cerr.flush();
+    execv(av[0], av.data());
+    throw insight::Exception("could not execute myself again: %s", strerror(errno));
+}
+
+
+// ------------------------------------------------------------------
+// ctest-rerun
+// ------------------------------------------------------------------
+
+fs::path defaultBuildDir()
+{
+#ifdef INSIGHT_BUILD_DIR
+    return fs::path(INSIGHT_BUILD_DIR);
+#else
+    return fs::current_path();
+#endif
+}
+
+
+/**
+ * names of the failed tests of the last ctest run in the build directory
+ */
+std::vector<std::string> lastFailedTests(const fs::path& build)
+{
+    std::vector<std::string> r;
+    std::ifstream is((build/"Testing"/"Temporary"/"LastTestsFailed.log").string());
+    std::string l;
+    while (std::getline(is, l))
+    {
+        auto p=l.find(':');
+        if (p==std::string::npos) continue;
+        auto n=boost::trim_copy(l.substr(p+1));
+        if (!n.empty()) r.push_back(n);
+    }
+    return r;
+}
+
+
+struct CTestInfo
+{
+    std::string name;
+    std::vector<std::string> command;
+    std::vector<std::string> environment;
+    std::string workingDirectory;
+};
+
+
+/**
+ * all tests of the build directory, from "ctest --show-only=json-v1"
+ */
+std::vector<CTestInfo> readCTests(const fs::path& build)
+{
+    namespace bp = boost::process::v1;
+    auto ctest=bp::search_path("ctest");
+    if (ctest.empty())
+        throw insight::Exception("ctest not found in PATH");
+
+    bp::ipstream out;
+    bp::child c(ctest, bp::args({"--show-only=json-v1"}),
+                bp::start_dir(build.string()),
+                bp::std_out > out, bp::std_err > bp::null);
+    std::stringstream json;
+    json << out.rdbuf();
+    c.wait();
+    if (c.exit_code()!=0)
+        throw insight::Exception("\"ctest --show-only=json-v1\" failed in %s (exit code %d)",
+                                 build.string().c_str(), c.exit_code());
+
+    boost::property_tree::ptree pt;
+    boost::property_tree::read_json(json, pt);
+
+    std::vector<CTestInfo> tests;
+    for (const auto& t: pt.get_child("tests"))
+    {
+        CTestInfo ti;
+        ti.name=t.second.get<std::string>("name");
+        if (auto cmd=t.second.get_child_optional("command"))
+            for (const auto& a: *cmd) ti.command.push_back(a.second.data());
+        if (auto props=t.second.get_child_optional("properties"))
+        {
+            for (const auto& p: *props)
+            {
+                auto n=p.second.get<std::string>("name", "");
+                const auto& v=p.second.get_child("value");
+                if (n=="ENVIRONMENT")
+                {
+                    if (v.empty()) ti.environment.push_back(v.data());
+                    else for (const auto& e: v) ti.environment.push_back(e.second.data());
+                }
+                else if (n=="WORKING_DIRECTORY")
+                    ti.workingDirectory=v.data();
+            }
+        }
+        tests.push_back(ti);
+    }
+    return tests;
+}
+
+
+/**
+ * runs a ctest with its command line and environment in this process
+ * (if its command is this executable, otherwise by exec), so that one
+ * debugger run configuration covers all tests
+ */
+int ctestRerun(Args& args, int argc, char* argv[])
+{
+    std::string selector;
+    bool list=false;
+    fs::path build=defaultBuildDir();
+    while (args.more())
+    {
+        auto o=args.next("option");
+        if (o=="--list") list=true;
+        else if (o=="--build-dir") build=fs::absolute(args.next("--build-dir"));
+        else if (boost::starts_with(o, "-") && o.size()>1)
+            throw insight::Exception("unknown option %s", o.c_str());
+        else if (selector.empty()) selector=o;
+        else throw insight::Exception("ctest-rerun takes only one test selector");
+    }
+
+    auto failed=lastFailedTests(build);
+    if (list)
+    {
+        if (failed.empty())
+            std::cout << "no failed tests in the last ctest run in " << build.string() << std::endl;
+        for (size_t i=0; i<failed.size(); ++i)
+            std::cout << (i+1) << ": " << failed[i] << std::endl;
+        return 0;
+    }
+
+    auto tests=readCTests(build);
+    auto byName=[&](const std::string& n) -> const CTestInfo*
+    {
+        for (const auto& t: tests) if (t.name==n) return &t;
+        return nullptr;
+    };
+
+    std::string name;
+    if (selector.empty())
+    {
+        if (failed.empty())
+        {
+            std::cout << "no failed tests in the last ctest run in " << build.string() << std::endl;
+            return 0;
+        }
+        name=failed.front();
+    }
+    else if (std::all_of(selector.begin(), selector.end(), ::isdigit))
+    {
+        size_t i=std::stoul(selector);
+        if (i<1 || i>failed.size())
+            throw insight::Exception("there are %d failed tests, no number %s (see --list)",
+                                     int(failed.size()), selector.c_str());
+        name=failed[i-1];
+    }
+    else if (byName(selector))
+    {
+        name=selector;
+    }
+    else
+    {
+        std::regex re(selector);
+        std::vector<std::string> m;
+        for (const auto& f: failed)
+            if (std::regex_search(f, re)) m.push_back(f);
+        if (m.empty())
+            for (const auto& t: tests)
+                if (std::regex_search(t.name, re)) m.push_back(t.name);
+        if (m.size()!=1)
+        {
+            std::cerr << "\"" << selector << "\" matches " << m.size() << " tests"
+                      << (m.empty() ? "" : ":") << std::endl;
+            for (const auto& n: m) std::cerr << "  " << n << std::endl;
+            return 2;
+        }
+        name=m.front();
+    }
+
+    const auto* t=byName(name);
+    if (!t)
+        throw insight::Exception("test %s does not exist (any more) in %s", name.c_str(), build.string().c_str());
+    if (t->command.empty())
+        throw insight::Exception("test %s has no command", name.c_str());
+
+    std::cerr << "ctest-rerun: " << t->name << "\n";
+    if (failed.size()>1 && selector.empty())
+        std::cerr << "  (" << failed.size() << " failed tests, see ctest-rerun --list)\n";
+    for (const auto& e: t->environment)
+        std::cerr << "  env: " << e << "\n";
+    if (!t->workingDirectory.empty())
+        std::cerr << "  working directory: " << t->workingDirectory << "\n";
+    std::cerr << "  command:";
+    for (const auto& a: t->command) std::cerr << " " << quoteIfNeeded(a);
+    std::cerr << "\n" << std::endl;
+
+    bool envChanged=false;
+    for (const auto& e: t->environment)
+    {
+        auto p=e.find('=');
+        if (p==std::string::npos || p==0) continue;
+        auto k=e.substr(0, p), v=e.substr(p+1);
+        const char* cur=getenv(k.c_str());
+        if (!cur || v!=cur) envChanged=true;
+        setenv(k.c_str(), v.c_str(), 1);
+    }
+    if (!t->workingDirectory.empty())
+        fs::current_path(t->workingDirectory);
+
+    boost::system::error_code ec1, ec2;
+    auto self=fs::canonical("/proc/self/exe", ec1);
+    auto exe=fs::canonical(t->command.front(), ec2);
+    if (!ec1 && !ec2 && self==exe)
+    {
+        // the analysis runs in this process: breakpoints in the analysis code are hit
+        std::vector<std::string> rest(t->command.begin()+1, t->command.end());
+        if (envChanged)
+            reexecSelf(rest); // the module libraries are loaded before main
+        return dispatch(rest, argc, argv);
+    }
+
+    // another executable
+    std::vector<char*> av;
+    for (const auto& a: t->command) av.push_back(const_cast<char*>(a.c_str()));
+    av.push_back(nullptr);
+    std::cout.flush();
+    execv(t->command.front().c_str(), av.data());
+    throw insight::Exception("could not execute %s: %s", t->command.front().c_str(), strerror(errno));
+}
+
+
 } // anonymous namespace
 
 
 
 
-int main(int argc, char* argv[])
+int dispatch(const std::vector<std::string>& argl, int argc, char* argv[])
 {
-    insight::UnhandledExceptionHandling ueh;
-    insight::GSLExceptionHandling gsl_errtreatment;
-
     Args args;
-    for (int i=1; i<argc; ++i) args.a.push_back(argv[i]);
+    args.a=argl;
 
     try
     {
         std::vector<Registration> regs;
         bool verbose=false;
+        fs::path dirsFile;
 
         while (args.more() && boost::starts_with(args.peek(), "-"))
         {
             auto o=args.next("option");
             if (o=="--dir") regs.push_back(parseRegistration(args.next("--dir")));
+            else if (o=="--dirs-file") dirsFile=args.next("--dirs-file");
             else if (o=="-v" || o=="--verbose") verbose=true;
             else if (o=="-h" || o=="--help") { usage(std::cout); return 0; }
             else throw insight::Exception("unknown option %s", o.c_str());
         }
 
+        // a ctest brings its own command line and environment:
+        // nothing may be set or loaded before
+        if (args.more() && args.peek()=="ctest-rerun")
+        {
+            args.next("command");
+            return ctestRerun(args, argc, argv);
+        }
+
+        // registrations of the build tree
+        if (regs.empty())
+        {
+            bool explicitFile=!dirsFile.empty();
+            if (!explicitFile) dirsFile=defaultDirsFile();
+            if (!dirsFile.empty() && (explicitFile || fs::exists(dirsFile)))
+            {
+                std::string filterModules;
+                readDirsFile(dirsFile, regs, filterModules);
+                if (!filterModules.empty() && !getenv("INSIGHT_FILTERMODULES"))
+                {
+                    // the modules are already loaded: start again with the filter
+                    setenv("INSIGHT_FILTERMODULES", filterModules.c_str(), 1);
+                    reexecSelf(argl);
+                }
+                if (verbose)
+                    std::cerr << "manifest directories from " << dirsFile.string() << std::endl;
+            }
+        }
+        else if (!dirsFile.empty())
+            throw insight::Exception("--dir and --dirs-file are exclusive");
+
+        std::string cmd;
         if (!args.more())
         {
+#ifdef INSIGHT_FEATUREMANIFEST_GUI
+            cmd="gui";
+#else
             usage(std::cerr);
             return 2;
+#endif
         }
-        std::string cmd=args.next("command");
+        else
+            cmd=args.next("command");
+
+        if (cmd=="gui")
+        {
+#ifdef INSIGHT_FEATUREMANIFEST_GUI
+            GuiOptions go;
+            go.registrations=regs;
+            go.verbose=verbose;
+            while (args.more())
+            {
+                auto o=args.next("option");
+                if (o=="--selftest") go.selftest=true;
+                else if (o=="--screenshot") go.screenshot=fs::absolute(args.next("--screenshot"));
+                else if (o=="--screenshot-setup") go.screenshotSetup=args.next("--screenshot-setup");
+                else if (boost::starts_with(o, "-"))
+                    throw insight::Exception("unknown option %s", o.c_str());
+                else go.manifests.push_back(fs::absolute(o));
+            }
+            return runFeatureManifestGui(argc, argv, go);
+#else
+            throw insight::Exception("isAnalysisFeatureManifest was built without GUI (needs the toolkit_gui library)");
+#endif
+        }
 
         auto mi=ModuleInfo::fromLoader();
 
@@ -793,4 +1156,17 @@ int main(int argc, char* argv[])
         insight::printCurrentException();
         return 1;
     }
+}
+
+
+
+
+int main(int argc, char* argv[])
+{
+    insight::UnhandledExceptionHandling ueh;
+    insight::GSLExceptionHandling gsl_errtreatment;
+
+    std::vector<std::string> args;
+    for (int i=1; i<argc; ++i) args.push_back(argv[i]);
+    return dispatch(args, argc, argv);
 }

@@ -7,6 +7,7 @@
 #include "base/rapidxml.h"
 #include "base/filecontainer.h"
 #include "base/parameter.h"
+#include "base/parameters/selectablesubsetparameter.h"
 
 #include "boost/filesystem.hpp"
 #include "boost/algorithm/string.hpp"
@@ -44,17 +45,18 @@ std::string SourceLocation::str() const
 }
 
 void Diagnostics::error(const SourceLocation& l, const std::string& msg)
-{ errors.push_back(l.str()+msg); }
+{ errors.push_back(l.str()+msg); items.push_back({Item::Error, l, msg}); }
 void Diagnostics::warning(const SourceLocation& l, const std::string& msg)
-{ warnings.push_back(l.str()+msg); }
+{ warnings.push_back(l.str()+msg); items.push_back({Item::Warning, l, msg}); }
 void Diagnostics::info(const SourceLocation& l, const std::string& msg)
-{ infos.push_back(l.str()+msg); }
-void Diagnostics::error(const std::string& msg) { errors.push_back(msg); }
-void Diagnostics::warning(const std::string& msg) { warnings.push_back(msg); }
-void Diagnostics::info(const std::string& msg) { infos.push_back(msg); }
+{ infos.push_back(l.str()+msg); items.push_back({Item::Info, l, msg}); }
+void Diagnostics::error(const std::string& msg) { error(SourceLocation(), msg); }
+void Diagnostics::warning(const std::string& msg) { warning(SourceLocation(), msg); }
+void Diagnostics::info(const std::string& msg) { info(SourceLocation(), msg); }
 
 void Diagnostics::append(const Diagnostics& o)
 {
+    items.insert(items.end(), o.items.begin(), o.items.end());
     errors.insert(errors.end(), o.errors.begin(), o.errors.end());
     warnings.insert(warnings.end(), o.warnings.begin(), o.warnings.end());
     infos.insert(infos.end(), o.infos.begin(), o.infos.end());
@@ -249,6 +251,9 @@ bool parseCondition(const std::string& tok, Condition& c)
 }
 
 
+} // anonymous namespace
+
+
 Manifest parseManifestText(
     const std::string& text,
     const fs::path& file,
@@ -342,6 +347,12 @@ Manifest parseManifestText(
             if (!needArgs(1)) continue;
             m.base=fs::absolute(args[0], file.parent_path());
             m.baseLoc=loc;
+        }
+        else if (d=="alternatives")
+        {
+            if (!needArgs(1)) continue;
+            for (const auto& a: args)
+                m.alternatives.push_back(AlternativesFile{fs::absolute(a, file.parent_path()), loc});
         }
         else if (d=="seed")
         {
@@ -574,9 +585,6 @@ std::string readFile(const fs::path& file)
 }
 
 
-} // anonymous namespace
-
-
 
 
 Manifest parseManifest(const fs::path& file, Diagnostics& diag)
@@ -741,42 +749,152 @@ std::string ModuleInfo::findModule(const std::string& name) const
 // resolution
 // ============================================================
 
+namespace {
+
+std::unique_ptr<ParameterSet> readParameterSetFile(
+    const std::string& analysis,
+    const fs::path& file,
+    const char* what )
+{
+    CurrentExceptionContext ex("reading %s %s", what, file.string().c_str());
+    XMLDocument doc(file);
+    auto aps=std::make_unique<AnalysisParameterSet>();
+    {
+        // base parameter sets contain only the deviations from the defaults:
+        // don't print a warning for every missing parameter
+        std::ostringstream discard;
+        auto* old=std::cerr.rdbuf(discard.rdbuf());
+        try
+        {
+            aps->readFromRootNode(*doc.rootNode);
+        }
+        catch (...)
+        {
+            std::cerr.rdbuf(old);
+            throw;
+        }
+        std::cerr.rdbuf(old);
+    }
+    aps->resolveRelativePaths(file.parent_path());
+    if (aps->analysisTypeName()!=analysis)
+        throw insight::Exception(
+            "%s %s is for analysis \"%s\", not \"%s\"",
+            what, file.string().c_str(), aps->analysisTypeName().c_str(), analysis.c_str() );
+    return aps;
+}
+
+
+std::string joinPath(const std::string& parent, const std::string& name)
+{
+    return parent.empty() ? name : parent+"/"+name;
+}
+
+
+int mergeAlternativesImpl(
+    hierarchicalData::Element& base,
+    const hierarchicalData::Element& alt,
+    const std::string& path,
+    std::set<std::string>& provided,
+    std::vector<std::string>& duplicates )
+{
+    int n=0;
+    if (auto* bsss = dynamic_cast<SelectableSubsetParameter*>(&base))
+    {
+        auto* asss = dynamic_cast<const SelectableSubsetParameter*>(&alt);
+        if (!asss) return 0;
+        const auto& key=asss->selection();
+        auto keys=bsss->selectionKeys();
+        if (std::find(keys.begin(), keys.end(), key)==keys.end()) return 0;
+        if (key==bsss->selection())
+        {
+            n+=mergeAlternativesImpl(
+                (*bsss)(), (*asss)(), joinPath(path, key), provided, duplicates );
+        }
+        else
+        {
+            auto p=joinPath(path, key);
+            if (provided.insert(p).second)
+            {
+                bsss->setParametersForSelection(key, (*asss)());
+                ++n;
+            }
+            else
+                duplicates.push_back(p);
+        }
+    }
+    else if (base.nChildren()>0)
+    {
+        // parameter sets, arrays (common elements), other compounds
+        for (int i=0; i<alt.nChildren(); ++i)
+        {
+            auto name=alt.childElementName(i);
+            int j=base.childElementIndex(name);
+            if (j<0) continue;
+            n+=mergeAlternativesImpl(
+                base.childElementRef(j), alt.childElement(i),
+                joinPath(path, name), provided, duplicates );
+        }
+    }
+    return n;
+}
+
+}
+
+
+int mergeAlternatives(
+    ParameterSet& base,
+    const ParameterSet& alt,
+    std::set<std::string>& provided,
+    std::vector<std::string>& duplicates )
+{
+    return mergeAlternativesImpl(base, alt, std::string(), provided, duplicates);
+}
+
+
 std::unique_ptr<ParameterSet> loadBaseParameters(
     const std::string& analysis,
-    const fs::path& base )
+    const fs::path& base,
+    const std::vector<AlternativesFile>& alternatives,
+    Diagnostics* diag )
 {
+    std::unique_ptr<ParameterSet> ps;
     if (base.empty())
-    {
-        return std::make_unique<AnalysisParameterSet>(analysis);
-    }
+        ps=std::make_unique<AnalysisParameterSet>(analysis);
     else
+        ps=readParameterSetFile(analysis, base, "base parameter set");
+
+    std::set<std::string> provided;
+    for (const auto& af: alternatives)
     {
-        CurrentExceptionContext ex("reading base parameter set %s", base.string().c_str());
-        XMLDocument doc(base);
-        auto aps=std::make_unique<AnalysisParameterSet>();
+        if (!fs::exists(af.file))
         {
-            // base parameter sets contain only the deviations from the defaults:
-            // don't print a warning for every missing parameter
-            std::ostringstream discard;
-            auto* old=std::cerr.rdbuf(discard.rdbuf());
-            try
-            {
-                aps->readFromRootNode(*doc.rootNode);
-            }
-            catch (...)
-            {
-                std::cerr.rdbuf(old);
-                throw;
-            }
-            std::cerr.rdbuf(old);
+            if (diag) diag->error(af.loc, "alternatives parameter set "+af.file.string()+" does not exist");
+            continue;
         }
-        aps->resolveRelativePaths(base.parent_path());
-        if (aps->analysisTypeName()!=analysis)
-            throw insight::Exception(
-                "base parameter set %s is for analysis \"%s\", not \"%s\"",
-                base.string().c_str(), aps->analysisTypeName().c_str(), analysis.c_str() );
-        return aps;
+        std::unique_ptr<ParameterSet> alt;
+        try
+        {
+            alt=readParameterSetFile(analysis, af.file, "alternatives parameter set");
+        }
+        catch (const std::exception& e)
+        {
+            if (diag) diag->error(af.loc, e.what());
+            else throw;
+            continue;
+        }
+        std::vector<std::string> duplicates;
+        int n=mergeAlternatives(*ps, *alt, provided, duplicates);
+        if (diag)
+        {
+            for (const auto& d: duplicates)
+                diag->warning(af.loc, "alternative \""+d+"\" of "+af.file.filename().string()
+                              +" is already provided by an earlier file: ignored");
+            if (n==0 && duplicates.empty())
+                diag->warning(af.loc, af.file.filename().string()
+                              +" provides no alternative: it selects the same alternatives as the base parameter set");
+        }
     }
+    return ps;
 }
 
 
@@ -857,6 +975,7 @@ EffectiveManifest resolve(
             else em.smokeOverrides.push_back(o);
         }
         em.references.insert(em.references.end(), cm->references.begin(), cm->references.end());
+        em.alternatives.insert(em.alternatives.end(), cm->alternatives.begin(), cm->alternatives.end());
         em.expectations.insert(em.expectations.end(), cm->expectations.begin(), cm->expectations.end());
     }
 
@@ -889,11 +1008,12 @@ EffectiveManifest resolve(
         }
         em.checks.insert(em.checks.end(), m.checks.begin(), m.checks.end());
         em.requirements.insert(em.requirements.end(), m.requirements.begin(), m.requirements.end());
+        em.alternatives.insert(em.alternatives.end(), m.alternatives.begin(), m.alternatives.end());
     }
 
     try
     {
-        em.baseParameters=loadBaseParameters(em.analysis, em.base);
+        em.baseParameters=loadBaseParameters(em.analysis, em.base, em.alternatives, &diag);
         em.extraction=analysisfeatures::extractFeatures(*em.baseParameters);
         em.isOpenFOAMAnalysis = em.extraction.leaf("run/OFEname")!=nullptr;
     }
@@ -1102,13 +1222,21 @@ std::vector<std::string> checkManifest(
                         auto nBase=arrayCardinality(
                             analysisfeatures::currentFeatureValue(*ps, e.path) );
                         if (nBase && *nBase<nMax)
+                        {
+                            // below an alternative, which the base does not select:
+                            // has to come from an alternatives parameter set
+                            std::string where =
+                                analysisfeatures::isFeaturePathActive(base, e.path)
+                                ? (em.base.empty() ? std::string("a base parameter set")
+                                                   : em.base.filename().string())
+                                : std::string("an alternatives parameter set (\"alternatives <file>.ist\","
+                                              " saved with this alternative selected)");
                             diag.error(e.loc, str(boost::format(
                                 "the base parameter set provides only %d element(s) of \"%s\","
                                 " but #%d is tested: add meaningful elements to %s"
                                 " (missing elements would get default values)")
-                                % *nBase % e.path % nMax
-                                % (em.base.empty() ? std::string("a base parameter set")
-                                                   : em.base.filename().string()) ) );
+                                % *nBase % e.path % nMax % where ) );
+                        }
                     }
                     catch (const std::exception& exc)
                     {
@@ -1249,7 +1377,7 @@ std::vector<std::string> checkManifest(
         {
             auto ps = r.base.empty()
                     ? base.cloneAs<ParameterSet>()
-                    : loadBaseParameters(em.analysis, r.base);
+                    : loadBaseParameters(em.analysis, r.base, em.alternatives);
             for (const auto& a: r.assignments)
                 analysisfeatures::applyFeatureValue(*ps, a.first, a.second);
         }
@@ -1805,10 +1933,338 @@ ConfigurationSet generateConfigurations(
 
 
 // ============================================================
-// skeleton and update
+// serialization of directives
 // ============================================================
 
+std::string attributeToken(const std::string& key, const std::string& value)
+{
+    auto q=quoteIfNeeded(value);
+    if (q==value) return key+"="+value;
+    return key+"="+q;
+}
+
+
 namespace {
+
+std::string relativeFileName(const fs::path& f, const fs::path& dir)
+{
+    if (dir.empty()) return f.string();
+    auto r=f.lexically_normal().lexically_relative(fs::absolute(dir).lexically_normal());
+    return r.empty() ? f.string() : r.string();
+}
+
+// shortest representation, which reads back to the same value
+std::string numberString(double v)
+{
+    for (int prec=6; prec<=17; ++prec)
+    {
+        std::ostringstream os;
+        os.precision(prec);
+        os << v;
+        if (std::stod(os.str())==v) return os.str();
+    }
+    return boost::lexical_cast<std::string>(v);
+}
+
+std::string assignmentTokens(const Assignments& a)
+{
+    std::vector<std::string> t;
+    for (const auto& p: a) t.push_back(quoteIfNeeded(p.first+"="+p.second));
+    return boost::join(t, " ");
+}
+
+} // anonymous namespace
+
+
+std::string entryLine(const Entry& e)
+{
+    std::vector<std::string> t;
+    t.push_back(e.type==Entry::Feature ? "feature" : "value  ");
+    t.push_back(e.path);
+    for (const auto& v: e.values) t.push_back(quoteIfNeeded(v));
+    if (e.open) t.push_back("open");
+    if (!e.restrictReason.empty()) t.push_back(attributeToken("restrict", e.restrictReason));
+    if (e.scope!="case") t.push_back(attributeToken("scope", e.scope));
+    if (!e.reason.empty()) t.push_back(attributeToken("reason", e.reason));
+    return boost::join(t, " ");
+}
+
+
+std::string ignoreLine(const std::vector<std::string>& patterns, const std::string& reason)
+{
+    std::vector<std::string> t{"ignore "};
+    for (const auto& p: patterns) t.push_back(quoteIfNeeded(p));
+    if (!reason.empty()) t.push_back(attributeToken("reason", reason));
+    return boost::join(t, " ");
+}
+
+
+std::string ruleLine(const Rule& r)
+{
+    std::vector<std::string> t;
+    if (r.kind==Rule::Interact)
+    {
+        t.push_back("interact");
+        for (const auto& p: r.paths) t.push_back(quoteIfNeeded(p));
+    }
+    else
+    {
+        t.push_back(r.kind==Rule::Exclude ? "exclude " : "regression");
+        if (r.kind==Rule::Regression) t.push_back(quoteIfNeeded(r.label));
+        for (const auto& c: r.conditions) t.push_back(quoteIfNeeded(c.str()));
+        if (r.kind==Rule::Exclude) t.push_back(attributeToken("reason", r.label));
+    }
+    return boost::join(t, " ");
+}
+
+
+std::string requirementsLine(const std::vector<Requirement>& reqs)
+{
+    std::vector<std::string> t{"requires"};
+    for (const auto& r: reqs) t.push_back(quoteIfNeeded(r.str()));
+    return boost::join(t, " ");
+}
+
+
+std::string smokeLine(const Assignments& a)
+{
+    return "smoke   "+assignmentTokens(a);
+}
+
+
+std::string referenceLine(const Reference& r, const fs::path& manifestDir)
+{
+    std::string s="reference "+quoteIfNeeded(r.name);
+    if (!r.base.empty()) s+=" "+attributeToken("base", relativeFileName(r.base, manifestDir));
+    if (!r.assignments.empty()) s+=" "+assignmentTokens(r.assignments);
+    return s;
+}
+
+
+std::string expectLine(const Expectation& x)
+{
+    std::string s="expect    "+quoteIfNeeded(x.reference)+" "+quoteIfNeeded(x.resultPath)
+                  +" "+numberString(x.value);
+    if (x.relTol>=0) s+=" tol="+numberString(x.relTol);
+    if (x.absTol>=0) s+=" abs="+numberString(x.absTol);
+    return s;
+}
+
+
+std::string checkLine(const Check& c, const fs::path& manifestDir)
+{
+    std::string s="check "+attributeToken("script", relativeFileName(c.script, manifestDir));
+    if (c.scope!="case") s+=" "+attributeToken("scope", c.scope);
+    return s;
+}
+
+
+
+
+// ============================================================
+// line based editing
+// ============================================================
+
+ManifestText::ManifestText(const std::string& text)
+{
+    std::istringstream is(text);
+    std::string l;
+    while (std::getline(is, l)) lines.push_back(l);
+}
+
+
+std::string ManifestText::text() const
+{
+    return boost::join(lines, "\n")+"\n";
+}
+
+
+void ManifestText::splitComment(const std::string& line, std::string& directive, std::string& comment)
+{
+    // same rules as tokenize: "#" at the start of a token, followed by
+    // white space or the line end, outside quotes
+    bool quoted=false, tokenStart=true;
+    size_t n=line.size();
+    for (size_t i=0; i<n; ++i)
+    {
+        char c=line[i];
+        if (quoted)
+        {
+            if (c=='\\') ++i;
+            else if (c=='"') quoted=false;
+            continue;
+        }
+        if (isspace(c)) { tokenStart=true; continue; }
+        if (c=='#' && tokenStart && (i+1>=n || isspace(line[i+1])))
+        {
+            directive=boost::trim_right_copy(line.substr(0, i));
+            comment=boost::trim_copy(line.substr(i+1));
+            return;
+        }
+        if (c=='"') quoted=true;
+        tokenStart=false;
+    }
+    directive=boost::trim_right_copy(line);
+    comment.clear();
+}
+
+
+bool ManifestText::isMarkerComment(const std::string& comment)
+{
+    return boost::starts_with(comment, "NEW") || boost::starts_with(comment, "STALE")
+           || comment.find("# STALE")!=std::string::npos;
+}
+
+
+std::string ManifestText::withoutMarkers(const std::string& comment)
+{
+    std::string c=comment;
+    boost::replace_all(c, "# STALE", "");
+    boost::trim(c);
+    for (const std::string m: {"NEW", "STALE"})
+    {
+        if (boost::starts_with(c, m)
+            && (c.size()==m.size() || isspace(c[m.size()])))
+        {
+            c=boost::trim_copy(c.substr(m.size()));
+        }
+    }
+    return c;
+}
+
+
+ManifestText::Section ManifestText::sectionOf(const std::string& d)
+{
+    static const std::map<std::string, Section> s = {
+        {"analysis", Header}, {"abstract", Header}, {"extend", Header},
+        {"library", Header}, {"inherits", Header}, {"base", Header},
+        {"alternatives", Header}, {"requires", Header}, {"seed", Header},
+        {"feature", Classification}, {"value", Classification}, {"ignore", Classification},
+        {"exclude", Rules}, {"interact", Rules}, {"regression", Rules},
+        {"check", Runs}, {"smoke", Runs},
+        {"reference", References}, {"expect", References}
+    };
+    auto i=s.find(d);
+    return i==s.end() ? Classification : i->second;
+}
+
+
+void ManifestText::replaceDirective(int n, const std::string& directive, bool dropMarkers)
+{
+    if (n<1 || n>int(lines.size()))
+        throw insight::Exception("line %d does not exist", n);
+    auto& l=lines[n-1];
+    std::string d, c;
+    splitComment(l, d, c);
+    if (dropMarkers) c=withoutMarkers(c);
+    if (c.empty())
+    {
+        l=directive;
+        return;
+    }
+    // keep the column of the comment, if possible
+    auto col=l.find('#', d.size());
+    std::string nl=directive;
+    if (col!=std::string::npos && col>nl.size()+1)
+        nl+=std::string(col-nl.size(), ' ');
+    else
+        nl+="   ";
+    l=nl+"# "+c;
+}
+
+
+void ManifestText::removeLine(int n)
+{
+    if (n<1 || n>int(lines.size()))
+        throw insight::Exception("line %d does not exist", n);
+    lines.erase(lines.begin()+(n-1));
+}
+
+
+int ManifestText::insertLine(int after, const std::string& line)
+{
+    after=std::max(0, std::min(after, int(lines.size())));
+    lines.insert(lines.begin()+after, line);
+    return after+1;
+}
+
+
+int ManifestText::addDirective(const std::string& line)
+{
+    auto t=tokenize(line);
+    Section sec = t.empty() ? Classification : sectionOf(t[0]);
+
+    int lastSame=0, lastEarlier=0;
+    for (int i=0; i<int(lines.size()); ++i)
+    {
+        std::vector<std::string> lt;
+        try { lt=tokenize(lines[i]); } catch (...) { continue; }
+        if (lt.empty()) continue;
+        auto ls=sectionOf(lt[0]);
+        if (ls==sec) lastSame=i+1;
+        else if (ls<sec) lastEarlier=i+1;
+    }
+    if (lastSame>0)
+        return insertLine(lastSame, line);
+    if (lastEarlier>0)
+    {
+        insertLine(lastEarlier, "");
+        return insertLine(lastEarlier+1, line);
+    }
+    while (!lines.empty() && boost::trim_copy(lines.back()).empty()) lines.pop_back();
+    if (!lines.empty()) lines.push_back("");
+    lines.push_back(line);
+    return int(lines.size());
+}
+
+
+bool ManifestText::removeMarker(int n)
+{
+    if (n<1 || n>int(lines.size())) return false;
+    std::string d, c;
+    splitComment(lines[n-1], d, c);
+    if (!isMarkerComment(c)) return false;
+    replaceDirective(n, d, true);
+    return true;
+}
+
+
+int ManifestText::removeAllMarkers()
+{
+    int count=0;
+    for (int i=1; i<=int(lines.size()); ++i)
+        if (removeMarker(i)) ++count;
+    // the header line added by "update"
+    for (int i=int(lines.size()); i>=1; --i)
+        if (boost::starts_with(lines[i-1], "# ---- added by \"isAnalysisFeatureManifest update\""))
+            removeLine(i);
+    return count;
+}
+
+
+
+
+std::vector<int> staleLines(const Manifest& m, const EffectiveManifest& em)
+{
+    std::set<int> r;
+    for (const auto& e: m.entries)
+    {
+        bool exists = e.type==Entry::Feature
+                          ? em.extraction.feature(e.path)!=nullptr
+                          : em.extraction.leaf(e.path)!=nullptr;
+        if (!exists && e.loc.line>0) r.insert(e.loc.line);
+    }
+    for (const auto& ig: m.ignores)
+        if (!ig.used && ig.loc.line>0) r.insert(ig.loc.line);
+    return std::vector<int>(r.begin(), r.end());
+}
+
+
+
+
+// ============================================================
+// skeleton and update
+// ============================================================
 
 std::string featureLine(const ExtractedFeature& f, const std::string& marker)
 {
@@ -1827,8 +2283,6 @@ std::string featureLine(const ExtractedFeature& f, const std::string& marker)
     os << "   # " << marker << (marker.empty() ? "" : " ") << comment;
     return os.str();
 }
-
-} // anonymous namespace
 
 
 std::string generateSkeleton(
@@ -1870,6 +2324,8 @@ std::string generateSkeleton(
        << "#    #2 = two elements (more are not tested); a configuration uses the\n"
        << "#    first n elements of the base parameter set, which therefore has to\n"
        << "#    provide meaningful elements for #2 (added elements get default values)\n"
+       << "#  - arrays below alternatives, which the base does not select, get their\n"
+       << "#    elements from \"alternatives <file>.ist\" (saved with them selected)\n"
        << "#  - add scope=eval to features, which only affect the evaluation\n"
        << "#  - add exclude/interact/regression rules, see doc/docs/api/insightcae-api.md\n"
        << "analysis " << quoteIfNeeded(analysis) << "\n"
@@ -1924,21 +2380,12 @@ std::string updateManifest(
             throw insight::Exception("could not resolve manifest %s", m.file.string().c_str());
         }
         checkManifest(em, d);
-        auto mark=[&](int line)
+        for (int line: staleLines(m, em))
         {
             auto& l=lines[line-1];
             if (l.find("# STALE")==std::string::npos)
                 l+="   # STALE";
-        };
-        for (const auto& e: m.entries)
-        {
-            bool exists = e.type==Entry::Feature
-                              ? em.extraction.feature(e.path)!=nullptr
-                              : em.extraction.leaf(e.path)!=nullptr;
-            if (!exists) mark(e.loc.line);
         }
-        for (const auto& ig: m.ignores)
-            if (!ig.used) mark(ig.loc.line);
     }
 
     // add unclassified features until there are no more
@@ -2043,6 +2490,40 @@ std::string addNotYetCovered(
 // repository check
 // ============================================================
 
+ConfigsState configsState(
+    const Manifest& m,
+    const EffectiveManifest& em,
+    std::string* expectedText,
+    Diagnostics* diag )
+{
+    if (!em.baseParameters) return ConfigsState::Unknown;
+    Diagnostics dc;
+    auto cs=generateConfigurations(em, diag ? *diag : dc);
+    auto expected=cs.text(m.file);
+    if (expectedText) *expectedText=expected;
+    auto cf=m.configsFile();
+    if (!fs::exists(cf)) return ConfigsState::Missing;
+    return readFile(cf)==expected ? ConfigsState::UpToDate : ConfigsState::Outdated;
+}
+
+
+namespace {
+
+void reportConfigsState(const Manifest& m, ConfigsState st, Diagnostics& d)
+{
+    SourceLocation loc{m.file, 0};
+    auto cf=m.configsFile();
+    if (st==ConfigsState::Missing)
+        d.error(loc, "configuration file "+cf.filename().string()+" is missing"
+                     " (isAnalysisFeatureManifest configs --write "+m.file.filename().string()+")");
+    else if (st==ConfigsState::Outdated)
+        d.error(loc, "configuration file "+cf.filename().string()+" is not up to date"
+                     " (isAnalysisFeatureManifest configs --write "+m.file.filename().string()+")");
+}
+
+} // anonymous namespace
+
+
 void checkRepository(
     const Repository& repo,
     const ModuleInfo& mi,
@@ -2128,15 +2609,7 @@ void checkRepository(
             if (checkConfigs && em.baseParameters && d.errors.empty())
             {
                 Diagnostics dc;
-                auto cs=generateConfigurations(em, dc);
-                auto expected=cs.text(m.file);
-                auto cf=m.configsFile();
-                if (!fs::exists(cf))
-                    d.error(loc, "configuration file "+cf.filename().string()+" is missing"
-                                 " (isAnalysisFeatureManifest configs --write "+m.file.filename().string()+")");
-                else if (readFile(cf)!=expected)
-                    d.error(loc, "configuration file "+cf.filename().string()+" is not up to date"
-                                 " (isAnalysisFeatureManifest configs --write "+m.file.filename().string()+")");
+                reportConfigsState(m, configsState(m, em, nullptr, &dc), d);
                 d.append(dc);
             }
             diag.append(d);
@@ -2172,21 +2645,15 @@ void checkRepository(
             Diagnostics d, dall;
             auto em=resolve(repo, m, mi, d);
             checkManifest(em, dall);
-            for (const auto& e: dall.errors)
-                if (!coreErrors.count(e)) d.errors.push_back(e);
+            for (const auto& it: dall.items)
+                if (it.severity==Diagnostics::Item::Error
+                    && !coreErrors.count(it.loc.str()+it.message))
+                    d.error(it.loc, it.message);
 
             if (checkConfigs && em.baseParameters && d.errors.empty() && dcore.errors.empty())
             {
                 Diagnostics dc;
-                auto cs=generateConfigurations(em, dc);
-                auto expected=cs.text(m.file);
-                auto cf=m.configsFile();
-                if (!fs::exists(cf))
-                    d.error(loc, "configuration file "+cf.filename().string()+" is missing"
-                                 " (isAnalysisFeatureManifest configs --write "+m.file.filename().string()+")");
-                else if (readFile(cf)!=expected)
-                    d.error(loc, "configuration file "+cf.filename().string()+" is not up to date"
-                                 " (isAnalysisFeatureManifest configs --write "+m.file.filename().string()+")");
+                reportConfigsState(m, configsState(m, em, nullptr, &dc), d);
             }
             diag.append(d);
         }

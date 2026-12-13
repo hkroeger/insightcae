@@ -6,6 +6,7 @@
 #include <map>
 #include <set>
 #include <memory>
+#include <functional>
 
 #include "boost/filesystem/path.hpp"
 
@@ -191,6 +192,7 @@ struct Manifest
     SourceLocation baseLoc;
     std::vector<AlternativesFile> alternatives;
     uint32_t seed = 1;
+    bool oracle = true; // "oracle off": no input data validation in the generation
 
     std::vector<Requirement> requirements;
     std::vector<Entry> entries;
@@ -409,6 +411,7 @@ struct EffectiveManifest
     std::vector<Reference> references;
     std::vector<Expectation> expectations;
     uint32_t seed = 1;
+    bool oracle = true;
 
     bool isOpenFOAMAnalysis = false;
 
@@ -474,11 +477,41 @@ struct Configuration
     std::string kind;
     std::string label;
     Assignments assignments;
+    /**
+     * negative configurations from learned constraints:
+     * the id of the constraint, which the input data has to violate
+     */
+    std::string issue;
+    bool semanticIssue = false;
 
     bool isFullRun() const;
 
     std::string str() const;
     std::string assignmentString() const;
+};
+
+
+/**
+ * a combination of feature values, which the input data validation
+ * of the analysis (supplementedInputData::require / ConstraintViolation)
+ * rejected during the generation of the configurations
+ */
+struct LearnedConstraint
+{
+    std::string id;
+    std::string message;
+    Assignments tuple;
+    bool semantic = false;
+    /**
+     * reviewed by the user. New constraints have to be approved
+     * (accept-constraints), since an over-strict or wrong check in the
+     * analysis would otherwise silently remove valid combinations from the tests.
+     */
+    bool approved = false;
+
+    std::string str() const; // line in the .configs file
+    std::string tupleString() const;
+    bool sameAs(const LearnedConstraint& o) const { return id==o.id && tuple==o.tuple; }
 };
 
 
@@ -489,19 +522,110 @@ struct ConfigurationSet
     std::vector<std::string> modules;
     std::vector<Configuration> configurations;
     std::vector<std::string> warnings;
+    std::vector<LearnedConstraint> learned;
+    std::vector<LearnedConstraint> dropped; // learned constraints, which are no longer violated
+    /**
+     * result of the input data validation (not written to the .configs file):
+     * configurations, whose input data could not be computed (not a named
+     * constraint, i.e. not learned), by Configuration::assignmentString()
+     */
+    std::map<std::string, std::string> inputDataFailures;
     size_t nFactors = 0, nRequiredTuples = 0;
+
+    size_t nNewConstraints() const;
+    const LearnedConstraint* learnedConstraint(const std::string& id, const Assignments& tuple) const;
 
     std::string text(const boost::filesystem::path& manifestFile) const;
     static ConfigurationSet read(const boost::filesystem::path& file);
 };
 
 
+/**
+ * result of the input data validation of a configuration
+ */
+struct OracleVerdict
+{
+    enum Result { Accepted, Rejected, Failed } result = Accepted;
+    std::string id, message;           // Rejected: first violated constraint (by id)
+    std::set<std::string> violated;    // Rejected: ids of all violated constraints
+    std::vector<std::string> blame;
+    bool semantic = false;
+    std::string error;                 // Failed: the input data could not be computed
+    bool timedOut = false;             // Accepted, but not all deferred quantities finished
+
+    bool violates(const std::string& cid) const
+    { return result==Rejected && (id==cid || violated.count(cid)); }
+};
+
+typedef std::function<OracleVerdict(const Assignments&)> Oracle;
+
+
+struct GenerationOptions
+{
+    /**
+     * if set: positive configurations are checked by the oracle, rejected
+     * combinations are learned (and excluded), one negative configuration
+     * is created per learned constraint.
+     * If not set: the previous learned constraints are used as they are.
+     */
+    const Oracle* oracle = nullptr;
+    std::vector<LearnedConstraint> previous; // e.g. from the existing .configs file
+    int maxRounds = 20;
+};
+
+
 ConfigurationSet generateConfigurations(
     const EffectiveManifest& em,
-    Diagnostics& diag );
+    Diagnostics& diag,
+    const GenerationOptions& opts = GenerationOptions() );
 
 
-enum class ConfigsState { UpToDate, Outdated, Missing, Unknown };
+/**
+ * the parameter set of configuration cfg (base or reference base, smoke overrides
+ * in full runs, assignments, OpenFOAM environment and run settings)
+ */
+std::unique_ptr<ParameterSet> configurationParameters(
+    const EffectiveManifest& em,
+    const Configuration& cfg,
+    const std::string& ofe );
+
+
+/**
+ * builds the supplemented input data of the analysis for the configuration
+ * (in a temporary directory) and evaluates its constraints
+ */
+OracleVerdict checkInputData(
+    const EffectiveManifest& em,
+    const Configuration& cfg,
+    const std::string& ofe,
+    double timeoutSeconds );
+
+
+/**
+ * oracle, which uses checkInputData for positive configurations (cached)
+ */
+Oracle inputDataOracle(
+    const EffectiveManifest& em,
+    const std::string& ofe,
+    double timeoutSeconds );
+
+
+/**
+ * the learned constraints of the .configs file of m (empty, if it does not exist)
+ */
+std::vector<LearnedConstraint> previousLearnedConstraints(const Manifest& m);
+
+/**
+ * marks the NEW learned constraints in a .configs file as approved
+ * (all, if ids is empty). Returns the number of changed constraints.
+ */
+int acceptConstraints(const boost::filesystem::path& configsFile, const std::set<std::string>& ids);
+
+
+/**
+ * Unapproved: up to date, but contains learned constraints, which are not yet approved
+ */
+enum class ConfigsState { UpToDate, Outdated, Missing, Unknown, Unapproved };
 
 /**
  * compares the .configs file of manifest m with the configurations
@@ -511,7 +635,9 @@ ConfigsState configsState(
     const Manifest& m,
     const EffectiveManifest& em,
     std::string* expectedText=nullptr,
-    Diagnostics* diag=nullptr );
+    Diagnostics* diag=nullptr,
+    const Oracle* oracle=nullptr,
+    const std::vector<LearnedConstraint>* learned=nullptr ); // instead of those of the existing file
 
 
 /**
@@ -558,7 +684,8 @@ void checkRepository(
     const ModuleInfo& mi,
     const boost::filesystem::path& treeRoot,
     bool checkConfigs,
-    Diagnostics& diag );
+    Diagnostics& diag,
+    double oracleTimeout = -1 ); // >=0: configs are checked with the input data oracle (0: no timeout)
 
 
 } // namespace featuremanifest

@@ -87,6 +87,24 @@ endforeach()
 string(APPEND _dirsfile_content "filtermodules ${_configuredmodules_str}\n")
 file(GENERATE OUTPUT ${_dirsfile} CONTENT "${_dirsfile_content}")
 
+# learning of constraints from the input data validation (synthetic oracles
+# over the factors of the add-on example "Dummy Analysis")
+add_executable(test_oracle test_oracle.cpp featuremanifest.cpp coveringarray.cpp)
+target_include_directories(test_oracle PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(test_oracle toolkit)
+foreach(_reg ${_registrations})
+    string(REPLACE "|" ";" _f "${_reg}")
+    list(GET _f 0 _module)
+    list(GET _f 1 _dir)
+    if (_module STREQUAL "dummies" AND EXISTS "${_dir}/DummyAnalysis.features")
+        add_test(NAME analysis_manifest_oracle COMMAND test_oracle "${_dir}")
+        set_tests_properties(analysis_manifest_oracle PROPERTIES
+            LABELS "analysis-manifest"
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "INSIGHT_FILTERMODULES=dummies")
+    endif()
+endforeach()
+
 # GUI: curation steps on a copy of the manifest of the add-on example
 # "Dummy Analysis" (offscreen), incl. writing .configs and running configurations
 if (TARGET toolkit_gui)

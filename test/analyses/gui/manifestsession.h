@@ -73,6 +73,10 @@ struct FeatureRow
 
 class ManifestSession
 {
+    bool validated_ = false;
+    std::vector<LearnedConstraint> validatedLearned_;
+    std::map<std::string, std::string> inputDataFailures_; // by assignment string
+
     ManifestContext& ctx_;
     boost::filesystem::path file_;
     std::string text_, savedText_;
@@ -116,8 +120,30 @@ public:
      * the analysis manifest (not abstract), which could be resolved
      */
     bool canGenerateConfigurations() const;
+    /**
+     * the configurations with the learned constraints of the last
+     * validation (validate) or of the .configs file
+     */
     ConfigurationSet generate(Diagnostics& d) const;
     ConfigsState configsState(std::string* expected=nullptr) const;
+
+    /**
+     * generation with the input data validation of the analysis as oracle:
+     * learns the rejected combinations; the result is used by generate,
+     * configsState (and thus written by "Write .configs")
+     */
+    ConfigurationSet validate(Diagnostics& d, const std::string& ofe, double timeoutSeconds);
+    bool isValidated() const { return validated_; }
+    /**
+     * approve the NEW learned constraints (in the validated set and in the .configs file)
+     */
+    int acceptConstraints(const std::set<std::string>& ids = {});
+    /**
+     * error of the input data computation of a configuration
+     * (last validation; empty: none or not validated)
+     */
+    std::string inputDataFailure(const Configuration& c) const;
+    std::vector<LearnedConstraint> learnedConstraints() const;
 
     /**
      * text after "isAnalysisFeatureManifest update" on the buffer

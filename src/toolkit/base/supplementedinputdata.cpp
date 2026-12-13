@@ -121,6 +121,150 @@ void supplementedInputDataBase::recordWarning(
 
 
 
+ConstraintViolation::ConstraintViolation(
+    const std::string& id,
+    const std::string& message,
+    const std::vector<std::string>& blame,
+    Kind kind )
+  : Exception("%s", ("["+id+"] "+message).c_str())
+{
+    InputDataIssue i{InputDataIssue::Error, id, message};
+    i.id=id;
+    i.blame=blame;
+    i.semantic= kind==Semantic;
+    violations_.push_back(i);
+}
+
+
+namespace {
+std::string violationsText(const InputDataIssueList& vs)
+{
+    if (vs.size()==1)
+        return "["+vs.front().id+"] "+vs.front().message;
+    std::string t="The input data violates the following constraints:";
+    for (const auto& v: vs)
+        t+="\n * ["+v.id+"] "+v.message;
+    return t;
+}
+}
+
+
+ConstraintViolation::ConstraintViolation(const InputDataIssueList& violations)
+  : Exception("%s", violationsText(violations).c_str()),
+    violations_(violations)
+{}
+
+
+const InputDataIssueList& ConstraintViolation::violations() const
+{
+    return violations_;
+}
+
+
+bool ConstraintViolation::violates(const std::string& id) const
+{
+    for (const auto& v: violations_)
+        if (v.id==id) return true;
+    return false;
+}
+
+
+bool inputValidationBypassed()
+{
+    const char* e=getenv("INSIGHT_SKIP_INPUT_VALIDATION");
+    return e && std::string(e)=="1";
+}
+
+
+
+
+bool supplementedInputDataBase::require(
+    bool ok,
+    const std::string& id,
+    const std::string& message,
+    const std::vector<std::string>& blame,
+    ConstraintViolation::Kind kind )
+{
+    if (!ok)
+    {
+        InputDataIssue i{InputDataIssue::Error, id, message};
+        i.id=id;
+        i.blame=blame;
+        i.semantic= kind==ConstraintViolation::Semantic;
+        boost::mutex::scoped_lock lck(warningsMutex_);
+        violations_.push_back(i);
+    }
+    return ok;
+}
+
+
+void supplementedInputDataBase::waive(const std::string& id)
+{
+    boost::mutex::scoped_lock lck(warningsMutex_);
+    waived_.insert(id);
+}
+
+
+namespace {
+
+/**
+ * the violations, if e is a ConstraintViolation
+ */
+const ConstraintViolation* asConstraintViolation(const std::exception_ptr& e)
+{
+    try
+    {
+        std::rethrow_exception(e);
+    }
+    catch (const ConstraintViolation& cv)
+    {
+        return &cv; // the exception object is kept alive by e
+    }
+    catch (...)
+    {}
+    return nullptr;
+}
+
+}
+
+
+InputDataIssueList supplementedInputDataBase::constraintViolations() const
+{
+    InputDataIssueList r;
+    std::set<std::string> waived;
+    {
+        boost::mutex::scoped_lock lck(warningsMutex_);
+        waived=waived_;
+        for (const auto& v: violations_)
+            if (!waived.count(v.id)) r.push_back(v);
+    }
+    for (const auto& e: rootErrors())
+    {
+        if (auto* cv=asConstraintViolation(e.second))
+        {
+            for (auto v: cv->violations())
+            {
+                if (waived.count(v.id)) continue;
+                v.source=e.first;
+                r.push_back(v);
+            }
+        }
+    }
+    return r;
+}
+
+
+void supplementedInputDataBase::throwIfConstraintsViolated(ActionProgressPtr progress)
+{
+    computeAll(progress);
+    auto vs=constraintViolations();
+    if (!vs.empty())
+        throw ConstraintViolation(vs);
+}
+
+
+
+
 InputDataIssueList supplementedInputDataBase::issues() const
 {
     InputDataIssueList r;
@@ -128,12 +272,25 @@ InputDataIssueList supplementedInputDataBase::issues() const
         boost::mutex::scoped_lock lck(warningsMutex_);
         for (const auto& w: warnings_)
             r.push_back({InputDataIssue::Warning, w.first, w.second});
+        for (const auto& v: violations_)
+            if (!waived_.count(v.id)) r.push_back(v);
     }
 
     auto errs=rootErrors();
     if (errs.empty()) errs=errors(); // root cause outside of this object
     for (const auto& e: errs)
-        r.push_back({InputDataIssue::Error, e.first, describeException(e.second)});
+    {
+        if (auto* cv=asConstraintViolation(e.second))
+        {
+            for (auto v: cv->violations())
+            {
+                v.source=e.first;
+                r.push_back(v);
+            }
+        }
+        else
+            r.push_back({InputDataIssue::Error, e.first, describeException(e.second)});
+    }
 
     return r;
 }

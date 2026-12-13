@@ -3,6 +3,7 @@
 
 
 #include <memory>
+#include <set>
 
 #include "base/parametersbase.h"
 #include "base/parametersetinput.h"
@@ -34,9 +35,70 @@ struct InputDataIssue
     Severity severity;
     std::string source; ///< e.g. the name of the supplemented quantity
     std::string message;
+
+    /**
+     * id of the violated constraint (see supplementedInputDataBase::require);
+     * empty for other issues
+     */
+    std::string id;
+
+    /**
+     * parameter paths, whose values cause the constraint violation
+     */
+    std::vector<std::string> blame;
+
+    /**
+     * a semantic constraint guards a combination, which could technically
+     * be set up, but makes no sense (e.g. physically). Technical constraints
+     * guard combinations, for which the setup would fail.
+     */
+    bool semantic = false;
 };
 
 typedef std::vector<InputDataIssue> InputDataIssueList;
+
+
+
+
+/**
+ * @brief The ConstraintViolation class
+ * input data, which violates one or more named constraints of an analysis.
+ * May be thrown inside deferred quantities (e.g. for constraints, which
+ * depend on the geometry). The constraint ids are used by the tests to
+ * identify the constraint.
+ */
+class ConstraintViolation
+    : public Exception
+{
+public:
+    enum Kind { Technical, Semantic };
+
+private:
+    InputDataIssueList violations_;
+
+public:
+    ConstraintViolation(
+        const std::string& id,
+        const std::string& message,
+        const std::vector<std::string>& blame = {},
+        Kind kind = Technical );
+
+    /**
+     * several violations at once
+     */
+    ConstraintViolation(const InputDataIssueList& violations);
+
+    const InputDataIssueList& violations() const;
+    bool violates(const std::string& id) const;
+};
+
+
+/**
+ * true, if the environment variable INSIGHT_SKIP_INPUT_VALIDATION is set to 1:
+ * analyses do not stop on violated constraints (recorded by require).
+ * Used by the tests to check, whether a constraint is really needed.
+ */
+bool inputValidationBypassed();
 
 
 
@@ -107,6 +169,8 @@ private:
 
   mutable boost::mutex warningsMutex_;
   std::vector<std::pair<std::string,std::string> > warnings_; ///< source, message
+  InputDataIssueList violations_; ///< recorded by require
+  std::set<std::string> waived_;
 
   void registerDeferred(SupplementedQuantityBasePtr q);
   void releaseDeferredProgress();
@@ -260,6 +324,56 @@ public:
    * Thread safe.
    */
   void recordWarning(const std::string& source, const std::string& message);
+
+  /**
+   * @brief require
+   * checks a named constraint of the input data. If ok is false,
+   * the violation is recorded as an error issue (does not throw,
+   * all violations are collected). An analysis does not start, if
+   * any constraint is violated.
+   * Thread safe.
+   * @param id
+   * stable identifier of the constraint, e.g. "mesh.blWithoutWallFunctions".
+   * Derived input data classes refer to it in waive().
+   * @param message
+   * explanation for the user
+   * @param blame
+   * parameter paths, whose values cause the violation
+   * (the test generator uses them to find the forbidden combination)
+   * @param kind
+   * Semantic: the combination could be set up technically, but makes no sense
+   * @return ok
+   */
+  bool require(
+      bool ok,
+      const std::string& id,
+      const std::string& message,
+      const std::vector<std::string>& blame = {},
+      ConstraintViolation::Kind kind = ConstraintViolation::Technical );
+
+  /**
+   * @brief waive
+   * lift a constraint (of a base class), i.e. ignore its violations.
+   * Effective, when the violations are queried, so it may be called
+   * after the base class constructor has checked the constraint.
+   */
+  void waive(const std::string& id);
+
+  /**
+   * @brief constraintViolations
+   * non-blocking.
+   * @return
+   * the violations recorded by require and the ConstraintViolation
+   * exceptions of failed deferred quantities, without the waived ones.
+   */
+  InputDataIssueList constraintViolations() const;
+
+  /**
+   * @brief throwIfConstraintsViolated
+   * computes all deferred quantities and throws a ConstraintViolation
+   * listing all violated constraints, if any.
+   */
+  void throwIfConstraintsViolated(ActionProgressPtr progress = nullptr);
 
   /**
    * @brief issues

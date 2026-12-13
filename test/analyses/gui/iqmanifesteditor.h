@@ -137,6 +137,11 @@ public:
     void removeLineOf(const std::string& path);
     void updateAsCommandLine();
     void removeAllMarkers();
+    /**
+     * adds an exclude rule for (a subset of) the assignments;
+     * interactive: the rule dialog is shown for the selection of the conditions
+     */
+    bool excludeCombination(const Assignments& a, const std::string& reason, bool interactive=true);
 
 Q_SIGNALS:
     void titleChanged();

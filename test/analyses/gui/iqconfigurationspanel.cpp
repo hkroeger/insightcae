@@ -1,3 +1,4 @@
+#include <iostream>
 #include "iqconfigurationspanel.h"
 
 #include "base/exception.h"
@@ -70,6 +71,9 @@ QColor stateColor(IQConfigurationsPanel::Job::State s)
     }
 }
 
+const QColor failedInputBackground(255, 215, 215);
+const QColor newConstraintBackground(255, 240, 180);
+
 } // anonymous namespace
 
 
@@ -101,10 +105,22 @@ IQConfigurationsPanel::IQConfigurationsPanel(ManifestSession* session, QWidget* 
     info_->setWordWrap(true);
     top->addWidget(info_, 1);
     generate_=new QPushButton(tr("Regenerate"));
+    generate_->setToolTip(tr("generate the configurations from the manifest"
+                             " (with the learned constraints of the last validation or of the .configs file)"));
+    validate_=new QPushButton(tr("Validate input data"));
+    validate_->setToolTip(tr("generate with the input data validation of the analysis (supplementedInputData):"
+                             " rejected combinations are learned as constraints,"
+                             " one negative configuration (vioNN) each"));
+    accept_=new QPushButton(tr("Accept constraints"));
+    accept_->setToolTip(tr("approve the NEW learned constraints after reviewing them"
+                           " (isAnalysisFeatureManifest accept-constraints)"));
+    accept_->setEnabled(false);
     write_=new QPushButton(tr("Write .configs"));
     write_->setToolTip(tr("save the manifest and write the generated configurations"
                           " (isAnalysisFeatureManifest configs --write)"));
     top->addWidget(generate_);
+    top->addWidget(validate_);
+    top->addWidget(accept_);
     top->addWidget(write_);
     l->addLayout(top);
 
@@ -188,6 +204,8 @@ IQConfigurationsPanel::IQConfigurationsPanel(ManifestSession* session, QWidget* 
 
     connect(ofe_, &QComboBox::currentTextChanged, this, &IQConfigurationsPanel::updateTestNames);
     connect(generate_, &QPushButton::clicked, this, &IQConfigurationsPanel::regenerate);
+    connect(validate_, &QPushButton::clicked, this, &IQConfigurationsPanel::validateInputData);
+    connect(accept_, &QPushButton::clicked, this, &IQConfigurationsPanel::acceptConstraints);
     connect(write_, &QPushButton::clicked, this, &IQConfigurationsPanel::writeConfigs);
     connect(run_, &QPushButton::clicked, this, [this]()
     {
@@ -281,6 +299,8 @@ void IQConfigurationsPanel::regenerate()
             case ConfigsState::Outdated: state=tr("<span style='color:#c00000'>%1 is not up to date</span>"); break;
             case ConfigsState::Missing: state=tr("<span style='color:#c00000'>%1 does not exist</span>"); break;
             case ConfigsState::Unknown: state=tr("%1: unknown state"); break;
+            case ConfigsState::Unapproved: state=tr("<span style='color:#c06000'>%1 is up to date,"
+                                                    " but has NEW learned constraints (review and accept them)</span>"); break;
             }
             info=tr("factors: %1, required tuples: %2, configurations: %3. ")
                      .arg(cs_.nFactors).arg(cs_.nRequiredTuples).arg(cs_.configurations.size())
@@ -289,6 +309,32 @@ void IQConfigurationsPanel::regenerate()
                 info+=tr("<br><span style='color:#c00000'>The manifest has errors: fix them before writing.</span>");
             for (const auto& w: cs_.warnings)
                 info+="<br>warning: "+qs(w).toHtmlEscaped();
+            if (!session_->effective()->oracle)
+                info+=tr("<br>input data validation: off (oracle off)");
+            else if (!session_->isValidated())
+                info+=tr("<br>input data validation: not run in this session"
+                         " (constraints from the .configs file)");
+            for (const auto& lc: cs_.learned)
+                info+="<br>"+QString(lc.approved ? tr("learned constraint ") : tr("<b>NEW</b> learned constraint "))
+                      +qs(lc.id+": "+lc.tupleString()).toHtmlEscaped()
+                      +" &mdash; "+qs(lc.message).toHtmlEscaped();
+            for (const auto& lc: cs_.dropped)
+                info+="<br>"+tr("dropped constraint (no longer violated) ")
+                      +qs(lc.id+": "+lc.tupleString()).toHtmlEscaped();
+            accept_->setEnabled(cs_.nNewConstraints()>0);
+            {
+                int nFailed=0;
+                for (const auto& c: cs_.configurations)
+                    if (!session_->inputDataFailure(c).empty()) ++nFailed;
+                if (nFailed || cs_.nNewConstraints())
+                    info+="<br><b>"+tr("To review:")+"</b> "
+                          +(nFailed ? tr("<span style='background:#ffd7d7'>&nbsp;%1 configuration(s) with failed"
+                                         " input data&nbsp;</span> (right click: declare as invalid combination,"
+                                         " or fix the analysis/base parameters) ").arg(nFailed) : QString())
+                          +(cs_.nNewConstraints() ? tr("<span style='background:#fff0b4'>&nbsp;%1 NEW learned"
+                                         " constraint(s)&nbsp;</span> (right click on the vio row:"
+                                         " confirm as invalid)").arg(cs_.nNewConstraints()) : QString());
+            }
 
             if (fs::exists(cf))
             {
@@ -350,7 +396,8 @@ void IQConfigurationsPanel::regenerate()
         const auto& c=cs_.configurations[r];
         table_->setItem(r, ColId, new QTableWidgetItem(qs(c.id)));
         table_->setItem(r, ColTest, new QTableWidgetItem(ctestName(c.id)));
-        table_->setItem(r, ColKind, new QTableWidgetItem(qs(c.kind)));
+        table_->setItem(r, ColKind, new QTableWidgetItem(
+            c.issue.empty() ? qs(c.kind) : qs(c.kind+" ["+c.issue+"]")));
         table_->setItem(r, ColLabel, new QTableWidgetItem(qs(c.label)));
         table_->setItem(r, ColResult, new QTableWidgetItem);
         table_->setItem(r, ColTime, new QTableWidgetItem);
@@ -366,6 +413,41 @@ void IQConfigurationsPanel::regenerate()
         auto* ai=new QTableWidgetItem(qs(c.assignmentString()));
         ai->setToolTip(qs(boost::replace_all_copy(c.assignmentString(), " ", "\n")));
         table_->setItem(r, ColAssignments, ai);
+
+        // results of the input data validation
+        auto failure=session_->inputDataFailure(c);
+        const auto* lc=learnedOf(c);
+        QColor bg;
+        QString tip;
+        if (!failure.empty())
+        {
+            bg=failedInputBackground;
+            auto first=qs(failure).section('\n', 0, 0);
+            table_->item(r, ColLabel)->setText(tr("input data failed: ")+first);
+            tip=tr("The input data of this configuration could not be computed"
+                   " (not a named constraint of the analysis):\n\n")+qs(failure)
+                +tr("\n\nRight click: declare the combination as invalid (exclude rule),"
+                    " or fix the analysis / the base parameters.");
+        }
+        else if (lc && !lc->approved)
+        {
+            bg=newConstraintBackground;
+            table_->item(r, ColKind)->setText(qs(c.kind+" ["+c.issue+"] NEW"));
+            tip=tr("learned constraint %1 (not yet approved):\n%2\n\nRight click: confirm as invalid.")
+                    .arg(qs(lc->id), qs(lc->message));
+        }
+        else if (lc)
+        {
+            tip=tr("learned constraint %1 (approved):\n%2").arg(qs(lc->id), qs(lc->message));
+        }
+        for (int col=0; col<NCols; ++col)
+        {
+            if (auto* it=table_->item(r, col))
+            {
+                if (bg.isValid()) it->setBackground(bg);
+                if (!tip.isEmpty() && col!=ColAssignments) it->setToolTip(tip);
+            }
+        }
         updateRow(r);
     }
     for (int k=0; k<int(removedOnDisk_.size()); ++k)
@@ -387,6 +469,121 @@ void IQConfigurationsPanel::regenerate()
     table_->resizeColumnsToContents();
     ofe_->setEnabled(cs_.openfoam);
     updateTestNames();
+}
+
+
+const Configuration* IQConfigurationsPanel::configuration(const std::string& id) const
+{
+    for (const auto& c: cs_.configurations)
+        if (c.id==id) return &c;
+    return nullptr;
+}
+
+
+const LearnedConstraint* IQConfigurationsPanel::learnedOf(const Configuration& c) const
+{
+    if (c.issue.empty()) return nullptr;
+    for (const auto& l: cs_.learned)
+        if (l.id==c.issue) return &l;
+    return nullptr;
+}
+
+
+void IQConfigurationsPanel::openParametersInWorkbench(const Configuration& c)
+{
+    try
+    {
+        if (!session_->effective())
+            throw insight::Exception("the manifest is not resolved");
+        auto params=configurationParameters(
+            *session_->effective(), c,
+            cs_.openfoam ? ofe_->currentText().toStdString() : std::string());
+        QDir dir(QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+                     .filePath("featuremanifest-parameters"));
+        dir.mkpath(".");
+        QString ist=dir.filePath(manifestStem()+"_"+qs(c.id)+".ist");
+        // relative file paths (e.g. geometry next to the base parameter set)
+        // have to be valid relative to the new location
+        params->resolveRelativePaths(fs::path(dir.absolutePath().toStdString()));
+        params->saveToFile(fs::path(ist.toStdString()));
+        QString wb=QDir(QCoreApplication::applicationDirPath()).filePath("workbench");
+        if (!QFileInfo(wb).isExecutable()) wb="workbench";
+        if (!QProcess::startDetached(wb, {ist}, dir.absolutePath()))
+            QMessageBox::warning(this, tr("Workbench"), tr("Could not start the workbench."));
+    }
+    catch (const std::exception& e)
+    {
+        QMessageBox::critical(this, tr("Open input parameters"), qs(e.what()));
+    }
+}
+
+
+void IQConfigurationsPanel::validateInputData()
+{
+    if (!session_->canGenerateConfigurations()) { regenerate(); return; }
+    try
+    {
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        Diagnostics d;
+        session_->validate(d, cs_.openfoam ? ofe_->currentText().toStdString() : std::string(), 60);
+        QApplication::restoreOverrideCursor();
+        regenerate();
+        QStringList errs;
+        for (const auto& i: d.items)
+            if (i.severity==Diagnostics::Item::Error) errs << qs(i.message);
+        if (!errs.isEmpty())
+        {
+            // full list: output pane and console
+            output_->setPlainText(tr("The input data validation reported %1 error(s):\n\n").arg(errs.size())
+                                  +errs.join("\n\n"));
+            for (const auto& e: errs)
+                std::cerr << "validation error: " << e.toStdString() << std::endl;
+
+            // compact, non-blocking summary (the messages can be long and many)
+            QStringList shortList;
+            for (int k=0; k<std::min<int>(5, errs.size()); ++k)
+            {
+                auto e=errs[k];
+                if (e.size()>300) e=e.left(300)+" ...";
+                shortList << e;
+            }
+            if (errs.size()>shortList.size())
+                shortList << tr("(%1 more)").arg(errs.size()-shortList.size());
+            auto* box=new QMessageBox(
+                QMessageBox::Warning, tr("Validate input data"),
+                tr("The input data validation reported %1 error(s). The complete list is"
+                   " shown in the output pane below the table.").arg(errs.size()),
+                QMessageBox::Ok, this );
+            box->setInformativeText(shortList.join("\n\n"));
+            box->setDetailedText(errs.join("\n\n"));
+            box->setAttribute(Qt::WA_DeleteOnClose);
+            box->open();
+        }
+    }
+    catch (const std::exception& e)
+    {
+        QApplication::restoreOverrideCursor();
+        QMessageBox::critical(this, tr("Validate input data"), qs(e.what()));
+    }
+}
+
+
+void IQConfigurationsPanel::acceptConstraints()
+{
+    QStringList l;
+    for (const auto& lc: cs_.learned)
+        if (!lc.approved)
+            l << qs(lc.id+": "+lc.tupleString()+"\n    "+lc.message);
+    if (l.isEmpty()) return;
+    if (QMessageBox::question(
+            this, tr("Accept constraints"),
+            tr("These combinations will no longer be tested as positive configurations."
+               " Accept them only, if the analysis rightly rejects them:\n\n")+l.join("\n"))
+        !=QMessageBox::Yes)
+        return;
+    session_->acceptConstraints();
+    regenerate();
+    Q_EMIT filesWritten();
 }
 
 
@@ -515,8 +712,8 @@ void IQConfigurationsPanel::updateRow(int r)
     if (r<0 || r>=int(cs_.configurations.size())) return;
     const auto& j=jobs_[cs_.configurations[r].id];
     auto* ri=table_->item(r, ColResult);
-    ri->setText(stateName(j.state));
-    ri->setForeground(stateColor(j.state));
+    ri->setText(j.note.isEmpty() ? stateName(j.state) : stateName(j.state)+" ("+j.note+")");
+    ri->setForeground(j.note.isEmpty() ? stateColor(j.state) : QColor(200, 110, 0));
     QFont f=ri->font();
     f.setBold(j.state==Job::Failed || j.state==Job::Passed);
     ri->setFont(f);
@@ -705,6 +902,10 @@ void IQConfigurationsPanel::finished(const std::string& id, int exitCode, QProce
     else if (exitCode==0) j.state=Job::Passed;
     else if (exitCode==77) j.state=Job::Skipped;
     else j.state=Job::Failed;
+    j.note.clear();
+    if (j.output.contains("VALIDATION GAP")) j.note=tr("validation gap");
+    else if (j.output.contains("UNCONFIRMED:")) j.note=tr("unconfirmed");
+    else if (j.output.contains("input data rejected [")) j.note=tr("input data rejected");
     j.proc=nullptr;
     updateRow(rowOf(id));
     if (currentId()==id) showOutput();
@@ -782,6 +983,43 @@ void IQConfigurationsPanel::contextMenu(const QPoint& pos)
     QString wd = j.workdir.isEmpty() ? workdirOf(id, ofe) : j.workdir;
 
     QMenu m;
+
+    // review of the input data validation
+    if (const auto* c=configuration(id))
+    {
+        const auto* lc=learnedOf(*c);
+        if (lc && !lc->approved)
+        {
+            std::string cid=lc->id;
+            m.addAction(tr("Confirm as invalid (accept constraint %1)").arg(qs(cid)), this, [this, cid]()
+            {
+                session_->acceptConstraints({cid});
+                regenerate();
+                Q_EMIT filesWritten();
+            })->setToolTip(tr("the analysis rightly rejects this combination"));
+        }
+        if (c->kind=="positive")
+        {
+            auto failure=session_->inputDataFailure(*c);
+            Configuration cc=*c;
+            QString reason = failure.empty() ? QString()
+                             : qs(failure).section('\n', 0, 0).left(120);
+            m.addAction(failure.empty() ? tr("Declare as invalid combination (exclude rule)...")
+                                        : tr("Declare as invalid combination (exclude rule) - input data failed..."),
+                        this, [this, cc, reason]()
+            {
+                Q_EMIT excludeRequested(cc.assignments, reason);
+            })->setToolTip(tr("add an exclude rule with (a subset of) the assignments of this"
+                              " configuration: it is no longer generated, a negative test checks the rejection"));
+        }
+        auto* ow=m.addAction(tr("Open input parameters in the workbench"), this, [this, cc=*c]()
+        {
+            openParametersInWorkbench(cc);
+        });
+        ow->setToolTip(tr("the parameter set of this configuration (base + assignments), without running it"));
+        m.addSeparator();
+    }
+
     m.addAction(tr("Run"), this, [this]()
     {
         auto ids=selectedIds();

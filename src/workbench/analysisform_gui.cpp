@@ -348,7 +348,17 @@ void AnalysisForm::updateIssueIndication()
                         QStyle::SP_MessageBoxCritical : QStyle::SP_MessageBoxWarning ),
                 QString::fromStdString(i.source+": "+i.message),
                 issueListWidget_ );
-            item->setToolTip(QString::fromStdString(i.message));
+            std::string tt=i.message;
+            if (!i.id.empty())
+            {
+                tt+="\n\nconstraint: "+i.id;
+                if (!i.blame.empty())
+                {
+                    tt+="\nconcerns:";
+                    for (const auto& b: i.blame) tt+="\n  "+b;
+                }
+            }
+            item->setToolTip(QString::fromStdString(tt));
         }
     }
 

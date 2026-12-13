@@ -194,6 +194,12 @@ private:
     std::shared_ptr<supplementedInputDataBase> sp_;
 
 protected:
+    /**
+     * stops on violated constraints (unless bypassed, see inputValidationBypassed)
+     * and on failed deferred quantities
+     */
+    static void checkInputData(supplementedInputDataBase& sid);
+
     void resetParameters(
         std::shared_ptr<supplementedInputDataBase> sid );
 

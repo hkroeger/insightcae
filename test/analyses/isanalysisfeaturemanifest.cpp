@@ -81,7 +81,7 @@ void usage(std::ostream& os)
 "                                  write a manifest skeleton\n"
 "  update <manifest> [--in-place]  add NEW lines for unclassified features,\n"
 "                                  mark STALE entries\n"
-"  check [--tree-root <dir>] [--no-configs]\n"
+"  check [--tree-root <dir>] [--no-configs] [--no-oracle] [--oracle-timeout <s>]\n"
 "                                  check all manifests of the registered directories\n"
 "  not-yet-covered <module|library> [--reason <text>] [--write | -o <file>]\n"
 "                                  add all analyses of a module (e.g. an add-on\n"
@@ -89,7 +89,13 @@ void usage(std::ostream& os)
 "                                  file (default reason: \"manifest pending\");\n"
 "                                  --write updates the file in the registered\n"
 "                                  directory of the module\n"
-"  configs <manifest> [--write]    generate the test configurations (<manifest>.configs)\n"
+"  configs <manifest> [--write] [--no-oracle] [--oracle-timeout <s>] [--ofe <name>]\n"
+"                                  generate the test configurations (<manifest>.configs);\n"
+"                                  the input data validation of the analysis rejects\n"
+"                                  invalid combinations, they are learned as constraints\n"
+"                                  (one negative configuration each)\n"
+"  accept-constraints <manifest> [<id>...]\n"
+"                                  approve the NEW learned constraints (all or the given ids)\n"
 "  ctest-rerun [<n> | <test name or regex>] [--list] [--build-dir <dir>]\n"
 "                                  run a ctest of the build tree (default: the first\n"
 "                                  failed test of the last ctest run) with its command\n"
@@ -394,7 +400,7 @@ int runConfiguration(
 
     auto params = (ref && !ref->base.empty())
                   ? loadBaseParameters(em.analysis, ref->base, em.alternatives)
-                  : em.baseParameters->cloneAs<ParameterSet>();
+                  : em.baseParameters->cloneAs<ParameterSet>(); // for the OpenFOAM environment
 
     if (em.isOpenFOAMAnalysis)
     {
@@ -432,18 +438,7 @@ int runConfiguration(
     }
 
     // parameters
-    std::set<std::string> assigned;
-    if (cfg->kind=="smoke" || cfg->kind=="eval")
-    {
-        // shorten the run (e.g. run/limitTimeSteps)
-        for (const auto& o: em.smokeOverrides)
-            analysisfeatures::applyFeatureValue(*params, o.first, o.second);
-    }
-    for (const auto& a: cfg->assignments)
-    {
-        analysisfeatures::applyFeatureValue(*params, a.first, a.second);
-        assigned.insert(a.first);
-    }
+    params=configurationParameters(em, *cfg, em.isOpenFOAMAnalysis ? ofe : std::string());
     bool evaluateExistingCase=false;
     if (cfg->kind=="eval" && params->hasPath("run/evaluateonly"))
     {
@@ -457,13 +452,55 @@ int runConfiguration(
         params->setBool("run/evaluateonly", true);
         evaluateExistingCase=true;
     }
-    if (em.isOpenFOAMAnalysis)
+
+    // input data validation (supplementedInputData constraints)
+    const bool learnedNegative = cfg->kind=="negative" && !cfg->issue.empty();
+    bool validated=false;
+    if (learnedNegative || (em.oracle && cfg->kind!="eval" && cfg->kind!="negative"))
     {
-        params->setString("run/OFEname", ofe);
-        if (params->hasPath("run/preprocessonly"))
-            params->setBool("run/preprocessonly", !fullRun);
-        if (!assigned.count("run/np") && params->getInt("run/np")<1)
-            params->setInt("run/np", 1);
+        std::cout << "checking the input data" << std::endl;
+        auto v=checkInputData(em, *cfg, em.isOpenFOAMAnalysis ? ofe : std::string(), 0);
+        if (v.result==OracleVerdict::Failed)
+        {
+            std::cout << "FAILED: input data computation failed:\n" << v.error << std::endl;
+            return 1;
+        }
+        if (learnedNegative)
+        {
+            if (v.result==OracleVerdict::Accepted)
+            {
+                std::cout << "FAILED: the input data was accepted, expected a violation of constraint "
+                          << cfg->issue << " (" << cfg->label << ")" << std::endl;
+                return 1;
+            }
+            if (!v.violates(cfg->issue))
+            {
+                std::cout << "FAILED: rejected with constraint " << v.id << " (" << v.message
+                          << "), expected " << cfg->issue << std::endl;
+                return 1;
+            }
+            std::cout << "rejected as expected: constraint " << cfg->issue
+                      << " (" << cfg->label << ")" << std::endl;
+            if (cfg->semanticIssue)
+            {
+                std::cout << "semantic constraint: no counter-check\nPASSED" << std::endl;
+                return 0;
+            }
+            // counter-check below: the setup without validation
+            setenv("INSIGHT_SKIP_INPUT_VALIDATION", "1", 1);
+        }
+        else if (v.result==OracleVerdict::Rejected)
+        {
+            std::cout << "FAILED: input data rejected [" << v.id << "]: " << v.message
+                      << "\n(the configurations are outdated? regenerate them)" << std::endl;
+            return 1;
+        }
+        else
+        {
+            validated=true;
+            if (v.timedOut)
+                std::cout << "note: the input data validation timed out" << std::endl;
+        }
     }
 
     if (workdir.empty())
@@ -481,6 +518,9 @@ int runConfiguration(
     else
         fs::create_directories(workdir);
 
+    // relative file paths (e.g. geometry next to the base parameter set)
+    // have to be valid relative to the work directory
+    params->resolveRelativePaths(workdir);
     params->saveToFile(workdir/"configuration.ist");
     std::cout << "work directory: " << workdir.string() << "\n"
               << "(reproduce with: analyze -w " << workdir.string() << " "
@@ -510,6 +550,28 @@ int runConfiguration(
         error = "(unknown exception)";
     }
 
+    if (learnedNegative)
+    {
+        unsetenv("INSIGHT_SKIP_INPUT_VALIDATION");
+        if (error.empty())
+        {
+            std::cout << "UNCONFIRMED: the setup accepts this combination without the input data"
+                         " validation (over-strict or semantic constraint?)" << std::endl;
+        }
+        else if (error.find("["+cfg->issue+"]")!=std::string::npos)
+        {
+            std::cout << "counter-check not possible: the constraint is checked in a deferred"
+                         " quantity of the input data" << std::endl;
+        }
+        else
+        {
+            std::cout << "confirmed by setup: without the validation, the setup fails:\n"
+                      << error << std::endl;
+        }
+        std::cout << "PASSED" << std::endl;
+        return 0;
+    }
+
     if (cfg->kind=="negative")
     {
         if (error.empty())
@@ -524,7 +586,11 @@ int runConfiguration(
 
     if (!error.empty())
     {
-        std::cout << "FAILED: the analysis stopped with an error:\n" << error << std::endl;
+        if (validated)
+            std::cout << "FAILED: VALIDATION GAP: the input data was accepted,"
+                         " but the analysis stopped with an error:\n" << error << std::endl;
+        else
+            std::cout << "FAILED: the analysis stopped with an error:\n" << error << std::endl;
         return 1;
     }
 
@@ -1038,14 +1104,17 @@ int dispatch(const std::vector<std::string>& argl, int argc, char* argv[])
         {
             fs::path treeRoot;
             bool checkConfigs=true;
+            double oracleTimeout=60;
             while (args.more())
             {
                 auto o=args.next("option");
                 if (o=="--tree-root") treeRoot=args.next("--tree-root");
                 else if (o=="--no-configs") checkConfigs=false;
+                else if (o=="--no-oracle") oracleTimeout=-1;
+                else if (o=="--oracle-timeout") oracleTimeout=std::stod(args.next("--oracle-timeout"));
                 else throw insight::Exception("unknown option %s", o.c_str());
             }
-            checkRepository(repo, mi, treeRoot, checkConfigs, diag);
+            checkRepository(repo, mi, treeRoot, checkConfigs, diag, oracleTimeout);
             bool ok=finish(diag, verbose);
             std::cerr << (ok ? "feature manifests OK" : "feature manifest check FAILED")
                       << " (" << repo.manifests.size() << " manifests, "
@@ -1103,10 +1172,16 @@ int dispatch(const std::vector<std::string>& argl, int argc, char* argv[])
         {
             fs::path file=args.next("manifest");
             bool write=false;
+            bool useOracle=true;
+            double oracleTimeout=60;
+            std::string ofe; // input data validation with this OpenFOAM environment
             while (args.more())
             {
                 auto o=args.next("option");
                 if (o=="--write") write=true;
+                else if (o=="--no-oracle") useOracle=false;
+                else if (o=="--oracle-timeout") oracleTimeout=std::stod(args.next("--oracle-timeout"));
+                else if (o=="--ofe") ofe=args.next("--ofe");
                 else throw insight::Exception("unknown option %s", o.c_str());
             }
             const auto& m=manifestOf(repo, file, diag);
@@ -1117,17 +1192,45 @@ int dispatch(const std::vector<std::string>& argl, int argc, char* argv[])
                 finish(diag, verbose);
                 return 1;
             }
-            auto cs=generateConfigurations(em, diag);
+            GenerationOptions opts;
+            opts.previous=previousLearnedConstraints(m);
+            auto oracle=inputDataOracle(em, em.isOpenFOAMAnalysis ? ofe : std::string(), oracleTimeout);
+            if (useOracle && em.oracle) opts.oracle=&oracle;
+            auto cs=generateConfigurations(em, diag, opts);
             auto text=cs.text(m.file);
+            for (const auto& l: cs.learned)
+                std::cerr << (l.approved ? "learned constraint: " : "learned constraint (NEW, needs approval): ")
+                          << l.id << ": " << l.tupleString() << " -- " << l.message << std::endl;
+            for (const auto& l: cs.dropped)
+                std::cerr << "dropped constraint (no longer violated): "
+                          << l.id << ": " << l.tupleString() << std::endl;
             if (write)
             {
                 std::ofstream(m.configsFile().string()) << text;
                 std::cerr << "wrote " << m.configsFile().string()
                           << " (" << cs.configurations.size() << " configurations)" << std::endl;
+                if (auto n=cs.nNewConstraints())
+                    std::cerr << n << " learned constraint(s) need approval: review them and run"
+                                 " \"isAnalysisFeatureManifest accept-constraints "
+                              << m.file.filename().string() << "\"" << std::endl;
             }
             else
                 std::cout << text;
             return finish(diag, verbose) ? 0 : 1;
+        }
+        else if (cmd=="accept-constraints")
+        {
+            fs::path file=args.next("manifest");
+            std::set<std::string> ids;
+            while (args.more()) ids.insert(args.next("constraint id"));
+            const auto& m=manifestOf(repo, file, diag);
+            auto cf=m.configsFile();
+            if (!fs::exists(cf))
+                throw insight::Exception("%s does not exist", cf.string().c_str());
+            int n=acceptConstraints(cf, ids);
+            std::cerr << "approved " << n << " learned constraint(s) in "
+                      << cf.string() << std::endl;
+            return 0;
         }
         else if (cmd=="run")
         {

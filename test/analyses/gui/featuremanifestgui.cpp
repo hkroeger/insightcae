@@ -183,9 +183,30 @@ int selftest(IQFeatureManifestWindow& w, const fs::path& manifest)
     for (const auto& cfg: cp->configurations().configurations)
         if (cfg.kind=="negative" && cfg.label==rule.label) neg=&cfg;
     check(neg!=nullptr, "negative configuration of the rule generated");
+
+    // input data validation: learned constraints (dummies: 3 by design)
+    {
+        Diagnostics d;
+        auto vcs=s.validate(d, "", 60);
+        check(d.errors.empty(), "input data validation without errors");
+        int nIssue=0;
+        for (const auto& c: vcs.configurations) if (!c.issue.empty()) ++nIssue;
+        check(!vcs.learned.empty() && nIssue==int(vcs.learned.size()),
+              "learned constraints with one negative configuration each ("
+              +std::to_string(vcs.learned.size())+")");
+        cp->regenerate();
+        check(cp->configurations().learned.size()==vcs.learned.size(),
+              "panel shows the validated constraints");
+    }
+
     check(ed->save(), "manifest saved");
     check(!s.isModified(), "no modification after saving");
     check(cp->writeConfigs(), ".configs written");
+    if (s.configsState()==ConfigsState::Unapproved)
+    {
+        check(s.acceptConstraints()>0, "NEW constraints accepted");
+        cp->writeConfigs();
+    }
     check(s.configsState()==ConfigsState::UpToDate, ".configs up to date");
     {
         Diagnostics d;
@@ -205,6 +226,40 @@ int selftest(IQFeatureManifestWindow& w, const fs::path& manifest)
         auto bad=cp->runAndWait(ids, 1200);
         check(bad.empty(), "runs passed: "+boost::join(ids, " ")
                            +(bad.empty() ? std::string() : " (failed: "+boost::join(bad, " ")+")"));
+    }
+
+    // 7. review workflow: input data failure -> declared as invalid combination
+    {
+        setenv("INSIGHT_DUMMY_INPUT_FAILURE", "1", 1);
+        Diagnostics d;
+        auto vcs=s.validate(d, "", 60);
+        cp->regenerate();
+        int nFailed=0;
+        for (const auto& c: cp->configurations().configurations)
+            if (!s.inputDataFailure(c).empty()) ++nFailed;
+        check(nFailed>0 && !vcs.inputDataFailures.empty(),
+              "input data failures marked ("+std::to_string(nFailed)+")");
+        auto nRules0=s.manifest()->rules.size();
+        check(ed->excludeCombination(
+                  {{"anotherArray", "#1"}, {"emitThreshold", "absoluteThreshold"}},
+                  "simulated failure", false),
+              "declared as invalid combination");
+        check(s.manifest()->rules.size()==nRules0+1, "exclude rule added for the failure");
+        Diagnostics d2;
+        auto vcs2=s.validate(d2, "", 60);
+        check(vcs2.inputDataFailures.empty(), "no input data failures after the exclusion");
+        bool neg=false;
+        for (const auto& c: vcs2.configurations)
+            if (c.kind=="negative" && c.label=="simulated failure") neg=true;
+        check(neg, "negative configuration of the declared combination");
+        unsetenv("INSIGHT_DUMMY_INPUT_FAILURE");
+
+        // single constraint approval
+        if (!vcs2.learned.empty())
+        {
+            auto id=vcs2.learned.front().id;
+            check(s.acceptConstraints({id})<=1, "single constraint approval");
+        }
     }
 
     if (failures==0)

@@ -4,6 +4,9 @@
 #include "base/analysis.h"
 #include "base/analysislibrary.h"
 #include "base/parameterset.h"
+#include "boost/thread.hpp"
+#include "base/progressdisplayer.h"
+#include "base/supplementedinputdata.h"
 #include "base/rapidxml.h"
 #include "base/filecontainer.h"
 #include "base/parameter.h"
@@ -358,6 +361,13 @@ Manifest parseManifestText(
         {
             if (!needArgs(1)) continue;
             m.seed=std::stoul(args[0]);
+        }
+        else if (d=="oracle")
+        {
+            if (!needArgs(1)) continue;
+            if (args[0]=="off") m.oracle=false;
+            else if (args[0]=="on") m.oracle=true;
+            else diag.error(loc, "oracle expects \"on\" or \"off\"");
         }
         else if (d=="requires")
         {
@@ -926,6 +936,7 @@ EffectiveManifest resolve(
     em.analysis=core->name;
     em.base=core->base;
     em.seed=core->seed;
+    em.oracle=core->oracle && m.oracle;
     em.modules.push_back(core->library);
     if (m.kind==Manifest::Fragment && m.library!=core->library)
         em.modules.push_back(m.library);
@@ -1427,9 +1438,55 @@ std::string ConfigurationSet::text(const fs::path& manifestFile) const
     os << "analysis " << quoteIfNeeded(analysis) << "\n"
        << "openfoam " << (openfoam ? "yes" : "no") << "\n"
        << "modules " << boost::join(modules, " ") << "\n";
+    for (const auto& l: learned)
+        os << l.str() << "\n";
+    for (const auto& l: dropped)
+        os << "# dropped (no longer violated): " << l.id << " " << l.tupleString() << "\n";
     for (const auto& c: configurations)
+    {
         os << c.str() << "\n";
+        if (!c.issue.empty())
+            os << "issue " << c.id << " " << quoteIfNeeded(c.issue)
+               << (c.semanticIssue ? " semantic" : " technical") << "\n";
+    }
     return os.str();
+}
+
+
+std::string LearnedConstraint::tupleString() const
+{
+    std::vector<std::string> a;
+    for (const auto& p: tuple)
+        a.push_back(quoteIfNeeded(p.first+"="+p.second));
+    return boost::join(a, " ");
+}
+
+
+std::string LearnedConstraint::str() const
+{
+    std::string s="learned "+quoteIfNeeded(id)
+        +(approved ? " approved" : " NEW")
+        +(semantic ? " semantic " : " technical ")
+        +quoteIfNeeded(message);
+    if (!tuple.empty()) s+=" "+tupleString();
+    return s;
+}
+
+
+size_t ConfigurationSet::nNewConstraints() const
+{
+    size_t n=0;
+    for (const auto& l: learned) if (!l.approved) ++n;
+    return n;
+}
+
+
+const LearnedConstraint* ConfigurationSet::learnedConstraint(
+    const std::string& id, const Assignments& tuple) const
+{
+    for (const auto& l: learned)
+        if (l.id==id && l.tuple==tuple) return &l;
+    return nullptr;
 }
 
 
@@ -1445,6 +1502,31 @@ ConfigurationSet ConfigurationSet::read(const fs::path& file)
         if (t[0]=="analysis" && t.size()>1) cs.analysis=t[1];
         else if (t[0]=="openfoam" && t.size()>1) cs.openfoam = t[1]=="yes";
         else if (t[0]=="modules") cs.modules.assign(t.begin()+1, t.end());
+        else if (t[0]=="learned" && t.size()>=5)
+        {
+            LearnedConstraint lc;
+            lc.id=t[1];
+            lc.approved= t[2]=="approved";
+            lc.semantic= t[3]=="semantic";
+            lc.message=t[4];
+            for (size_t i=5; i<t.size(); ++i)
+            {
+                auto p=t[i].find('=');
+                if (p==std::string::npos)
+                    throw insight::Exception("invalid assignment \"%s\" in %s", t[i].c_str(), file.string().c_str());
+                lc.tuple.push_back({t[i].substr(0,p), t[i].substr(p+1)});
+            }
+            cs.learned.push_back(lc);
+        }
+        else if (t[0]=="issue" && t.size()>=3)
+        {
+            for (auto& c: cs.configurations)
+                if (c.id==t[1])
+                {
+                    c.issue=t[2];
+                    c.semanticIssue= t.size()>3 && t[3]=="semantic";
+                }
+        }
         else if (t[0]=="config" && t.size()>=4)
         {
             Configuration c;
@@ -1465,9 +1547,20 @@ ConfigurationSet ConfigurationSet::read(const fs::path& file)
 }
 
 
-ConfigurationSet generateConfigurations(
+namespace {
+
+/**
+ * configurations for the given learned constraints (excluded from the
+ * positive configurations, one negative configuration each).
+ * closed[k]: assignments of the negative configuration of learned[k]
+ * (empty, if the constraint can not be expressed by the factors)
+ */
+ConfigurationSet generateCore(
     const EffectiveManifest& em,
-    Diagnostics& diag )
+    Diagnostics& diag,
+    const std::vector<LearnedConstraint>& learned,
+    std::vector<Assignments>* closed,
+    std::vector<coveringarray::Factor>* factorsOut = nullptr )
 {
     ConfigurationSet cs;
     cs.analysis=em.analysis;
@@ -1587,6 +1680,43 @@ ConfigurationSet generateConfigurations(
         }
     }
 
+    // learned constraints (input data validation of the analysis)
+    std::vector<int> learnedValid(learned.size(), 0);
+    std::vector<coveringarray::Tuple> learnedTuples(learned.size());
+    for (size_t k=0; k<learned.size(); ++k)
+    {
+        const auto& l=learned[k];
+        coveringarray::Exclusion x;
+        coveringarray::Tuple t;
+        bool ok=!l.tuple.empty();
+        for (const auto& a: l.tuple)
+        {
+            auto fi=factorIndex.find(a.first);
+            if (fi==factorIndex.end()) { ok=false; break; }
+            const auto& vals=factors[fi->second].values;
+            std::vector<std::string> alts;
+            boost::split(alts, a.second, boost::is_any_of("|"));
+            std::set<int> vs;
+            for (const auto& v: alts)
+            {
+                auto vi=std::find(vals.begin(), vals.end(), v);
+                if (vi!=vals.end()) vs.insert(int(vi-vals.begin()));
+            }
+            if (vs.empty()) { ok=false; break; }
+            x.conditions.push_back({fi->second, vs});
+            t[fi->second]=*vs.begin();
+        }
+        if (!ok)
+        {
+            cs.warnings.push_back("learned constraint "+l.id+" ("+l.tupleString()
+                                  +") refers to values, which are not varied");
+            continue;
+        }
+        exclusions.push_back(x);
+        learnedValid[k]=1;
+        learnedTuples[k]=t;
+    }
+
     // fragments: only the tuples with a value added by the fragment
     // (all other pairs are covered by the configurations of the analysis)
     // and the higher-order combinations of the fragment's interact rules
@@ -1665,6 +1795,29 @@ ConfigurationSet generateConfigurations(
         cfg.kind="negative";
         cfg.label=r.label;
         cfg.assignments=assignmentsOf(t);
+        cs.configurations.push_back(cfg);
+    }
+
+    if (closed) closed->assign(learned.size(), Assignments());
+    n=0;
+    for (size_t k=0; k<learned.size(); ++k)
+    {
+        if (!learnedValid[k]) continue;
+        auto t=learnedTuples[k];
+        if (!coveringarray::closeActivation(factors, t))
+        {
+            cs.warnings.push_back("learned constraint "+learned[k].id+" ("+learned[k].tupleString()
+                                  +") can never be active");
+            continue;
+        }
+        Configuration cfg;
+        cfg.id=str(boost::format("vio%02d")%(++n));
+        cfg.kind="negative";
+        cfg.label=learned[k].message;
+        cfg.issue=learned[k].id;
+        cfg.semanticIssue=learned[k].semantic;
+        cfg.assignments=assignmentsOf(t);
+        if (closed) (*closed)[k]=cfg.assignments;
         cs.configurations.push_back(cfg);
     }
 
@@ -1926,7 +2079,495 @@ ConfigurationSet generateConfigurations(
     for (const auto& w: cs.warnings)
         diag.warning(SourceLocation{em.manifest->file, 0}, w);
 
+    if (factorsOut) *factorsOut=factors;
     return cs;
+}
+
+
+std::string assignmentKey(const Assignments& a)
+{
+    std::string k;
+    for (const auto& p: a) k+=p.first+"="+p.second+"\n";
+    return k;
+}
+
+
+bool related(const std::string& path, const std::string& blamed)
+{
+    return path==blamed
+           || boost::starts_with(blamed, path+"/")
+           || boost::starts_with(path, blamed+"/");
+}
+
+
+/**
+ * a contains the (learned) tuple, whose values may be alternatives "v1|v2"
+ */
+bool contains(const Assignments& a, const Assignments& tuple)
+{
+    for (const auto& p: tuple)
+    {
+        std::vector<std::string> alts;
+        boost::split(alts, p.second, boost::is_any_of("|"));
+        bool found=false;
+        for (const auto& x: a)
+            if (x.first==p.first && std::find(alts.begin(), alts.end(), x.second)!=alts.end())
+                found=true;
+        if (!found) return false;
+    }
+    return true;
+}
+
+
+/**
+ * smallest sub-combination of a rejected configuration, which is still
+ * rejected with the same constraint id (starting with the blamed paths)
+ */
+Assignments deriveTuple(
+    const Assignments& cfg,
+    const OracleVerdict& v,
+    const Oracle& oracle )
+{
+    auto sameRejection=[&](const Assignments& a)
+    {
+        auto w=oracle(a);
+        return w.violates(v.id);
+    };
+
+    Assignments start=cfg;
+    if (!v.blame.empty())
+    {
+        Assignments k;
+        for (const auto& a: cfg)
+            for (const auto& b: v.blame)
+                if (related(a.first, b)) { k.push_back(a); break; }
+        if (k.size()<cfg.size() && sameRejection(k))
+            start=k;
+    }
+
+    // shrink: drop assignments (last first) as long as the rejection persists
+    Assignments t=start;
+    for (int i=int(t.size())-1; i>=0; --i)
+    {
+        Assignments u=t;
+        u.erase(u.begin()+i);
+        if (sameRejection(u)) t=u;
+    }
+    return t;
+}
+
+
+/**
+ * The tuple from deriveTuple is minimal relative to the base parameters:
+ * a factor, whose base value contributes to the violation, is missing.
+ * For each other factor: if one of its values lifts the violation,
+ * the factor is added with the values, which keep it.
+ */
+Assignments generalizeTuple(
+    Assignments t,
+    const std::string& id,
+    const std::vector<coveringarray::Factor>& factors,
+    const Oracle& oracle )
+{
+    auto sameRejection=[&](const Assignments& a)
+    {
+        auto w=oracle(a);
+        return w.violates(id);
+    };
+    Assignments added;
+    for (const auto& f: factors)
+    {
+        bool inTuple=false;
+        for (const auto& a: t) if (a.first==f.name) inTuple=true;
+        if (inTuple || f.values.size()<2) continue;
+        std::vector<std::string> keep;
+        for (const auto& v: f.values)
+        {
+            auto u=t;
+            u.push_back({f.name, v});
+            if (sameRejection(u)) keep.push_back(v);
+        }
+        if (!keep.empty() && keep.size()<f.values.size())
+            added.push_back({f.name, boost::join(keep, "|")});
+    }
+    t.insert(t.end(), added.begin(), added.end());
+    std::sort(t.begin(), t.end());
+    return t;
+}
+
+} // anonymous namespace
+
+
+
+
+ConfigurationSet generateConfigurations(
+    const EffectiveManifest& em,
+    Diagnostics& diag,
+    const GenerationOptions& opts )
+{
+    if (!opts.oracle)
+    {
+        auto cs=generateCore(em, diag, opts.previous, nullptr);
+        cs.learned=opts.previous;
+        return cs;
+    }
+    const auto& oracle=*opts.oracle;
+    SourceLocation loc{em.manifest->file, 0};
+
+    auto isApproved=[&](const LearnedConstraint& l)
+    {
+        for (const auto& p: opts.previous)
+            if (p.sameAs(l)) return p.approved;
+        return false;
+    };
+
+    std::vector<LearnedConstraint> learned=opts.previous;
+    std::vector<bool> verified(learned.size(), false);
+    std::vector<LearnedConstraint> dropped;
+
+    for (int round=0; round<opts.maxRounds; ++round)
+    {
+        Diagnostics dr;
+        std::vector<Assignments> closed;
+        std::vector<coveringarray::Factor> factors;
+        auto cs=generateCore(em, dr, learned, &closed, &factors);
+
+        // 1. the learned constraints must (still) be violated by their negative configuration
+        bool changed=false;
+        std::vector<LearnedConstraint> keep;
+        std::vector<bool> keepVerified;
+        for (size_t k=0; k<learned.size(); ++k)
+        {
+            if (!verified[k])
+            {
+                OracleVerdict v;
+                if (!closed[k].empty()) v=oracle(closed[k]);
+                if (closed[k].empty() || !v.violates(learned[k].id))
+                {
+                    dropped.push_back(learned[k]);
+                    changed=true;
+                    continue;
+                }
+                if (v.id==learned[k].id)
+                {
+                    learned[k].message=v.message;
+                    learned[k].semantic=v.semantic;
+                }
+            }
+            keep.push_back(learned[k]);
+            keepVerified.push_back(true);
+        }
+        learned=keep;
+        verified=keepVerified;
+        if (changed) continue;
+
+        // 2. positive configurations: learn the rejected combinations
+        std::vector<std::string> failures, rejectedOthers;
+        std::map<std::string, std::string> failureByAssignments;
+        std::vector<LearnedConstraint> added;
+        bool baseInvalid=false;
+        for (const auto& c: cs.configurations)
+        {
+            if (c.kind=="negative" || c.kind=="eval") continue;
+            auto v=oracle(c.assignments);
+            if (v.result==OracleVerdict::Failed)
+            {
+                failures.push_back(c.id+" ("+c.assignmentString()+"): "+v.error);
+                failureByAssignments[c.assignmentString()]=v.error;
+            }
+            else if (v.result==OracleVerdict::Rejected)
+            {
+                if (c.kind!="positive")
+                {
+                    rejectedOthers.push_back(c.kind+" configuration "+c.id+" ("+c.assignmentString()
+                                             +") violates constraint "+v.id+": "+v.message);
+                    continue;
+                }
+                bool explained=false;
+                for (const auto& a: added)
+                    if (a.id==v.id && contains(c.assignments, a.tuple)) explained=true;
+                if (explained) continue;
+
+                LearnedConstraint l;
+                l.id=v.id;
+                l.message=v.message;
+                l.semantic=v.semantic;
+                l.tuple=deriveTuple(c.assignments, v, oracle);
+                if (l.tuple.empty())
+                {
+                    diag.error(loc, "the base parameter set violates constraint "+v.id+": "+v.message);
+                    baseInvalid=true;
+                    break;
+                }
+                l.tuple=generalizeTuple(l.tuple, v.id, factors, oracle);
+                bool known=false;
+                for (const auto& o: learned) if (o.sameAs(l)) known=true;
+                for (const auto& o: added) if (o.sameAs(l)) known=true;
+                if (known)
+                {
+                    diag.error(loc, "configuration "+c.id+" is rejected by constraint "+v.id
+                               +", although the learned combination is excluded");
+                    continue;
+                }
+                l.approved=isApproved(l);
+                added.push_back(l);
+            }
+        }
+
+        if (!added.empty() && !baseInvalid)
+        {
+            for (const auto& a: added)
+            {
+                learned.push_back(a);
+                verified.push_back(true); // derived by the oracle
+            }
+            continue;
+        }
+
+        // final round
+        cs=generateCore(em, diag, learned, nullptr);
+        cs.learned=learned;
+        cs.dropped=dropped;
+        cs.inputDataFailures=failureByAssignments;
+        for (const auto& d: dropped)
+            diag.warning(loc, "learned constraint "+d.id+" ("+d.tupleString()
+                              +") is no longer violated and was dropped");
+        for (const auto& f: failures)
+            diag.error(loc, "input data computation failed for configuration "+f);
+        for (const auto& r: rejectedOthers)
+            diag.error(loc, r);
+        return cs;
+    }
+
+    diag.error(loc, "the learning of constraints did not converge in "
+                    +std::to_string(opts.maxRounds)+" rounds");
+    auto cs=generateCore(em, diag, learned, nullptr);
+    cs.learned=learned;
+    cs.dropped=dropped;
+    return cs;
+}
+
+
+
+
+std::unique_ptr<ParameterSet> configurationParameters(
+    const EffectiveManifest& em,
+    const Configuration& cfg,
+    const std::string& ofe )
+{
+    const Reference* ref=nullptr;
+    if (cfg.kind=="reference")
+    {
+        ref=em.reference(cfg.label);
+        if (!ref)
+            throw insight::Exception("reference \"%s\" is not defined in the manifest", cfg.label.c_str());
+    }
+
+    auto params = (ref && !ref->base.empty())
+                  ? loadBaseParameters(em.analysis, ref->base, em.alternatives)
+                  : em.baseParameters->cloneAs<ParameterSet>();
+
+    std::set<std::string> assigned;
+    if (cfg.kind=="smoke" || cfg.kind=="eval")
+    {
+        // shorten the run (e.g. run/limitTimeSteps)
+        for (const auto& o: em.smokeOverrides)
+            analysisfeatures::applyFeatureValue(*params, o.first, o.second);
+    }
+    for (const auto& a: cfg.assignments)
+    {
+        analysisfeatures::applyFeatureValue(*params, a.first, a.second);
+        assigned.insert(a.first);
+    }
+    if (em.isOpenFOAMAnalysis)
+    {
+        if (!ofe.empty())
+            params->setString("run/OFEname", ofe);
+        if (params->hasPath("run/preprocessonly"))
+            params->setBool("run/preprocessonly", !cfg.isFullRun());
+        if (!assigned.count("run/np") && params->hasPath("run/np") && params->getInt("run/np")<1)
+            params->setInt("run/np", 1);
+    }
+    return params;
+}
+
+
+
+
+namespace {
+
+class SilentProgressDisplayer : public ProgressDisplayer
+{
+public:
+    void setActionProgressValue(const std::string&, double) override {}
+    void setMessageText(const std::string&, const std::string&) override {}
+    void finishActionProgress(const std::string&) override {}
+    void reset() override {}
+    void update(const ProgressState&) override {}
+    void logMessage(const std::string&) override {}
+};
+
+
+void firstViolation(const InputDataIssueList& vs, OracleVerdict& v)
+{
+    const InputDataIssue* first=nullptr;
+    for (const auto& i: vs)
+    {
+        if (!first || i.id<first->id) first=&i;
+        v.violated.insert(i.id);
+    }
+    if (first)
+    {
+        v.result=OracleVerdict::Rejected;
+        v.id=first->id;
+        v.message=first->message;
+        v.blame=first->blame;
+        v.semantic=first->semantic;
+    }
+}
+
+}
+
+
+OracleVerdict checkInputData(
+    const EffectiveManifest& em,
+    const Configuration& cfg,
+    const std::string& ofe,
+    double timeoutSeconds )
+{
+    OracleVerdict v;
+
+    std::unique_ptr<ParameterSet> params;
+    try
+    {
+        params=configurationParameters(em, cfg, ofe);
+    }
+    catch (const std::exception& e)
+    {
+        v.result=OracleVerdict::Failed;
+        v.error=std::string("the assignments could not be applied: ")+e.what();
+        return v;
+    }
+
+    auto dir=fs::temp_directory_path()/fs::unique_path("isafm-oracle-%%%%%%%%");
+    fs::create_directories(dir);
+
+    // declaration order: the progress objects have to outlive the input data
+    SilentProgressDisplayer pd;
+    auto ap=pd.forkNewAction(1, "input data");
+    std::shared_ptr<supplementedInputDataBase> sid;
+    try
+    {
+        sid = Analysis::supplementedInputDatas()(
+            em.analysis, ParameterSetInput(*params), dir, *ap );
+    }
+    catch (const ConstraintViolation& cv)
+    {
+        firstViolation(cv.violations(), v);
+    }
+    catch (const std::exception& e)
+    {
+        v.result=OracleVerdict::Failed;
+        v.error=e.what();
+    }
+    catch (...)
+    {
+        v.result=OracleVerdict::Failed;
+        v.error="(unknown exception)";
+    }
+
+    if (sid)
+    {
+        boost::thread t([&sid]() { sid->computeAll(); });
+        if (timeoutSeconds>0
+            && !t.try_join_for(boost::chrono::milliseconds(int64_t(timeoutSeconds*1000.))))
+        {
+            sid->cancelDeferredComputations();
+            t.join();
+            v.timedOut=true;
+        }
+        else if (timeoutSeconds<=0)
+            t.join();
+
+        firstViolation(sid->constraintViolations(), v);
+        if (v.result==OracleVerdict::Accepted && !v.timedOut)
+        {
+            for (const auto& e: sid->rootErrors())
+            {
+                v.result=OracleVerdict::Failed;
+                if (!v.error.empty()) v.error+="; ";
+                v.error+=e.first+": "+describeException(e.second);
+            }
+        }
+        sid.reset();
+    }
+
+    boost::system::error_code ec;
+    fs::remove_all(dir, ec);
+    return v;
+}
+
+
+Oracle inputDataOracle(
+    const EffectiveManifest& em,
+    const std::string& ofe,
+    double timeoutSeconds )
+{
+    auto cache=std::make_shared<std::map<std::string, OracleVerdict> >();
+    const EffectiveManifest* emp=&em;
+    return [emp, ofe, timeoutSeconds, cache](const Assignments& a)
+    {
+        auto k=assignmentKey(a);
+        auto i=cache->find(k);
+        if (i!=cache->end()) return i->second;
+        Configuration c;
+        c.kind="positive";
+        c.assignments=a;
+        auto v=checkInputData(*emp, c, ofe, timeoutSeconds);
+        (*cache)[k]=v;
+        return v;
+    };
+}
+
+
+int acceptConstraints(const fs::path& configsFile, const std::set<std::string>& ids)
+{
+    std::istringstream is(readFile(configsFile));
+    std::ostringstream os;
+    std::string l;
+    int n=0;
+    while (std::getline(is, l))
+    {
+        auto t=tokenize(l);
+        if (t.size()>=3 && t[0]=="learned" && t[2]=="NEW" && (ids.empty() || ids.count(t[1])))
+        {
+            auto p=l.find(" NEW ");
+            if (p!=std::string::npos)
+            {
+                l.replace(p, 5, " approved ");
+                ++n;
+            }
+        }
+        os << l << "\n";
+    }
+    std::ofstream f(configsFile.string());
+    f << os.str();
+    return n;
+}
+
+
+std::vector<LearnedConstraint> previousLearnedConstraints(const Manifest& m)
+{
+    auto cf=m.configsFile();
+    if (!fs::exists(cf)) return {};
+    try
+    {
+        return ConfigurationSet::read(cf).learned;
+    }
+    catch (...)
+    {
+        return {};
+    }
 }
 
 
@@ -2138,7 +2779,7 @@ ManifestText::Section ManifestText::sectionOf(const std::string& d)
     static const std::map<std::string, Section> s = {
         {"analysis", Header}, {"abstract", Header}, {"extend", Header},
         {"library", Header}, {"inherits", Header}, {"base", Header},
-        {"alternatives", Header}, {"requires", Header}, {"seed", Header},
+        {"alternatives", Header}, {"requires", Header}, {"seed", Header}, {"oracle", Header},
         {"feature", Classification}, {"value", Classification}, {"ignore", Classification},
         {"exclude", Rules}, {"interact", Rules}, {"regression", Rules},
         {"check", Runs}, {"smoke", Runs},
@@ -2494,16 +3135,22 @@ ConfigsState configsState(
     const Manifest& m,
     const EffectiveManifest& em,
     std::string* expectedText,
-    Diagnostics* diag )
+    Diagnostics* diag,
+    const Oracle* oracle,
+    const std::vector<LearnedConstraint>* learned )
 {
     if (!em.baseParameters) return ConfigsState::Unknown;
     Diagnostics dc;
-    auto cs=generateConfigurations(em, diag ? *diag : dc);
+    GenerationOptions opts;
+    opts.previous= learned ? *learned : previousLearnedConstraints(m);
+    if (em.oracle) opts.oracle=oracle;
+    auto cs=generateConfigurations(em, diag ? *diag : dc, opts);
     auto expected=cs.text(m.file);
     if (expectedText) *expectedText=expected;
     auto cf=m.configsFile();
     if (!fs::exists(cf)) return ConfigsState::Missing;
-    return readFile(cf)==expected ? ConfigsState::UpToDate : ConfigsState::Outdated;
+    if (readFile(cf)!=expected) return ConfigsState::Outdated;
+    return cs.nNewConstraints()>0 ? ConfigsState::Unapproved : ConfigsState::UpToDate;
 }
 
 
@@ -2519,6 +3166,11 @@ void reportConfigsState(const Manifest& m, ConfigsState st, Diagnostics& d)
     else if (st==ConfigsState::Outdated)
         d.error(loc, "configuration file "+cf.filename().string()+" is not up to date"
                      " (isAnalysisFeatureManifest configs --write "+m.file.filename().string()+")");
+    else if (st==ConfigsState::Unapproved)
+        d.error(loc, "configuration file "+cf.filename().string()+" contains learned constraints,"
+                     " which are not yet approved"
+                     " (review them and run isAnalysisFeatureManifest accept-constraints "
+                     +m.file.filename().string()+")");
 }
 
 } // anonymous namespace
@@ -2529,7 +3181,8 @@ void checkRepository(
     const ModuleInfo& mi,
     const fs::path& treeRoot,
     bool checkConfigs,
-    Diagnostics& diag )
+    Diagnostics& diag,
+    double oracleTimeout )
 {
     std::set<std::string> registeredModules;
     for (const auto& r: repo.registrations) registeredModules.insert(r.module);
@@ -2609,7 +3262,9 @@ void checkRepository(
             if (checkConfigs && em.baseParameters && d.errors.empty())
             {
                 Diagnostics dc;
-                reportConfigsState(m, configsState(m, em, nullptr, &dc), d);
+                auto o=inputDataOracle(em, "", oracleTimeout);
+                reportConfigsState(m, configsState(m, em, nullptr, &dc,
+                                                   oracleTimeout>=0 ? &o : nullptr), d);
                 d.append(dc);
             }
             diag.append(d);
@@ -2653,7 +3308,9 @@ void checkRepository(
             if (checkConfigs && em.baseParameters && d.errors.empty() && dcore.errors.empty())
             {
                 Diagnostics dc;
-                reportConfigsState(m, configsState(m, em, nullptr, &dc), d);
+                auto o=inputDataOracle(em, "", oracleTimeout);
+                reportConfigsState(m, configsState(m, em, nullptr, &dc,
+                                                   oracleTimeout>=0 ? &o : nullptr), d);
             }
             diag.append(d);
         }

@@ -274,18 +274,75 @@ bool ManifestSession::canGenerateConfigurations() const
 }
 
 
+std::vector<LearnedConstraint> ManifestSession::learnedConstraints() const
+{
+    if (validated_) return validatedLearned_;
+    if (!manifest_) return {};
+    return previousLearnedConstraints(*manifest_);
+}
+
+
 ConfigurationSet ManifestSession::generate(Diagnostics& d) const
 {
     if (!canGenerateConfigurations())
         throw insight::Exception("the manifest could not be resolved");
-    return generateConfigurations(*em_, d);
+    GenerationOptions opts;
+    opts.previous=learnedConstraints();
+    return generateConfigurations(*em_, d, opts);
 }
 
 
 ConfigsState ManifestSession::configsState(std::string* expected) const
 {
     if (!canGenerateConfigurations()) return ConfigsState::Unknown;
-    return featuremanifest::configsState(*manifest_, *em_, expected);
+    auto l=learnedConstraints();
+    return featuremanifest::configsState(*manifest_, *em_, expected, nullptr, nullptr, &l);
+}
+
+
+ConfigurationSet ManifestSession::validate(Diagnostics& d, const std::string& ofe, double timeoutSeconds)
+{
+    if (!canGenerateConfigurations())
+        throw insight::Exception("the manifest could not be resolved");
+    if (!em_->oracle)
+        throw insight::Exception("the input data validation is switched off in the manifest (oracle off)");
+    auto oracle=inputDataOracle(*em_, ofe, timeoutSeconds);
+    GenerationOptions opts;
+    opts.previous=learnedConstraints();
+    opts.oracle=&oracle;
+    auto cs=generateConfigurations(*em_, d, opts);
+    validatedLearned_=cs.learned;
+    inputDataFailures_=cs.inputDataFailures;
+    validated_=true;
+    return cs;
+}
+
+
+int ManifestSession::acceptConstraints(const std::set<std::string>& ids)
+{
+    int n=0;
+    if (validated_)
+    {
+        for (auto& l: validatedLearned_)
+            if (!l.approved && (ids.empty() || ids.count(l.id))) { l.approved=true; ++n; }
+    }
+    if (manifest_)
+    {
+        auto cf=manifest_->configsFile();
+        if (fs::exists(cf))
+        {
+            int nf=featuremanifest::acceptConstraints(cf, ids);
+            if (!validated_) n=nf;
+        }
+    }
+    return n;
+}
+
+
+std::string ManifestSession::inputDataFailure(const Configuration& c) const
+{
+    auto i=inputDataFailures_.find(c.assignmentString());
+    return i==inputDataFailures_.end() ? std::string() : i->second;
 }
 
 

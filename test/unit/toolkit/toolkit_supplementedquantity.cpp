@@ -6,6 +6,8 @@
 #include <iostream>
 #include <atomic>
 #include <mutex>
+#include <set>
+#include <cstdlib>
 
 using namespace std;
 using namespace insight;
@@ -159,6 +161,34 @@ struct RecordingDisplayer
         for (const auto& c: created)
             if (!finished.count(c)) return false;
         return true;
+    }
+};
+
+
+/**
+ * named constraints: require (with blame), a ConstraintViolation in a
+ * deferred quantity, waived constraint of a "base class"
+ */
+struct ConstraintSID
+    : public supplementedInputDataBase
+{
+    Supplemented<double> geom_, dep_, free_;
+
+    ConstraintSID(bool violateA, bool violateDeferred, bool waiveB)
+        : supplementedInputDataBase(boost::filesystem::path("."))
+    {
+        require(!violateA, "test.a", "a is violated", {"x/y", "z"});
+        require(false, "test.b", "b is always violated (waived in the derived class)");
+        require(true, "test.c", "never violated");
+        geom_ = deferred("geometry", [violateDeferred]()
+        {
+            if (violateDeferred)
+                throw ConstraintViolation("test.geom", "geometry too small", {"geometry/L"});
+            return 1.;
+        });
+        dep_ = deferred("dependent", [this]() { return geom_+1.; });
+        free_ = deferred("independent", []() { return 2.; });
+        if (waiveB) waive("test.b");
     }
 };
 
@@ -550,6 +580,73 @@ int main()
                     "expression with a parameter-like operand has to stay lazy" );
                 insight::assertion(fabs(t-6.)<1e-12, "unexpected value %g", double(t));
                 insight::assertion(fabs(t2-3.)<1e-12, "unexpected value %g", double(t2));
+            }
+
+            // named constraints
+            {
+                cout<<"== constraints"<<endl;
+                auto ids=[](const InputDataIssueList& l)
+                {
+                    std::set<std::string> r;
+                    for (const auto& i: l) r.insert(i.id);
+                    return r;
+                };
+                {
+                    ConstraintSID sid(true, true, false);
+                    sid.computeAll();
+                    auto v=sid.constraintViolations();
+                    insight::assertion(
+                        ids(v)==std::set<std::string>({"test.a", "test.b", "test.geom"}),
+                        "unexpected violations (%d)", int(v.size()) );
+                    for (const auto& i: v)
+                    {
+                        if (i.id=="test.a")
+                            insight::assertion(
+                                i.blame==std::vector<std::string>({"x/y", "z"}) && i.message=="a is violated",
+                                "blame/message of test.a" );
+                        if (i.id=="test.geom")
+                            insight::assertion(
+                                i.blame==std::vector<std::string>({"geometry/L"}) && i.source=="geometry",
+                                "blame/source of test.geom: %s", i.source.c_str() );
+                    }
+                    // issues: violations with id, the dependent quantity is not a root error
+                    auto iss=sid.issues();
+                    insight::assertion(ids(iss).count("test.geom") && ids(iss).count("test.a"),
+                                       "issues carry the ids");
+                    insight::assertion(fabs(sid.free_-2.)<1e-10, "independent quantity available");
+                    auto what=expectThrow([&]() { sid.throwIfConstraintsViolated(); });
+                    insight::assertion(what.find("[test.a]")!=std::string::npos
+                                       && what.find("[test.geom]")!=std::string::npos,
+                                       "message of ConstraintViolation: %s", what.c_str());
+                    try
+                    {
+                        sid.throwIfConstraintsViolated();
+                    }
+                    catch (const ConstraintViolation& cv)
+                    {
+                        insight::assertion(cv.violates("test.b") && !cv.violates("test.c"),
+                                           "violates() of the thrown exception");
+                    }
+                }
+                {
+                    ConstraintSID sid(false, false, true);
+                    sid.computeAll();
+                    insight::assertion(sid.constraintViolations().empty(),
+                                       "waived and satisfied constraints: no violations");
+                    sid.throwIfConstraintsViolated();
+                    sid.throwIfIncomplete();
+                }
+                {
+                    ConstraintSID sid(false, false, false);
+                    insight::assertion(ids(sid.constraintViolations())==std::set<std::string>({"test.b"}),
+                                       "not waived: test.b violated");
+                }
+                {
+                    setenv("INSIGHT_SKIP_INPUT_VALIDATION", "1", 1);
+                    insight::assertion(inputValidationBypassed(), "bypass by environment");
+                    unsetenv("INSIGHT_SKIP_INPUT_VALIDATION");
+                    insight::assertion(!inputValidationBypassed(), "no bypass by default");
+                }
             }
 
             // arbitrary functions

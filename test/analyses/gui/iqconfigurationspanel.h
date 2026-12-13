@@ -43,6 +43,7 @@ public:
         qint64 elapsedMs = -1;
         QString workdir;
         QString ofe;
+        QString note; // e.g. "validation gap", "unconfirmed"
     };
 
 private:
@@ -55,7 +56,7 @@ private:
     std::vector<std::string> queue_;
 
     QLabel* info_;
-    QPushButton *generate_, *write_, *run_, *runAll_, *stop_;
+    QPushButton *generate_, *validate_, *accept_, *write_, *run_, *runAll_, *stop_;
     QCheckBox *runSetup_, *runSmoke_, *runReference_;
     QComboBox* ofe_;
     QSpinBox* nJobs_;
@@ -84,6 +85,12 @@ private:
     void finished(const std::string& id, int exitCode, QProcess::ExitStatus st);
     void showOutput();
     void contextMenu(const QPoint& p);
+    void openParametersInWorkbench(const Configuration& c);
+    const Configuration* configuration(const std::string& id) const;
+    /**
+     * the constraint of a learned negative configuration (null otherwise)
+     */
+    const LearnedConstraint* learnedOf(const Configuration& c) const;
 
 public:
     IQConfigurationsPanel(ManifestSession* session, QWidget* parent=nullptr);
@@ -95,6 +102,12 @@ public:
      */
     void setOutdated();
     void regenerate();
+    /**
+     * regenerate with the input data validation of the analysis
+     * (learns the rejected combinations)
+     */
+    void validateInputData();
+    void acceptConstraints();
     bool writeConfigs();
     bool isRunning() const;
     void stopAll();
@@ -112,6 +125,12 @@ public:
 Q_SIGNALS:
     void filesWritten();
     void saveRequested(bool* ok);
+    /**
+     * the user declares the combination of a configuration as invalid:
+     * an exclude rule is to be added to the manifest (the editor opens the
+     * rule dialog with these assignments)
+     */
+    void excludeRequested(const insight::featuremanifest::Assignments& assignments, const QString& reason);
 
 protected:
     void showEvent(QShowEvent* e) override;

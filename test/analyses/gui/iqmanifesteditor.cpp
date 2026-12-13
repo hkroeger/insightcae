@@ -395,6 +395,11 @@ IQManifestEditor::IQManifestEditor(ManifestContext& ctx, const fs::path& file, Q
     connect(diagnostics_, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* it, int) { diagnosticActivated(it); });
     connect(configs_, &IQConfigurationsPanel::saveRequested, this, [this](bool* ok) { *ok=save(); });
     connect(configs_, &IQConfigurationsPanel::filesWritten, this, &IQManifestEditor::filesWritten);
+    connect(configs_, &IQConfigurationsPanel::excludeRequested, this,
+            [this](const Assignments& a, const QString& reason)
+    {
+        excludeCombination(a, reason.toStdString());
+    });
 
     // toolbar
     auto* st=style();
@@ -1161,6 +1166,35 @@ void IQManifestEditor::directiveContextMenu(const QPoint& pos)
     m.addAction(tr("Remove"), this, [this, line]() { modify([line](ManifestText& mt) { mt.removeLine(line); }); });
     m.addAction(tr("Go to line %1").arg(line), this, [this, line]() { goToLine(line); });
     m.exec(directives_->viewport()->mapToGlobal(pos));
+}
+
+
+bool IQManifestEditor::excludeCombination(const Assignments& a, const std::string& reason, bool interactive)
+{
+    if (!session_->effective()) return false;
+    Rule pre;
+    pre.kind=Rule::Exclude;
+    pre.label=reason;
+    for (const auto& x: a)
+    {
+        Condition c;
+        c.path=x.first;
+        c.values.insert(x.second);
+        pre.conditions.push_back(c);
+    }
+    std::string line;
+    if (interactive)
+    {
+        IQRuleDialog dlg(Rule::Exclude, *session_->effective(), &pre, this);
+        dlg.setWindowTitle(tr("Declare as invalid combination: remove the conditions,"
+                              " which are not part of it, and give a reason"));
+        if (dlg.exec()!=QDialog::Accepted) return false;
+        line=ruleLine(dlg.rule());
+    }
+    else
+        line=ruleLine(pre);
+    modify([&](ManifestText& mt) { mt.addDirective(line); });
+    return true;
 }
 
 

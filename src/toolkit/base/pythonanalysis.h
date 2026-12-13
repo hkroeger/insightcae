@@ -33,6 +33,13 @@ class PythonAnalysis
 {
 
   boost::filesystem::path scriptfile_;
+
+  /**
+   * runs the script in a separate python process, after the given
+   * environment script (e.g. bin/activate of a venv) was sourced in bash.
+   * Parameters and results are exchanged by files.
+   */
+  ResultSetPtr runInVenv( const boost::filesystem::path& venvScript );
     
 public:
     

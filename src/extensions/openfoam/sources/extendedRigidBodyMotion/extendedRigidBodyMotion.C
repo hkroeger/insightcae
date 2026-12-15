@@ -46,36 +46,6 @@ namespace Foam
 {
 
 
-wordList filterPatchType(
-        const fvMesh& mesh,
-        const wordReList& patches,
-        word filterTypeName,
-        bool NOT=false )
-{
-    Foam::labelHashSet patchids =
-            mesh.boundaryMesh().patchSet(patches);
-
-    Foam::labelHashSet targ_patchids;
-
-    forAllConstIter(Foam::labelHashSet, patchids, it)
-    {
-        if (mesh.boundary()[it.key()].type() == filterTypeName)
-        {
-            if (!NOT) targ_patchids.insert( it.key() );
-        }
-        else if (NOT) targ_patchids.insert( it.key() );
-    }
-
-    wordList result(targ_patchids.size());
-    Foam::label i=0;
-    forAllConstIter(Foam::labelHashSet, targ_patchids, it)
-    {
-        result[i++] = mesh.boundaryMesh()[it.key()].name();
-    }
-
-//    Info<<"filter patchlist for "<<filterTypeName<<" : "<<result<<endl;
-    return result;
-}
 
 
 
@@ -155,8 +125,41 @@ addToRunTimeSelectionTable
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
+enum FilterType { Include, Exclude };
 
+template<class Base>
+wordReList filterPatchType(
+    const fvMesh& mesh,
+    const wordReList& patches,
+    bool NOT=false )
+{
+    Foam::labelHashSet patchids =
+        mesh.boundaryMesh().patchSet(patches);
 
+    Foam::labelHashSet targ_patchids;
+
+    forAllConstIter(Foam::labelHashSet, patchids, it)
+    {
+        if (isA<Base>(mesh.boundary()[it.key()]))
+        {
+            if (!NOT) targ_patchids.insert( it.key() );
+        }
+        else
+        {
+            if (NOT) targ_patchids.insert( it.key() );
+        }
+    }
+
+    wordReList result(targ_patchids.size());
+    Foam::label i=0;
+    forAllConstIter(Foam::labelHashSet, targ_patchids, it)
+    {
+        result[i++] = mesh.boundaryMesh()[it.key()].name();
+    }
+
+    Info<<"filtered patchlist (type "<<Base::typeName<<") : "<<result<<endl;
+    return result;
+}
 
 
 
@@ -206,9 +209,8 @@ extendedRigidBodyMeshMotion::bodyMesh::bodyMesh
     forcesDict.add("type",
                    extendedForces::typeName );
     forcesDict.add("patches",
-                   filterPatchType(
-                       fvmesh, patches_,
-                       wallFvPatch::typeName ) );
+                   filterPatchType<wallFvPatch>(
+                       fvmesh, patches_ ) );
     forcesDict.add("rhoInf", rhoInf);
     forcesDict.add("rho", rhoName);
     forcesDict.add("CofR", vector::zero);
@@ -228,11 +230,14 @@ extendedRigidBodyMeshMotion::bodyMesh::bodyMesh
         }
     }
 
-    auto pmfs=filterPatchType(
+    auto pmfs=
+        filterPatchType<coupledFvPatch>(
+            fvmesh,
+            filterPatchType<wallFvPatch>(
                 fvmesh,
                 patches_,
-                wallFvPatch::typeName,
-                true );
+            true ),
+        true );
 
     forAll(pmfs, j)
     {

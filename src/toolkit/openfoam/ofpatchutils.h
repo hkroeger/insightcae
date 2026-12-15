@@ -36,6 +36,19 @@ namespace insight
 class OpenFOAMCase;
 class OFEnvironment;
 
+/**
+ * shared library of the patchRegionToCell topoSet source
+ * (InsightCAE OpenFOAM extension, src/extensions/openfoam/topoSetSources)
+ */
+inline constexpr const char* patchRegionToCellLibrary = "libpatchRegionToCell.so";
+
+/**
+ * Executes setSet with the given commands.
+ * Asserts that the patchRegionToCell source library is loaded: if it is
+ * missing in the controlDict "libs", it is loaded by the "-lib" command
+ * line option (ESI v2112 and newer). In older versions, an exception is
+ * thrown, if the library is missing and a command uses patchRegionToCell.
+ */
 void setSet(const OpenFOAMCase& ofc, const boost::filesystem::path& location, const std::vector<std::string>& cmds);
 
 void setsToZones(const OpenFOAMCase& ofc, const boost::filesystem::path& location, bool noFlipMap=true);

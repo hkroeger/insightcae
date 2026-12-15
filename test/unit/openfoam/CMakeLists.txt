@@ -23,3 +23,4 @@ add_subdirectory(caseelements)
 
 createOFTest(OFtransformation)
 createOFTest(OFcasemove)
+createOFTest(OFpatchRegionToCell)

@@ -163,6 +163,16 @@ public:
     ) const;
 
     virtual bool meshPresentOnDisk ( const boost::filesystem::path& location ) const;
+
+    /**
+     * check, if the "libs" entry in location/system/controlDict contains the
+     * given library (e.g. "libpatchRegionToCell.so").
+     * Returns false, if there is no controlDict.
+     */
+    static bool controlDictLoadsLibrary (
+        const boost::filesystem::path& location,
+        const std::string& libName );
+
     virtual bool outputTimesPresentOnDisk ( const boost::filesystem::path& location, bool checkpar=false ) const;
     virtual void removeProcessorDirectories ( const boost::filesystem::path& location ) const;
 

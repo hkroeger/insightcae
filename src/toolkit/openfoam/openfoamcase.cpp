@@ -419,6 +419,34 @@ void OpenFOAMCase::createOnDisk
 
 
 
+bool OpenFOAMCase::controlDictLoadsLibrary(
+    const boost::filesystem::path& location,
+    const std::string& libName )
+{
+  auto cdfn = location/"system"/"controlDict";
+  if (!boost::filesystem::exists(cdfn)) return false;
+
+  OFDictData::dict controlDict;
+  readOpenFOAMDict(cdfn, controlDict);
+
+  auto libs = controlDict.find("libs");
+  if (libs==controlDict.end()) return false;
+
+  if (auto *l = boost::get<OFDictData::list>(&libs->second))
+  {
+    for (const auto& e: *l)
+    {
+      auto n = OFDictData::toString(e);
+      boost::trim_if(n, boost::is_any_of("\" \t"));
+      if (n==libName) return true;
+    }
+  }
+  return false;
+}
+
+
+
+
 bool OpenFOAMCase::meshPresentOnDisk( const boost::filesystem::path& location ) const
 {
   path meshPath = location/"constant"/"polyMesh";

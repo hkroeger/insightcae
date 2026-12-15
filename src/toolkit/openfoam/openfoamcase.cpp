@@ -930,6 +930,10 @@ void OpenFOAMCase::runSolver
   const std::vector<std::string>& addopts
 ) const
 {
+  // some OF versions increase the time precision at runtime and fall back to the
+  // controlDict value when it is re-read => restart may look into wrong time directory
+  ensureTimePrecisionCoversTimeDirectories(location, np>1);
+
   string execmd=cmd;
   std::vector<std::string> argv;
   if (np>1)

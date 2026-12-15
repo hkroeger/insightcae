@@ -559,7 +559,7 @@ public:
 PARAMETERSET>>> forces Parameters
 inherits outputFilterFunctionObject::Parameters
 
-patches = array [ string "patch" "Name of patch" ] *1 "Name of patches for force integration"
+patches = array [ string "" "Name of patch" ] *0 "Name of patches for force integration"
 pName = string "p" "Name of pressure field"
 UName = string "U" "Name of velocity field"
 rhoName = string "rhoInf" "Name of density field. rhoInf for constant rho"

@@ -139,6 +139,12 @@ msgstr "Externe Dateien in Parameterdatei einbetten"
 msgid "&Merge other parameter set into current..."
 msgstr "Anderen Parametersatz in Aktuellen einfügen"
 
+msgid "Merge parameter set: ignored parameters"
+msgstr "Parametersatz einfügen: ignorierte Parameter"
+
+msgid "%d parameter(s) from %s had no counterpart in the current parameter set and were ignored:"
+msgstr "%d Parameter aus %s haben keine Entsprechung im aktuellen Parametersatz und wurden ignoriert:"
+
 msgid "Show in &XML format..."
 msgstr "In &XML-Format anzeigen..."
 

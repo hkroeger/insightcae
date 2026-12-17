@@ -67,6 +67,8 @@
 #include <QListWidget>
 #include <QVBoxLayout>
 #include <QDialogButtonBox>
+#include <QPlainTextEdit>
+#include <QLabel>
 
 #include "email.h"
 
@@ -883,6 +885,49 @@ bool AnalysisForm::checkForSaveIfModified()
     return true;
 }
 
+namespace {
+
+/**
+ * list the parameters of a merged parameter set,
+ * which had no counterpart in the current parameter set
+ */
+void showIgnoredMergeParameters(
+    QWidget* parent,
+    const boost::filesystem::path& file,
+    const insight::hierarchicalData::Element::IgnoredPaths& ignored )
+{
+    QDialog dlg(parent);
+    dlg.setWindowTitle(_("Merge parameter set: ignored parameters"));
+    auto *l = new QVBoxLayout;
+    dlg.setLayout(l);
+
+    auto *lbl = new QLabel(
+        QString::fromStdString(str(boost::format(
+            _("%d parameter(s) from %s had no counterpart"
+              " in the current parameter set and were ignored:") )
+            % ignored.size() % file.filename().string() )) );
+    lbl->setWordWrap(true);
+    l->addWidget(lbl);
+
+    auto *te = new QPlainTextEdit;
+    te->setReadOnly(true);
+    te->setLineWrapMode(QPlainTextEdit::NoWrap);
+    QStringList lines;
+    for (const auto& p: ignored)
+        lines.append(QString::fromStdString(p));
+    te->setPlainText(lines.join("\n"));
+    l->addWidget(te);
+
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok);
+    QObject::connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    l->addWidget(bb);
+
+    dlg.resize(700, 400);
+    dlg.exec();
+}
+
+}
+
 void AnalysisForm::onMergeParameters()
 {
     if (!checkForSaveIfModified()) return;
@@ -892,6 +937,7 @@ void AnalysisForm::onMergeParameters()
             GetFileMode::Open,
             {{ "ist", _("Insight parameter sets (*.ist)") }} ) )
     {
+        insight::hierarchicalData::Element::IgnoredPaths ignored;
         {
             std::shared_ptr<IQHierarchicalDataModel::UndoRecordingBlocker> blocker;
             if (auto *m = dynamic_cast<IQHierarchicalDataModel*>(peditor_->model()))
@@ -905,12 +951,18 @@ void AnalysisForm::onMergeParameters()
             auto importedPS =
                 insight::ParameterSet::create(*doc.rootNode);
             importedPS->resolveRelativePaths(fn.asFilesystemPath().parent_path());
-            ps->copyMatching(*importedPS);
+            ps->copyMatching(*importedPS, &ignored);
 
             // re-sync dependent data (e.g. keys of labeled arrays with key source)
             auto fps = insight::ParameterSet::finalize(std::move(ps));
 
             psmodel_->assignParameterValues(*fps);
+        }
+
+        if (!ignored.empty())
+        {
+            showIgnoredMergeParameters(
+                this, fn.asFilesystemPath(), ignored );
         }
     }
 }

@@ -181,7 +181,7 @@ protected:
 
 public:
     void assignFrom( const Element& rhs ) override;
-    void copyMatching( const Element& rhs ) override;
+    void copyMatching( const Element& rhs, IgnoredPaths* ignored = nullptr ) override;
     void extend( const Element& op ) override;
     bool isEqual(const insight::hierarchicalData::Element& op) const override;
 };

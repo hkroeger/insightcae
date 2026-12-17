@@ -3,6 +3,7 @@
 
 
 #include <string>
+#include <vector>
 
 #include "base/cppextensions.h"
 #include <boost/filesystem.hpp>
@@ -106,6 +107,8 @@ public:
     typedef const Element& const_reference;
     typedef Element* pointer;
     typedef const Element* const_pointer;
+
+    typedef std::vector<std::string> IgnoredPaths;
     typedef size_t size_type;
     typedef int difference_type;
 
@@ -374,8 +377,11 @@ public:
      * Ignore all non-matching.
      *
      * @param rhs
+     * @param ignored
+     * if not null, the paths (in rhs) of all elements, which had no
+     * counterpart in this element and were thus ignored, are appended.
      */
-    virtual void copyMatching( const Element& rhs );
+    virtual void copyMatching( const Element& rhs, IgnoredPaths* ignored = nullptr );
 
     /**
      * @brief extend

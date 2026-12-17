@@ -792,16 +792,30 @@ void ParameterSet::assignFrom( const Element& rhs )
 
 
 
-void ParameterSet::copyMatching(const Element& rhs)
+void ParameterSet::copyMatching(const Element& rhs, IgnoredPaths* ignored)
 {
     auto &osp = dynamic_cast<const ParameterSet&>(rhs);
 
     for (auto &p: osp.value_)
     {
         auto i = value_.find(p.first);
-        if (i!=value_.end())
+        if (i==value_.end())
         {
-            i->second->copyMatching( *p.second );
+            if (ignored) ignored->push_back(p.second->path());
+        }
+        else if (i->second->type()!=p.second->type())
+        {
+            // different kind of parameter under the same name
+            if (ignored)
+            {
+                ignored->push_back(
+                    str(boost::format("%s (type %s instead of %s)")
+                        % p.second->path() % p.second->type() % i->second->type() ) );
+            }
+        }
+        else
+        {
+            i->second->copyMatching( *p.second, ignored );
         }
     }
 }

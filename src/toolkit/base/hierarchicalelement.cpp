@@ -694,7 +694,7 @@ void Element::assignFrom(const Element &rhs)
 
 
 
-void Element::copyMatching(const Element &rhs)
+void Element::copyMatching(const Element &rhs, IgnoredPaths* ignored)
 {
     //just assign, if there are no children
     if (nChildren()==0)
@@ -702,6 +702,12 @@ void Element::copyMatching(const Element &rhs)
         if (type()==rhs.type())
         {
             assignFrom(rhs);
+        }
+        else if (ignored)
+        {
+            ignored->push_back(
+                str(boost::format("%s (type %s instead of %s)")
+                    % rhs.path() % rhs.type() % type() ) );
         }
     }
     else

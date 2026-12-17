@@ -588,7 +588,7 @@ void ArrayParameter::assignFrom( const Element& rhs )
 }
 
 
-void ArrayParameter::copyMatching( const Element& rhs )
+void ArrayParameter::copyMatching( const Element& rhs, IgnoredPaths* ignored )
 {
     auto &op = dynamic_cast<const ArrayParameter&>(rhs);
 
@@ -600,7 +600,7 @@ void ArrayParameter::copyMatching( const Element& rhs )
 
     for (int i=0; i<size(); ++i)
     {
-        (*value_[i]).copyMatching( *op.value_[i] );
+        (*value_[i]).copyMatching( *op.value_[i], ignored );
     }
 
     Parameter::assignFrom(rhs);

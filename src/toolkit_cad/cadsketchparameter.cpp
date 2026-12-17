@@ -452,7 +452,7 @@ void CADSketchParameter::assignFrom(const Element& oe)
 
 
 
-void CADSketchParameter::copyMatching( const Element& rhs )
+void CADSketchParameter::copyMatching( const Element& rhs, IgnoredPaths* )
 {
     CADSketchParameter::assignFrom(rhs);
 }

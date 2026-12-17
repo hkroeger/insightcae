@@ -24,14 +24,14 @@ namespace bmd
  */
 template<class BlockMeshTemplateType>
 class BlockMeshTemplate_ParameterSet_Visualizer
- : public CADParameterSetModelVisualizer
+ : public ParameterSetVisualizer
 {
     std::string blockMeshName_ = BlockMeshTemplateType::typeName;
 
 public:
     typedef typename BlockMeshTemplateType::Parameters Parameters;
 
-    using CADParameterSetModelVisualizer::CADParameterSetModelVisualizer;
+    using ParameterSetVisualizer::ParameterSetVisualizer;
 
     void setBlockMeshName(const std::string& blockMeshName)
     {

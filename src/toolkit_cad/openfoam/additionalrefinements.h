@@ -6,7 +6,7 @@
 
 namespace insight {
 
-class CADParameterSetModelVisualizer;
+class ParameterSetVisualizer;
 
 class AdditionalRefinement
 {
@@ -66,7 +66,7 @@ public:
      * implemented in toolkit_gui (snappyhexmesh_gui.cpp)
      */
     void addToPreview(
-        CADParameterSetModelVisualizer &psv,
+        ParameterSetVisualizer &psv,
         gp_Trsf trsf = gp_Trsf() ) const;
 
     void addIntoSnappyHexMeshConfiguration(

@@ -13,10 +13,10 @@ namespace insight
 
 
 class TOOLKIT_GUI_EXPORT snappyHexMeshConfiguration_ParameterSet_Visualizer
- : public CADParameterSetModelVisualizer
+ : public ParameterSetVisualizer
 {
 public:
-    using CADParameterSetModelVisualizer::CADParameterSetModelVisualizer;
+    using ParameterSetVisualizer::ParameterSetVisualizer;
 
     std::shared_ptr<supplementedInputDataBase> computeSupplementedInput() override;
     void recreateVisualizationElements() override;

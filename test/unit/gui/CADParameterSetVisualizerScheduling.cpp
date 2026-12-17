@@ -3,7 +3,7 @@
  *
  *   IQParameterSetModel (edited via setData)
  *     -> IQParameterSetVisualizationScheduler (debounce, cancel, relaunch)
- *       -> CADParameterSetModelVisualizer (background thread)
+ *       -> IQParameterSetVisualizer -> ParameterSetVisualizer (background thread)
  *         -> IQISCADModelRebuilder
  *           -> IQCADItemModel
  *
@@ -140,14 +140,14 @@ struct ProbeSID
 
 
 class ProbeVisualizer
-    : public CADParameterSetModelVisualizer
+    : public ParameterSetVisualizer
 {
     ProbeState& st_;
     double x_ = 0;
 
 public:
-    ProbeVisualizer(QObject* parent, IQParameterSetModel* psm, ProbeState& st)
-        : CADParameterSetModelVisualizer(parent, psm, "", consoleProgressDisplayer),
+    ProbeVisualizer(IQParameterSetModel* psm, ProbeState& st)
+        : ParameterSetVisualizer(psm->parameterSession(), "", consoleProgressDisplayer),
           st_(st)
     {}
 
@@ -364,7 +364,8 @@ private Q_SLOTS:
         sched_ = std::make_unique<IQParameterSetVisualizationScheduler>(
             [st,psm](QObject* parent) -> CADParameterSetVisualizerGenerator*
             {
-                return new ProbeVisualizer(parent, psm, *st);
+                return new IQParameterSetVisualizer(
+                    parent, std::make_unique<ProbeVisualizer>(psm, *st) );
             },
             cadm_.get(),
             100 );

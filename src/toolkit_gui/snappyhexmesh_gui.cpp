@@ -117,7 +117,7 @@ void snappyHexMeshConfiguration_ParameterSet_Visualizer::recreateVisualizationEl
 
 
 void AdditionalRefinement::addToPreview(
-    CADParameterSetModelVisualizer &psv,
+    ParameterSetVisualizer &psv,
     gp_Trsf trsf ) const
 {
   if (auto g = geometry())

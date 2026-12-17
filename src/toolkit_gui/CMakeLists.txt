@@ -245,7 +245,7 @@ add_library(toolkit_gui SHARED
        qresultelements/qvectorresult.cpp qresultelements/qvectorresult.h
        qresultelements/qresultsection.cpp qresultelements/qresultsection.h
 
-       parametersetwithguicontext.h parametersetwithguicontext.cpp
+
 
 
        iqcadexceptiondisplaydialog.ui

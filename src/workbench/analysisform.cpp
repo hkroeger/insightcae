@@ -307,9 +307,7 @@ AnalysisForm::AnalysisForm(
     connect(ui->btnKill, &QPushButton::clicked, this, &AnalysisForm::onKillAnalysis);
 
 
-    insight::CADParameterSetModelVisualizer::VisualizerFunctions::Function vizb =
-        []( QObject*, IQParameterSetModel *, const boost::filesystem::path&, insight::ProgressDisplayer&)
-        { return nullptr; };
+    insight::CADParameterSetModelVisualizer::VisualizerFunctions::Function vizb;
 
     insight::ParameterSet_ValidatorPtr vali;
 
@@ -336,10 +334,10 @@ AnalysisForm::AnalysisForm(
         peditor_=new ParameterEditorWidget(
             ui->inputTab,
             [this,vizb](QObject* _1,
-               IQParameterSetModel *_2)
+               IQParameterSetModel *_2) -> insight::CADParameterSetVisualizerGenerator*
             {
-                return vizb(
-                        _1, _2,
+                return insight::CADParameterSetModelVisualizer::createVisualizer(
+                        vizb, _1, _2,
                         localCaseDirectory(),
                         progressDisplayer_ );
             },

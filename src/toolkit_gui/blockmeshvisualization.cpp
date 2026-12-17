@@ -963,7 +963,7 @@ TopoDS_Shape blockMeshVisualization::problemEdges(size_t i) const
 
 
 void blockMeshVisualization::addToVisualizer(
-    CADParameterSetModelVisualizer &vz,
+    ParameterSetVisualizer &vz,
     const std::string &prefix,
     const ScaleOrTransform& s_or_t,
     insight::DatasetRepresentation repr ) const
@@ -1022,7 +1022,7 @@ void blockMeshVisualization::addToVisualizer(
 
 
 void addBlockingToVisualizer(
-    CADParameterSetModelVisualizer& vz,
+    ParameterSetVisualizer& vz,
     const bmd::blockMeshBlocking& bm,
     const std::string& prefix,
     const blockMeshVisualization::ScaleOrTransform& s_or_t,
@@ -1074,7 +1074,7 @@ vtkSmartPointer<vtkPolyData> createNonOrthogonalFacesDataset(
 
 
 bmd::NonOrthogonalityStatistics addBlockingQualityToVisualizer(
-    CADParameterSetModelVisualizer& vz,
+    ParameterSetVisualizer& vz,
     const bmd::blockMeshBlocking& bm,
     const std::string& prefix,
     int maxCells,

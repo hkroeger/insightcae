@@ -17,7 +17,7 @@
 
 namespace insight {
 
-class CADParameterSetModelVisualizer;
+class ParameterSetVisualizer;
 
 namespace bmd
 {
@@ -216,7 +216,7 @@ public:
      * Wireframe: only block edges and mesh lines (e.g. for domains, which enclose other geometry)
      */
     void addToVisualizer(
-        CADParameterSetModelVisualizer& vz,
+        ParameterSetVisualizer& vz,
         const std::string& prefix,
         const ScaleOrTransform& s_or_t = 1.0,
         insight::DatasetRepresentation repr = insight::Surface ) const;
@@ -228,7 +228,7 @@ public:
  * shortcut: create the visualization of the blocking and add it to the visualizer
  */
 TOOLKIT_GUI_EXPORT void addBlockingToVisualizer(
-    CADParameterSetModelVisualizer& vz,
+    ParameterSetVisualizer& vz,
     const bmd::blockMeshBlocking& bm,
     const std::string& prefix,
     const blockMeshVisualization::ScaleOrTransform& s_or_t = 1.0,
@@ -253,7 +253,7 @@ TOOLKIT_GUI_EXPORT vtkSmartPointer<vtkPolyData> createNonOrthogonalFacesDataset(
  * @return statistics of the predicted mesh
  */
 TOOLKIT_GUI_EXPORT bmd::NonOrthogonalityStatistics addBlockingQualityToVisualizer(
-    CADParameterSetModelVisualizer& vz,
+    ParameterSetVisualizer& vz,
     const bmd::blockMeshBlocking& bm,
     const std::string& prefix,
     int maxCells = 100000,

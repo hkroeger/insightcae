@@ -41,6 +41,8 @@ if (INSIGHT_BUILD_CAD)
     add_cad_gui_test(parametricsketch_copy)
     add_cad_test(cadgeometryparameter_pack)
     target_link_libraries(cadgeometryparameter_pack toolkit_cad)
+    add_cad_test(parametersetvisualizer_core)
+    target_link_libraries(parametersetvisualizer_core toolkit_cad)
 
     if (INSIGHT_BUILD_ISCAD)
       add_executable(ofpatchfeature ofpatchfeature.cpp)

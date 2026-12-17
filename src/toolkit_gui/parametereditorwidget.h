@@ -53,12 +53,12 @@ class IQVTKCADModel3DViewer;
 class IQVTKParameterSetDisplay;
 
 namespace insight {
-class CADParameterSetModelVisualizer;
+class CADParameterSetVisualizerGenerator;
 class IQParameterSetVisualizationScheduler;
 
 
 typedef
-    std::function< CADParameterSetModelVisualizer*(
+    std::function< CADParameterSetVisualizerGenerator*(
         QObject*,
         IQParameterSetModel *
         )> PECADParameterSetVisualizerBuilder;

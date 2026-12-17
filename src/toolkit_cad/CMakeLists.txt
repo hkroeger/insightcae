@@ -19,6 +19,9 @@ add_library(toolkit_cad SHARED
     iscadparametricgeometrygenerator.h iscadparametricgeometrygenerator.cpp
     openfoam/additionalrefinements.h openfoam/additionalrefinements.cpp
     openfoam/ofpatchcadfeature.h openfoam/ofpatchcadfeature.cpp
+
+    parametersetwithguicontext.h parametersetwithguicontext.cpp
+    parametersetvisualizer.h parametersetvisualizer.cpp
 )
 target_add_PDL(toolkit_cad)
 

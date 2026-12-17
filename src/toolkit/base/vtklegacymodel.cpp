@@ -341,6 +341,10 @@ ContourExtruder::ContourExtruder(const arma::mat &contour, const arma::mat& dir)
 
     auto surf = vtkSmartPointer<vtkDelaunay2D>::New();
     surf->SetInputData(inputpts);
+    // the contour is planar, but not necessarily parallel to the XY plane
+    // (e.g. a bilge keel contour on a vertical hull side): the default
+    // projection onto XY would collapse it
+    surf->SetProjectionPlaneMode(VTK_BEST_FITTING_PLANE);
 
     auto extr = vtkSmartPointer<vtkLinearExtrusionFilter>::New();
     extr->SetInputConnection(surf->GetOutputPort());

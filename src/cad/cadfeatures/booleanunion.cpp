@@ -18,6 +18,7 @@
  */
 
 #include "booleanunion.h"
+#include "discretegeometry.h"
 #include "parser.h"
 #include "occshapeutils.h"
 #include "base/boost_include.h"
@@ -94,6 +95,16 @@ void BooleanUnion::build()
 
         copyDatums(*baseFeature(), "m1_");
         copyDatums(*m2_, "m2_");
+
+        if (isDiscrete(*baseFeature()) || isDiscrete(*m2_))
+        {
+            setDiscreteShape(
+                discreteBoolean(*baseFeature(), *m2_, DiscreteBooleanOperation::Union) );
+            baseFeature()->unsetLeaf();
+            m2_->unsetLeaf();
+            return;
+        }
+
         BRepAlgoAPI_Fuse fuser;
         performBoolean(fuser, *baseFeature(), *m2_);
         if (!fuser.IsDone())
@@ -112,6 +123,13 @@ void BooleanUnion::build()
     {
         copyDatums(*baseFeature());
         baseFeature()->unsetLeaf();
+
+        if (isDiscrete(*baseFeature()))
+        {
+            // nothing to merge
+            setDiscreteShape(discreteSurface(*baseFeature()));
+            return;
+        }
 
         TopoDS_Shape res;
         for (TopExp_Explorer ex(*baseFeature(), TopAbs_SOLID); ex.More(); ex.Next())
@@ -153,6 +171,11 @@ void BooleanUnion::build()
   * ~~~~
   * ( <feature expression: feat1> | <feature expression: feat2> ) : feature
   * ~~~~
+  *
+  * If one of the operands is discrete geometry (STL), the operation is done on
+  * triangulated surfaces with CGAL (B-Rep operands are meshed) and the result is discrete.
+  * If both surfaces are closed, the union volume is computed.
+  * Otherwise the surfaces are just combined.
   * 
   * MergeSolids: Return the union of all solids in feat.
   * 

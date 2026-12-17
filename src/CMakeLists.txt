@@ -28,6 +28,7 @@ ENDIF()
 
 IF(INSIGHT_BUILD_TOOLKIT)
   add_subdirectory(CGALBOP)
+  LIST(APPEND TARGETS_TO_INSTALL "InsightCAECGALBOPTarget.cmake")
 
   add_subdirectory(toolkit_remote)
   LIST(APPEND TARGETS_TO_INSTALL "InsightCAEToolkitRemoteTarget.cmake")

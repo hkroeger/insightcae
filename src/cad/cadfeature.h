@@ -294,6 +294,12 @@ protected:
   virtual void setShape(const TopoDS_Shape& shape);
 
   /**
+   * set the result to a discrete (triangulated) surface
+   * and mark this feature as discrete geometry (see isDiscrete()).
+   */
+  void setDiscreteShape(vtkSmartPointer<vtkPolyData> surface);
+
+  /**
    * Result caching across rebuilds.
    * If isCacheable() returns true, a feature whose hash matches that of
    * a live, already built feature of the same type takes over that

@@ -18,6 +18,7 @@
  */
 
 #include "booleansubtract.h"
+#include "discretegeometry.h"
 #include "parser.h"
 #include "cadfeature.h"
 #include "datum.h"
@@ -82,6 +83,16 @@ void BooleanSubtract::build()
   if (!baseFeature()) throw insight::CADException(shared_from_this(), _("Boolean subtract: invalid base shape") );
   if (!m2_) throw insight::CADException(shared_from_this(), _("Boolean subtract: invalid tool shape") );
 
+  if (isDiscrete(*baseFeature()) || isDiscrete(*m2_))
+  {
+    copyDatums(*baseFeature());
+    setDiscreteShape(
+        discreteBoolean(*baseFeature(), *m2_, DiscreteBooleanOperation::Subtract) );
+    baseFeature()->unsetLeaf();
+    m2_->unsetLeaf();
+    return;
+  }
+
   BRepAlgoAPI_Cut cutter;
   performBoolean(cutter, *baseFeature(), *m2_);
 
@@ -118,6 +129,12 @@ FeaturePtr operator-(FeaturePtr m1, FeaturePtr m2)
   * ~~~~
   * ( <feature expression: feat1> - <feature expression: feat2> ) : feature
   * ~~~~
+  *
+  * If one of the operands is discrete geometry (STL), the operation is done on
+  * triangulated surfaces with CGAL (B-Rep operands are meshed) and the result is discrete.
+  * If both surfaces are closed, the difference volume is computed.
+  * Otherwise feat1 is clipped by the surface feat2 and the part on the outer side
+  * of feat2 (in direction of its face normals) is kept.
   */
 void BooleanSubtract::insertrule(parser::ISCADParser& ruleset)
 {

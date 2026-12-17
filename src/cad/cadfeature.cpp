@@ -2757,6 +2757,7 @@ vtkSmartPointer<vtkPolyData> Feature::triangulationToVTK(double tol) const
     auto mesh = triangulation(tol);
 
     auto pts = vtkSmartPointer<vtkPoints>::New();
+    pts->SetDataTypeToDouble();
     pts->SetNumberOfPoints(mesh->NbNodes());
 
     for (int i=1; i<=mesh->NbNodes(); ++i)

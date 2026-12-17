@@ -97,6 +97,7 @@ add_library(insightcad SHARED
   polytriangulationelementiterator.h polytriangulationelementiterator.cpp
   polytriangulationnodeiterator.h polytriangulationnodeiterator.cpp
   discretehydrostatics.h discretehydrostatics.cpp
+  discretegeometry.h discretegeometry.cpp
   cademesh.h cademesh.cpp
   ivtkoccshape.h ivtkoccshape.cpp
 
@@ -468,6 +469,8 @@ add_library(insightcad SHARED
   featurefilter_solid.cpp
 )
 target_link_libraries(insightcad
+ PRIVATE CGALBOP # boolean operations on discrete geometry (CGAL is not exposed)
+ PUBLIC
  toolkit
  ${OCC_LIBRARIES} # TKXSDRAW # don't include: leads to segfault on program exit!
  ${DXFLIB_LIBRARY}

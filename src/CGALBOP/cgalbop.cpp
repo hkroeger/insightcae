@@ -3,12 +3,21 @@
 #include <CGAL/Surface_mesh.h>
 #include <CGAL/Polygon_mesh_processing/corefinement.h>
 #include <CGAL/Polygon_mesh_processing/clip.h>
+#include <CGAL/Polygon_mesh_processing/triangulate_faces.h>
+#include <CGAL/Polygon_mesh_processing/repair_degeneracies.h>
+#include <CGAL/Polygon_mesh_processing/orientation.h>
+#include <CGAL/Polygon_mesh_processing/connected_components.h>
+#include <CGAL/Polygon_mesh_processing/intersection.h>
+#include <CGAL/Side_of_triangle_mesh.h>
+#include <CGAL/Polygon_mesh_processing/self_intersections.h>
+#include <CGAL/boost/graph/helpers.h>
 #include <CGAL/circulator.h>
 #include <fstream>
 
 #include "vtkCleanPolyData.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkDataSetSurfaceFilter.h"
+#include "vtkAppendPolyData.h"
 
 #include "cgalbop.h"
 
@@ -82,6 +91,13 @@ std::shared_ptr<Mesh> vtkPolyDataToMesh(vtkSmartPointer<vtkPolyData> in0)
     if (nInvalidCells>0)
       std::cerr<<nInvalidCells<<" invalid cell(s) skipped."<<std::endl;
 
+    // the CGAL algorithms require triangles without degeneracies.
+    // Results of previous clip operations may contain slivers
+    // with collinear corners along the cut lines.
+    PMP::triangulate_faces(tmesh);
+    PMP::remove_degenerate_faces(tmesh);
+    tmesh.collect_garbage();
+
     return result;
 }
 
@@ -139,6 +155,7 @@ vtkSmartPointer<vtkUnstructuredGrid> MeshToVtkUnstructuredGrid(const Mesh &pmesh
 
 
     auto vtk_points = vtkSmartPointer<vtkPoints>::New();
+    vtk_points->SetDataTypeToDouble(); // don't lose precision
     auto vtk_cells = vtkSmartPointer<vtkCellArray>::New();
 
     vtk_points->Allocate(num_vertices(pmesh));
@@ -253,8 +270,8 @@ vtkSmartPointer<vtkPolyData> clip(
 
     if (! PMP::clip(
           *input, *clipper,
-          CGAL::parameters::all_default(),
-          CGAL::parameters::all_default() ))
+          CGAL::parameters::default_values(),
+          CGAL::parameters::default_values() ))
     {
       throw std::runtime_error("clipping failed!");
     }
@@ -276,7 +293,243 @@ vtkSmartPointer<vtkPolyData> split(
 
   PMP::split(
         *input, *clipper,
-        CGAL::parameters::all_default() );
+        CGAL::parameters::default_values() );
 
   return MeshToVtkPolyData(*input);
+}
+
+
+
+
+namespace {
+
+/**
+ * convert to a triangulated CGAL mesh.
+ * If requireClosed is set, the mesh is checked to be closed
+ * and oriented such, that it bounds a volume (normals pointing outwards).
+ */
+std::shared_ptr<Mesh> toTriangleMesh(
+    vtkSmartPointer<vtkPolyData> pd,
+    const char* role,
+    bool requireClosed )
+{
+  auto m = vtkPolyDataToMesh(pd);
+  PMP::triangulate_faces(*m);
+  if (requireClosed)
+  {
+    if (!CGAL::is_closed(*m))
+      throw std::runtime_error(
+          std::string("boolean operation: the ")+role
+          +" surface is not closed!" );
+    if (PMP::does_self_intersect(*m))
+      throw std::runtime_error(
+          std::string("boolean operation: the ")+role
+          +" surface is self-intersecting!" );
+    PMP::orient_to_bound_a_volume(*m);
+  }
+  return m;
+}
+
+
+vtkSmartPointer<vtkPolyData> toVtk(Mesh& m)
+{
+  m.collect_garbage();
+  return MeshToVtkPolyData(m);
+}
+
+
+enum BooleanOp { Union, Difference, Intersection };
+
+vtkSmartPointer<vtkPolyData> corefineBoolean(
+    vtkSmartPointer<vtkPolyData> a,
+    vtkSmartPointer<vtkPolyData> b,
+    BooleanOp op )
+{
+  auto ma = toTriangleMesh(a, "first", true);
+  auto mb = toTriangleMesh(b, "second", true);
+
+  Mesh result;
+  bool ok=false;
+  switch (op)
+  {
+    case Union:
+      ok=PMP::corefine_and_compute_union(*ma, *mb, result);
+      break;
+    case Difference:
+      ok=PMP::corefine_and_compute_difference(*ma, *mb, result);
+      break;
+    case Intersection:
+      ok=PMP::corefine_and_compute_intersection(*ma, *mb, result);
+      break;
+  }
+  if (!ok)
+    throw std::runtime_error("boolean operation on discrete geometry failed!");
+
+  return toVtk(result);
+}
+
+}
+
+
+
+
+bool isClosed(vtkSmartPointer<vtkPolyData> pd)
+{
+  auto m = vtkPolyDataToMesh(pd);
+  return (m->number_of_faces()>0) && CGAL::is_closed(*m);
+}
+
+
+
+
+vtkSmartPointer<vtkPolyData> booleanUnion(
+    vtkSmartPointer<vtkPolyData> a,
+    vtkSmartPointer<vtkPolyData> b )
+{
+  return corefineBoolean(a, b, Union);
+}
+
+
+
+
+vtkSmartPointer<vtkPolyData> booleanDifference(
+    vtkSmartPointer<vtkPolyData> a,
+    vtkSmartPointer<vtkPolyData> b )
+{
+  return corefineBoolean(a, b, Difference);
+}
+
+
+
+
+vtkSmartPointer<vtkPolyData> booleanIntersection(
+    vtkSmartPointer<vtkPolyData> a,
+    vtkSmartPointer<vtkPolyData> b )
+{
+  return corefineBoolean(a, b, Intersection);
+}
+
+
+
+
+vtkSmartPointer<vtkPolyData> append(
+    const std::vector<vtkSmartPointer<vtkPolyData> >& parts,
+    double absTol )
+{
+  auto app = vtkSmartPointer<vtkAppendPolyData>::New();
+  for (const auto& p: parts)
+  {
+    if (p && p->GetNumberOfCells()>0)
+      app->AddInputData(p);
+  }
+  if (app->GetNumberOfInputConnections(0)==0)
+    return vtkSmartPointer<vtkPolyData>::New();
+
+  auto clean = vtkSmartPointer<vtkCleanPolyData>::New();
+  clean->SetInputConnection(app->GetOutputPort());
+  if (absTol>0.)
+  {
+    clean->ToleranceIsAbsoluteOn();
+    clean->SetAbsoluteTolerance(absTol);
+  }
+  clean->Update();
+
+  // merging points may collapse degenerate triangles into lines or vertices:
+  // keep only the polygons
+  auto result = vtkSmartPointer<vtkPolyData>::New();
+  result->SetPoints(clean->GetOutput()->GetPoints());
+  result->SetPolys(clean->GetOutput()->GetPolys());
+  return result;
+}
+
+
+
+
+vtkSmartPointer<vtkPolyData> orientOutward(
+    vtkSmartPointer<vtkPolyData> closedSurface )
+{
+  auto m = toTriangleMesh(closedSurface, "oriented", true);
+  return toVtk(*m);
+}
+
+
+
+
+vtkSmartPointer<vtkPolyData> clipByVolume(
+    vtkSmartPointer<vtkPolyData> vtkinput,
+    vtkSmartPointer<vtkPolyData> vtkclipper,
+    bool keepInside )
+{
+  auto input = toTriangleMesh(vtkinput, "clipped", false);
+  auto clipper = toTriangleMesh(vtkclipper, "clipping", true);
+
+  // PMP::clip keeps the part on the inner (negative) side of the clipper
+  if (!keepInside)
+    PMP::reverse_face_orientations(*clipper);
+
+  if (! PMP::clip(
+        *input, *clipper,
+        CGAL::parameters::clip_volume(false),
+        CGAL::parameters::default_values() ))
+  {
+    throw std::runtime_error("clipping by volume failed!");
+  }
+
+  return toVtk(*input);
+}
+
+
+
+
+std::vector<vtkSmartPointer<vtkPolyData> > splitComponents(
+    vtkSmartPointer<vtkPolyData> vtkinput,
+    vtkSmartPointer<vtkPolyData> vtksplitter )
+{
+  auto input = toTriangleMesh(vtkinput, "split", false);
+  auto splitter = toTriangleMesh(vtksplitter, "splitting", false);
+
+  PMP::split(
+      *input, *splitter,
+      CGAL::parameters::default_values(),
+      CGAL::parameters::default_values() );
+
+  std::vector<Mesh> components;
+  PMP::split_connected_components(*input, components);
+
+  std::vector<vtkSmartPointer<vtkPolyData> > result;
+  for (auto& c: components)
+  {
+    if (c.number_of_faces()>0)
+      result.push_back(toVtk(c));
+  }
+  return result;
+}
+
+
+
+
+bool doIntersect(
+    vtkSmartPointer<vtkPolyData> a,
+    vtkSmartPointer<vtkPolyData> b )
+{
+  auto ma = vtkPolyDataToMesh(a);
+  auto mb = vtkPolyDataToMesh(b);
+  if (ma->number_of_faces()==0 || mb->number_of_faces()==0)
+    return false;
+
+  if (PMP::do_intersect(*ma, *mb))
+    return true;
+
+  // no surface intersection: one may be contained in the other
+  // (CGAL's overlap test requires both meshes to be closed, test separately)
+  auto contains = [](Mesh& outer, const Mesh& inner)
+  {
+    if (!CGAL::is_closed(outer)) return false;
+    PMP::orient_to_bound_a_volume(outer);
+    CGAL::Side_of_triangle_mesh<Mesh, K> inside(outer);
+    auto v = *inner.vertices().begin();
+    return inside(inner.point(v)) != CGAL::ON_UNBOUNDED_SIDE;
+  };
+
+  return contains(*ma, *mb) || contains(*mb, *ma);
 }

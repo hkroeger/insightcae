@@ -829,7 +829,22 @@ int mergeAlternativesImpl(
                 ++n;
             }
             else
-                duplicates.push_back(p);
+            {
+                // already provided by an earlier file: this file may still
+                // provide alternatives nested below it, which the earlier
+                // file does not select (e.g. a second blade file option)
+                auto merged=bsss->getParametersForSelection(key).cloneAs<ParameterSet>();
+                std::vector<std::string> nestedDuplicates;
+                int m=mergeAlternativesImpl(*merged, (*asss)(), p, provided, nestedDuplicates);
+                if (m>0)
+                {
+                    bsss->setParametersForSelection(key, *merged);
+                    n+=m;
+                    duplicates.insert(duplicates.end(), nestedDuplicates.begin(), nestedDuplicates.end());
+                }
+                else
+                    duplicates.push_back(p);
+            }
         }
     }
     else if (base.nChildren()>0)
@@ -908,6 +923,25 @@ std::unique_ptr<ParameterSet> loadBaseParameters(
 }
 
 
+void mergeInheritedEntries(
+    std::map<std::string, Entry>& entries,
+    const Manifest& m )
+{
+    // an ignore line of a derived manifest overrides inherited entries
+    // (e.g. switches of OpenFOAMAnalysis, which the derived analysis hides)
+    for (const auto& ig: m.ignores)
+    {
+        for (auto i=entries.begin(); i!=entries.end(); )
+        {
+            if (ig.matches(i->first)) i=entries.erase(i);
+            else ++i;
+        }
+    }
+    for (const auto& e: m.entries)
+        entries[e.path]=e; // later (derived) manifests override
+}
+
+
 EffectiveManifest resolve(
     const Repository& repo,
     const Manifest& m,
@@ -971,8 +1005,7 @@ EffectiveManifest resolve(
 
     for (const auto* cm: chain)
     {
-        for (const auto& e: cm->entries)
-            em.entries[e.path]=e; // later (derived) manifests override
+        mergeInheritedEntries(em.entries, *cm);
         for (const auto& ig: cm->ignores)
             em.ignores.push_back(&ig);
         em.rules.insert(em.rules.end(), cm->rules.begin(), cm->rules.end());
@@ -1020,6 +1053,15 @@ EffectiveManifest resolve(
         em.checks.insert(em.checks.end(), m.checks.begin(), m.checks.end());
         em.requirements.insert(em.requirements.end(), m.requirements.begin(), m.requirements.end());
         em.alternatives.insert(em.alternatives.end(), m.alternatives.begin(), m.alternatives.end());
+    }
+
+    // required modules have to be loaded as well (they end up in the module
+    // filter of the tests; if one is not built, the requirement skips the test)
+    for (const auto& r: em.requirements)
+    {
+        if (r.key=="module"
+            && std::find(em.modules.begin(), em.modules.end(), r.value)==em.modules.end())
+            em.modules.push_back(r.value);
     }
 
     try

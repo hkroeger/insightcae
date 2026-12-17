@@ -205,6 +205,32 @@ int main()
                && d.items[0].severity==Diagnostics::Item::Error, "diagnostic item with line");
     }
 
+    // inheritance: derived ignore lines and entries override inherited entries
+    {
+        Diagnostics d;
+        auto base=parse(
+            "abstract Base\n"
+            "feature run/potentialinit false true\n"
+            "feature eval/a false true\n"
+            "feature eval/b false true\n"
+            "feature keep x y\n", d);
+        auto derived=parse(
+            "analysis X\nlibrary y\ninherits Base\n"
+            "ignore run/potentialinit reason=hidden\n"
+            "ignore eval/* reason=hidden\n"
+            "feature eval/b true\n"
+            "feature keep x\n", d);
+        expect(d.errors.empty(), "inheritance manifests parse");
+        std::map<std::string, Entry> entries;
+        mergeInheritedEntries(entries, base);
+        expect(entries.size()==4, "base entries merged");
+        mergeInheritedEntries(entries, derived);
+        expect(!entries.count("run/potentialinit"), "derived ignore removes inherited entry");
+        expect(!entries.count("eval/a"), "derived glob ignore removes inherited entry");
+        expect(entries.count("eval/b") && entries["eval/b"].values.size()==1, "own entry kept despite own glob ignore");
+        expect(entries.count("keep") && entries["keep"].values.size()==1, "derived entry overrides inherited one");
+    }
+
     if (failures)
     {
         std::cerr << failures << " failures" << std::endl;

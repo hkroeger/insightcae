@@ -422,6 +422,16 @@ struct EffectiveManifest
 };
 
 
+/**
+ * merge the entries of one manifest of the inheritance chain (bases first)
+ * into entries: its ignore lines remove matching inherited entries, its
+ * entries override inherited ones with the same path
+ */
+void mergeInheritedEntries(
+    std::map<std::string, Entry>& entries,
+    const Manifest& m );
+
+
 EffectiveManifest resolve(
     const Repository& repo,
     const Manifest& m,

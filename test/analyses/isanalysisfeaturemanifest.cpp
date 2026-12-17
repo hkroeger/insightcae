@@ -20,6 +20,7 @@
 #include "openfoam/ofes.h"
 #include "openfoam/openfoamcase.h"
 #include "openfoam/openfoamdict.h"
+#include "openfoam/oftimedirectories.h"
 
 #include "openfoamtestcase.h" // checkSolverOutput
 
@@ -101,8 +102,11 @@ void usage(std::ostream& os)
 "                                  failed test of the last ctest run) with its command\n"
 "                                  line and environment in this process, for debugging\n"
 "                                  with one run configuration; --list numbers the failed tests\n"
-"  run <manifest> <config-id> [--ofe <name>] [--workdir <dir>] [--case-from <dir>]\n"
-"                                  run one test configuration\n"
+"  run <manifest> <config-id> [--ofe <name>] [--workdir <dir>] [--case-from <dir>] [--dry-run]\n"
+"                                  run one test configuration; setup configurations\n"
+"                                  run the solver for a single time step on the real\n"
+"                                  mesh (--dry-run: ESI \"<solver> -dry-run\" instead,\n"
+"                                  which uses a 1D column mesh)\n"
 "                                  (exit code 0: passed, 77: skipped, other: failed);\n"
 "                                  eval configurations evaluate a copy of the case\n"
 "                                  in --case-from (the work directory of smk01)\n"
@@ -341,6 +345,78 @@ int checkResults(
         }
     }
     return 0;
+}
+
+
+/**
+ * setup check of an OpenFOAM case: by default, the solver runs a single time
+ * step on the real mesh (decomposed cases in parallel). The ESI "-dry-run"
+ * replaces the mesh by a 1D column mesh, on which cell sets, AMI patches,
+ * force function objects etc. of the real case fail ("--dry-run" selects it
+ * nevertheless).
+ */
+bool useDryRunCaseCheck = false;
+
+/**
+ * restores a file from its backup copy on destruction
+ */
+struct FileBackup
+{
+    fs::path file, backup;
+    explicit FileBackup(const fs::path& f)
+        : file(f), backup(f.string()+".casecheck")
+    {
+        fs::copy_file(file, backup, fs::copy_options::overwrite_existing);
+    }
+    ~FileBackup()
+    {
+        try { fs::copy_file(backup, file, fs::copy_options::overwrite_existing); fs::remove(backup); }
+        catch (...) {}
+    }
+};
+
+int decomposedProcessorCount(const fs::path& workdir)
+{
+    int n=0;
+    while (fs::is_directory(workdir/("processor"+std::to_string(n)))) ++n;
+    return n;
+}
+
+/**
+ * runs one time step of app on the case in workdir, the solver output is
+ * appended to out. Throws, if the solver fails.
+ */
+void runSingleTimeStep(
+    const OpenFOAMCase& c,
+    const fs::path& workdir,
+    const std::string& app,
+    std::vector<std::string>& out )
+{
+    fs::path cdf=workdir/"system"/"controlDict";
+    OFDictData::dictFile cd;
+    readOpenFOAMDict(cdf, cd);
+
+    int np=decomposedProcessorCount(workdir);
+    auto tdl=listTimeDirectories(np>1 ? workdir/"processor0" : workdir);
+    double t0 = tdl.empty() ? 0. : tdl.rbegin()->first;
+
+    if (cd.find("deltaT")==cd.end())
+        throw insight::Exception("controlDict has no deltaT: cannot run a single time step");
+    double dt=cd.getDoubleOrInt("deltaT");
+
+    cd["startFrom"]="latestTime";
+    cd["stopAt"]="endTime";
+    cd["endTime"]=t0+dt;
+    cd["adjustTimeStep"]=false;
+    cd["writeControl"]="timeStep";
+    cd["writeInterval"]=1000000; // no result output
+
+    FileBackup bak(cdf);
+    {
+        std::ofstream f(cdf.string());
+        writeOpenFOAMDict(f, cd, "controlDict");
+    }
+    c.executeCommand(workdir, app, {}, &out, np>1 ? np : 0);
 }
 
 
@@ -631,23 +707,28 @@ int runConfiguration(
             std::cout << "note: the case in the work directory has no solver application,"
                          " it is not started" << std::endl;
         }
-        else if (canDryRun)
+        else if (!useDryRunCaseCheck || canDryRun)
         {
-            std::cout << "checking the case with \"" << app << " -dry-run\"" << std::endl;
+            const std::string what = useDryRunCaseCheck ? (app+" -dry-run") : (app+", single time step");
+            const fs::path logfile = workdir/(useDryRunCaseCheck ? "log.dryrun" : "log.singlestep");
+            std::cout << "checking the case with \"" << what << "\"" << std::endl;
             std::vector<std::string> out;
             try
             {
-                c.executeCommand(workdir, app, {"-dry-run"}, &out);
+                if (useDryRunCaseCheck)
+                    c.executeCommand(workdir, app, {"-dry-run"}, &out);
+                else
+                    runSingleTimeStep(c, workdir, app, out);
             }
             catch (const std::exception& e)
             {
-                std::ofstream log((workdir/"log.dryrun").string());
+                std::ofstream log(logfile.string());
                 for (const auto& l: out) log << l << "\n";
-                std::cout << "FAILED: " << app << " -dry-run failed:\n" << e.what() << std::endl;
+                std::cout << "FAILED: " << what << " failed:\n" << e.what() << std::endl;
                 return 1;
             }
             {
-                std::ofstream log((workdir/"log.dryrun").string());
+                std::ofstream log(logfile.string());
                 for (const auto& l: out) log << l << "\n";
             }
             try
@@ -1244,6 +1325,7 @@ int dispatch(const std::vector<std::string>& argl, int argc, char* argv[])
                 if (o=="--ofe") ofe=args.next("--ofe");
                 else if (o=="--workdir") workdir=args.next("--workdir");
                 else if (o=="--case-from") caseFrom=args.next("--case-from");
+                else if (o=="--dry-run") useDryRunCaseCheck=true;
                 else throw insight::Exception("unknown option %s", o.c_str());
             }
             return runConfiguration(repo, mi, file, id, ofe, workdir, caseFrom, verbose);

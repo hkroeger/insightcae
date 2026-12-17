@@ -2,6 +2,8 @@
 #include "base/hierarchicalelement.h"
 
 #include <QLabel>
+#include <QColor>
+#include <QFont>
 #include <QAbstractProxyModel>
 #include "qtextensions.h"
 
@@ -67,8 +69,7 @@ IQHierarchicalDataElement::IQHierarchicalDataElement(
     insight::hierarchicalData::Element *element )
     : std::observer_ptr<insight::hierarchicalData::Element>(element),
     QObject(parent),
-    model_(model),
-    checkState_(Qt::Checked)
+    model_(model)
 {}
 
 
@@ -231,7 +232,7 @@ QString IQHierarchicalDataElement::name() const
 QVariant IQHierarchicalDataElement::value() const
 {
     return QString::fromStdString(
-        (*this)->plainTextRepresentation() );
+        (*this)->summaryText() );
 }
 
 bool IQHierarchicalDataElement::canSetValue() const
@@ -260,30 +261,54 @@ bool IQHierarchicalDataElement::setValue(QVariant value)
 
 Qt::CheckState IQHierarchicalDataElement::isChecked() const
 {
-    return checkState_;
+    switch (model_->session().checkState(*get()))
+    {
+    case insight::HierarchicalDataEditSession::CheckState::Unchecked:
+        return Qt::Unchecked;
+    case insight::HierarchicalDataEditSession::CheckState::PartiallyChecked:
+        return Qt::PartiallyChecked;
+    default:
+        return Qt::Checked;
+    }
 }
 
 
 
 void IQHierarchicalDataElement::setChecked( Qt::CheckState cs )
 {
-    checkState_=cs;
+    // propagates to children and parents
+    model_->session().setChecked( *get(), cs!=Qt::Unchecked );
 }
 
 
 
 QVariant IQHierarchicalDataElement::backgroundColor() const
 {
+    if (model_->session().displayHints(*get()).necessary)
+        return QColor(Qt::yellow);
+
     return QVariant();
 }
 
 QVariant IQHierarchicalDataElement::textColor() const
 {
+    auto dh = model_->session().displayHints(*get());
+    if (dh.hidden)
+        return QColor(Qt::gray);
+    if (dh.expert)
+        return QColor(Qt::lightGray);
+
     return QVariant();
 }
 
 QVariant IQHierarchicalDataElement::textFont() const
 {
+    if (model_->session().displayHints(*get()).modified)
+    {
+        QFont f;
+        f.setBold(true);
+        return f;
+    }
     return QVariant();
 }
 
@@ -326,7 +351,7 @@ QVBoxLayout* IQHierarchicalDataElement::populateEditControls(
 
 void IQHierarchicalDataElement::checkEnabledOrDisabled()
 {
-    Q_EMIT setControlsEnabled(!model_->editingIsDisabled_);
+    Q_EMIT setControlsEnabled(model_->editingIsEnabled());
 }
 
 

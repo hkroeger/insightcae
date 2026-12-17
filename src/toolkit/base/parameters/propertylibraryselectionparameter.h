@@ -116,6 +116,8 @@ public:
     std::vector<std::string> selectionKeys() const override;
     void setSelection ( const std::string& sel ) override;
     const std::string& selection() const override;
+
+    std::string summaryText() const override;
     std::string iconPathForKey(const std::string& key) const override;
 
 

@@ -21,6 +21,7 @@
 
 class QVBoxLayout;
 class IQParameterSetModel;
+namespace insight { class ParameterEditSession; }
 class IQCADModel3DViewer;
 
 QString mat2Str(const arma::mat& m);
@@ -28,10 +29,6 @@ QString mat2Str(const arma::mat& m);
 class TOOLKIT_GUI_EXPORT IQParameter
     : public IQHierarchicalDataElement
 {
-
-private:
-  // cache state
-  mutable boost::optional<bool> markedAsModified_;
 
 public:
   declareType("IQParameter");
@@ -46,18 +43,20 @@ public:
 
   void connectSignals() override;
 
-  void resetModificationState();
-  void resetCachedState() override;
-  virtual bool isModified() const;
-
-  QVariant backgroundColor() const override;
-  QVariant textColor() const override;
-  QVariant textFont() const override;
+  /**
+   * @brief isModified
+   * true, if the parameter differs from its default (cached by the session)
+   */
+  bool isModified() const;
 
   QVBoxLayout* populateEditControls(
           QWidget* editControlsContainer,
           IQCADModel3DViewer *viewer ) override;
 
+  /**
+   * @brief applyProposition
+   * assign the selected proposition to the parameter
+   */
   virtual void applyProposition(
       const insight::ParameterSet& propositions,
       const std::string& selectProposition );
@@ -67,6 +66,13 @@ public:
   static QAbstractItemDelegate* createIQParameterGridViewDelegate(QWidget *parent);
 
   IQParameterSetModel* psModel() const;
+
+  /**
+   * @brief parameterSession
+   * @return
+   * the session, if the model is an IQParameterSetModel, null otherwise
+   */
+  insight::ParameterEditSession* parameterSession() const;
 
 };
 

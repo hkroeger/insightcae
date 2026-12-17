@@ -20,11 +20,6 @@ IQArrayParameter::IQArrayParameter
 {}
 
 
-QVariant IQArrayParameter::value() const
-{
-  return QString( "array[%1]" )
-        .arg( parameter().size() );
-}
 
 
 

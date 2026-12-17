@@ -16,11 +16,6 @@ IQLabeledArrayParameter::IQLabeledArrayParameter
 {}
 
 
-QVariant IQLabeledArrayParameter::value() const
-{
-    return QString( "labeledarray[%1]" )
-        .arg(parameter().size());
-}
 
 
 

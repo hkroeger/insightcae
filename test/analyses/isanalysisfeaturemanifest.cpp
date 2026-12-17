@@ -105,7 +105,8 @@ void usage(std::ostream& os)
 "  run <manifest> <config-id> [--ofe <name>] [--workdir <dir>] [--case-from <dir>] [--dry-run]\n"
 "                                  run one test configuration; setup configurations\n"
 "                                  run the solver for a single time step on the real\n"
-"                                  mesh (--dry-run: ESI \"<solver> -dry-run\" instead,\n"
+"                                  mesh, with the time step control of the case\n"
+"                                  (--dry-run: ESI \"<solver> -dry-run\" instead,\n"
 "                                  which uses a 1D column mesh)\n"
 "                                  (exit code 0: passed, 77: skipped, other: failed);\n"
 "                                  eval configurations evaluate a copy of the case\n"
@@ -383,8 +384,42 @@ int decomposedProcessorCount(const fs::path& workdir)
 }
 
 /**
+ * removes all time directories later than t0 on destruction
+ * (in the case directory and in the processor directories)
+ */
+struct LaterTimeDirectoriesRemover
+{
+    fs::path workdir;
+    double t0;
+    LaterTimeDirectoriesRemover(const fs::path& w, double t)
+        : workdir(w), t0(t)
+    {}
+    ~LaterTimeDirectoriesRemover()
+    {
+        std::vector<fs::path> dirs{workdir};
+        for (int i=0, n=decomposedProcessorCount(workdir); i<n; ++i)
+            dirs.push_back(workdir/("processor"+std::to_string(i)));
+        for (const auto& d: dirs)
+        {
+            try
+            {
+                for (const auto& td: listTimeDirectories(d))
+                    if (td.first > t0)
+                        fs::remove_all(td.second);
+            }
+            catch (...) {}
+        }
+    }
+};
+
+/**
  * runs one time step of app on the case in workdir, the solver output is
  * appended to out. Throws, if the solver fails.
+ *
+ * The time step control of the case is kept (adjustTimeStep, maxCo, ...):
+ * the configured deltaT is only the initial value for setInitialDeltaT.
+ * The solver stops after the first step by "stopAt nextWrite" with a write
+ * after every step. The written time directory is removed afterwards.
  */
 void runSingleTimeStep(
     const OpenFOAMCase& c,
@@ -404,13 +439,18 @@ void runSingleTimeStep(
         throw insight::Exception("controlDict has no deltaT: cannot run a single time step");
     double dt=cd.getDoubleOrInt("deltaT");
 
-    cd["startFrom"]="latestTime";
-    cd["stopAt"]="endTime";
-    cd["endTime"]=t0+dt;
-    cd["adjustTimeStep"]=false;
-    cd["writeControl"]="timeStep";
-    cd["writeInterval"]=1000000; // no result output
+    double endTime = t0+dt;
+    if (cd.find("endTime")!=cd.end())
+        endTime=std::max(endTime, cd.getDoubleOrInt("endTime"));
 
+    cd["startFrom"]="latestTime";
+    cd["stopAt"]="nextWrite";
+    cd["endTime"]=endTime;
+    cd["writeControl"]="timeStep";
+    cd["writeInterval"]=1;
+
+    // destroyed after the controlDict was restored
+    LaterTimeDirectoriesRemover cleanup(workdir, t0);
     FileBackup bak(cdf);
     {
         std::ofstream f(cdf.string());

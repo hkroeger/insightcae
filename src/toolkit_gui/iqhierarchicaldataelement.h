@@ -52,7 +52,6 @@ public:
 private:
     IQHierarchicalDataModel *model_;
 
-    Qt::CheckState checkState_;
 
 public:
     declareType("IQHierarchicalDataElement");
@@ -108,14 +107,18 @@ public:
     Qt::CheckState isChecked() const;
     void setChecked( Qt::CheckState cs );
 
+    /**
+     * appearance, default: mapped from the display hints of the session
+     */
     virtual QVariant backgroundColor() const;
     virtual QVariant textColor() const;
     virtual QVariant textFont() const;
 
     /**
      * @brief resetCachedState
-     * discard any cached display state (e.g. modification state),
+     * discard any cached display state of the wrapper,
      * which depends on the element value or on external data
+     * (the modification state is cached by the session)
      */
     virtual void resetCachedState();
 

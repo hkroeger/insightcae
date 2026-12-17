@@ -308,6 +308,12 @@ std::string ParameterSet::latexRepresentation(
 
 
 
+std::string ParameterSet::summaryText() const
+{
+  // the children are displayed instead
+  return std::string();
+}
+
 std::string ParameterSet::plainTextRepresentation(int indent) const
 {
   std::string result="\n";

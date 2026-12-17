@@ -208,6 +208,11 @@ void PropertyLibrarySelectionParameter::setSelection ( const std::string& sel )
 
 
 
+std::string PropertyLibrarySelectionParameter::summaryText() const
+{
+    return selection();
+}
+
 const std::string& PropertyLibrarySelectionParameter::selection() const
 {
     return value_;

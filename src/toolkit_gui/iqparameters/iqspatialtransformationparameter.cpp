@@ -40,41 +40,6 @@ IQSpatialTransformationParameter::IQSpatialTransformationParameter
 
 
 
-QVariant IQSpatialTransformationParameter::value() const
-{
-  if (parameter()().isIdentityTransform())
-      return QString("identity");
-  else
-  {
-
-      QStringList shortDescActions;
-
-      {
-          arma::mat tr=parameter()().translate();
-          if (arma::norm(tr, 2)>insight::SMALL)
-              shortDescActions<<QString("+[%1 %2 %3]").arg(tr(0)).arg(tr(1)).arg(tr(2));
-      }
-
-      {
-          arma::mat rpy=parameter()().rollPitchYaw();
-          if (fabs(rpy(0))>insight::SMALL)
-              shortDescActions<<QString("Roll %1°").arg(rpy(0));
-
-          if (fabs(rpy(1))>insight::SMALL)
-              shortDescActions<<QString("Pitch %1°").arg(rpy(1));
-
-          if (fabs(rpy(2))>insight::SMALL)
-              shortDescActions<<QString("Yaw %1°").arg(rpy(2));
-      }
-
-      {
-          if (fabs(parameter()().scale()-1.)>insight::SMALL)
-              shortDescActions<<QString("*%1").arg(parameter()().scale());
-      }
-
-      return shortDescActions.join(" > ");
-  }
-}
 
 
 

@@ -370,6 +370,11 @@ std::string CADSketchParameter::latexRepresentation(
 
 
 
+std::string CADSketchParameter::summaryText() const
+{
+    return "(sketch with "+std::to_string(sketch().size())+" entities)";
+}
+
 std::string CADSketchParameter::plainTextRepresentation(int indent) const
 {
     return "(sketched)";

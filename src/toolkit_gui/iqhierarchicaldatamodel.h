@@ -4,7 +4,9 @@
 #include "toolkit_gui_export.h"
 #include "base/hierarchicalelement.h"
 
-#include "iqundoredostack.h"
+#include "base/hierarchicaldataeditsession.h"
+#include <QPointer>
+#include <QAction>
 
 #include <QObject>
 #include <QAbstractItemModel>
@@ -22,40 +24,27 @@ class IQHierarchicalDataModel;
 
 /**
  * @brief The ParameterErrorState class
- * as long as an object of this class exists,
- * an error is signalled in all connected views.
+ * only kept for the severity enum.
+ * Error marks are managed by insight::HierarchicalDataEditSession.
  */
-class TOOLKIT_GUI_EXPORT ParameterErrorState
-    : public boost::noncopyable,
-      public std::observable
+struct TOOLKIT_GUI_EXPORT ParameterErrorState
 {
-public:
     enum Severity
     {
         Yellow, Red
     };
-private:
-    IQHierarchicalDataModel& model_;
-    std::string parameterPath_;
-    Severity severity_;
-    QString explanation_;
-
-public:
-    ParameterErrorState(
-        IQHierarchicalDataModel& model,
-        const std::string& parameterPath,
-        const QString& explanation,
-        Severity s = Severity::Yellow );
-    ~ParameterErrorState();
-
-    QVariant data(const QModelIndex &index, int role) const;
 };
 
 
 
+/**
+ * @brief The IQHierarchicalDataModel class
+ * Qt item model adapter of an insight::HierarchicalDataEditSession.
+ * Editing lock, bulk updates, undo/redo, check states and error marks
+ * are managed by the (Qt-free) session.
+ */
 class IQHierarchicalDataModel
-: public QAbstractItemModel,
-      public IQUndoRedoStack
+: public QAbstractItemModel
 {
     Q_OBJECT
 
@@ -66,13 +55,15 @@ public:
         stringPathCol=2,
         iqParamCol=3;
 
+    typedef insight::HierarchicalDataEditSession::EditingDisabler EditingDisabler;
+    typedef insight::HierarchicalDataEditSession::BulkUpdateGuard BulkUpdateGuard;
+    typedef insight::HierarchicalDataEditSession::UndoRecordingBlocker UndoRecordingBlocker;
+
 private:
     friend class IQHierarchicalDataElement;
-    friend class ParameterErrorState;
-    friend class BulkUpdateGuard;
 
-    std::unique_ptr<insight::hierarchicalData::Element> data_;
-    mutable std::unique_ptr<insight::hierarchicalData::Element> dataBeforeLastChange_;
+    std::unique_ptr<insight::HierarchicalDataEditSession> session_;
+    std::vector<boost::signals2::scoped_connection> sessionConnections_;
 
     mutable std::key_observer_map<IQHierarchicalDataElement, int>
         wrappers_;
@@ -82,40 +73,41 @@ private:
 
     int countDisplayedChildren(const QModelIndex& index) const;
 
-    std::atomic<bool>
-        editingIsDisabled_;
+    // undo/redo actions of the GUI
+    QPointer<QAction> undoAction_, redoAction_;
+    QString initialUndoActionText_, initialRedoActionText_;
+    void updateUndoRedoActions();
 
-    bool bulkUpdateInProgress_ = false;
+    void notifyErrorMarkChange(const std::string& path);
 
-    void editingOff();
-    void editingOn();
-
-    bool selectableElements_;
-
-    std::set<ParameterErrorState*> errors_;
-
+    void connectSession();
 
 public:
     bool editingIsEnabled() const;
 
+    insight::HierarchicalDataEditSession& session();
+    const insight::HierarchicalDataEditSession& session() const;
 
-    class UndoState
-        : public IQUndoRedoStackState,
-          public std::unique_ptr<insight::hierarchicalData::Element>
-    {
-    public:
-        UndoState(
-            const QString& description,
-            std::unique_ptr<insight::hierarchicalData::Element>&& sk );
-    };
+    /**
+     * @brief addUndoAction
+     * connect an action, which triggers undo
+     * (its text and enabled state are updated with the undo stack)
+     */
+    void addUndoAction(QAction* act);
+    void addRedoAction(QAction* act);
+    void undo();
+    void redo();
 
 protected:
-    void applyUndoState(const IQUndoRedoStackState& state) override;
-    IQUndoRedoStackStatePtr createUndoState(const QString& description) const override;
-
     void setCheckState(const QModelIndex &idx, bool checked);
-    void updateParentCheckState(const QModelIndex &idx);
-    void setChildrenCheckstate(const QModelIndex& idx, bool checked);
+
+    /**
+     * @brief IQHierarchicalDataModel
+     * adapter for a ready-made session (e.g. of a derived session class)
+     */
+    IQHierarchicalDataModel(
+        std::unique_ptr<insight::HierarchicalDataEditSession>&& session,
+        QObject *parent );
 
 protected Q_SLOTS:
     void handleDataChangeForUndo(
@@ -124,35 +116,7 @@ protected Q_SLOTS:
         const QVector<int> &roles = QVector<int>() );
 
 public:
-    class UndoRecordingBlocker
-    {
-        friend class IQHierarchicalDataModel;
-
-        IQHierarchicalDataModel* model_;
-    protected:
-        UndoRecordingBlocker(IQHierarchicalDataModel* model)
-            : model_(model)
-        {
-            disconnect(
-                model_, &IQHierarchicalDataModel::dataChanged,
-                model_, &IQHierarchicalDataModel::handleDataChangeForUndo
-                );
-        }
-    public:
-        ~UndoRecordingBlocker()
-        {
-            connect(
-                model_, &IQHierarchicalDataModel::dataChanged,
-                model_, &IQHierarchicalDataModel::handleDataChangeForUndo
-                );
-        }
-    };
-
-    inline std::shared_ptr<UndoRecordingBlocker> blockUndoRecording()
-    {
-        return std::shared_ptr<UndoRecordingBlocker>(
-            new UndoRecordingBlocker(this) );
-    }
+    std::shared_ptr<UndoRecordingBlocker> blockUndoRecording();
 
     static insight::hierarchicalData::Element* elementOfIndex(const QModelIndex& idx);
 
@@ -201,24 +165,8 @@ public:
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     bool setData(const QModelIndex &index, const QVariant &value, int role) override;
 
-    class EditingDisabler
-    {
-        IQHierarchicalDataModel& psm_;
-    public:
-        std::function<void()> additionalCleanup;
-
-        EditingDisabler(IQHierarchicalDataModel& psm);
-        ~EditingDisabler();
-    };
     std::shared_ptr<EditingDisabler> disableEditing();
 
-    class BulkUpdateGuard
-    {
-        IQHierarchicalDataModel& m_;
-    public:
-        BulkUpdateGuard(IQHierarchicalDataModel& m);
-        ~BulkUpdateGuard();
-    };
     std::shared_ptr<BulkUpdateGuard> beginBulkUpdate();
     bool isBulkUpdateInProgress() const;
 
@@ -252,10 +200,7 @@ public:
     void invalidateCachedStates();
 
     const insight::hierarchicalData::Element& getHierarchicalData() const;
-    inline bool hasData() const
-    {
-        return bool(data_);
-    }
+    bool hasData() const;
 
     void issueEphemeralError(
         const std::string& parameterPath,

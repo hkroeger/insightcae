@@ -245,6 +245,14 @@ public:
 
     std::string plainTextRepresentation(int indent=0) const override;
 
+    /**
+     * @brief summaryText
+     * short one-line text, which summarizes the value
+     * (e.g. in the value column of tree views).
+     * Default: plain text representation
+     */
+    virtual std::string summaryText() const;
+
     bool hasParent() const;
     Element& parent();
     const Element& parent() const;

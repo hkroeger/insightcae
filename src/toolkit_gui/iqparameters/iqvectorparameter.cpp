@@ -153,11 +153,7 @@ void IQVectorParameter::applyProposition(
     const insight::ParameterSet &propositions,
     const std::string &selectedProposition)
 {
-    const auto& pp=
-        propositions.get<insight::VectorParameter>(
-        selectedProposition);
-
-    parameterRef().assignFrom(pp);
+    IQParameter::applyProposition(propositions, selectedProposition);
 
     lineEdit->setText(
         QString::fromStdString(

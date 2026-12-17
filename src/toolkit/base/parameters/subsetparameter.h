@@ -222,6 +222,7 @@ public:
       const FileStorageInfo& fsi ) const override;
 
   std::string plainTextRepresentation(int indent) const override;
+  std::string summaryText() const override;
 
   bool isPacked() const override;
   void pack() override;

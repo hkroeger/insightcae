@@ -319,6 +319,11 @@ std::string SelectableSubsetParameter::latexRepresentation(
 
 
 
+std::string SelectableSubsetParameter::summaryText() const
+{
+  return selection();
+}
+
 std::string SelectableSubsetParameter::plainTextRepresentation(int indent) const
 {
   std::ostringstream os;

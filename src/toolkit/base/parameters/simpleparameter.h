@@ -122,6 +122,18 @@ public:
         return SimpleLatex( toString ( value_ ) ).toPlainText();
     }
 
+    std::string summaryText() const override
+    {
+        if constexpr (std::is_same<T, bool>::value)
+        {
+            return value_ ? "true" : "false";
+        }
+        else
+        {
+            return plainTextRepresentation(0);
+        }
+    }
+
 
 protected:
     std::unique_ptr<insight::hierarchicalData::Element> doCloneUninitialized() const override

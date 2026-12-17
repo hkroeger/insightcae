@@ -81,6 +81,7 @@ public:
         const FileStorageInfo& fsi ) const override;
 
     std::string plainTextRepresentation(int indent) const override;
+    std::string summaryText() const override;
 
     std::unique_ptr<DoubleParameter> toDoubleParameter ( RangeList::const_iterator i ) const;
 

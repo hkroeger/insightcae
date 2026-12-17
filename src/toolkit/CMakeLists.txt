@@ -75,6 +75,8 @@ add_library(toolkit SHARED
 
 
     base/hierarchicalelement.h base/hierarchicalelement.cpp
+    base/hierarchicaldataeditsession.h base/hierarchicaldataeditsession.cpp
+    base/parametereditsession.h base/parametereditsession.cpp
 
     base/parameter.cpp base/parameter.h
     base/parameters/simpleparameter.cpp base/parameters/simpleparameter.h

@@ -41,7 +41,6 @@ public:
       insight::hierarchicalData::Element* element
   );
 
-  QVariant value() const override;
 };
 
 #endif // IQPROPERTYLIBRARYSELECTIONPARAMETER_H

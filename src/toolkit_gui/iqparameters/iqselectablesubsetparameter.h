@@ -23,7 +23,6 @@ public:
 
   void populateContextMenu(QMenu* m, IQCADModel3DViewer *viewer) override;
 
-  QVariant value() const override;
 };
 
 

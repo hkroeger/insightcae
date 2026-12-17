@@ -24,14 +24,6 @@ IQMatrixParameter::IQMatrixParameter
 }
 
 
-QVariant IQMatrixParameter::value() const
-{
-  const auto& p = parameter();
-  return
-      QString("matrix %1x%2")
-      .arg( p().n_rows )
-      .arg( p().n_cols );
-}
 
 
 

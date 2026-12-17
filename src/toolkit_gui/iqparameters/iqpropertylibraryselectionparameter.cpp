@@ -35,7 +35,3 @@ IQPropertyLibrarySelectionParameter::IQPropertyLibrarySelectionParameter
 
 
 
-QVariant IQPropertyLibrarySelectionParameter::value() const
-{
-    return QString::fromStdString(parameter().selection());
-}

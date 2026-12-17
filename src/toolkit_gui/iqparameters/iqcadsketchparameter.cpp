@@ -39,11 +39,6 @@ IQCADSketchParameter::IQCADSketchParameter
 
 
 
-QVariant IQCADSketchParameter::value() const
-{
-    // return "(sketch)";
-    return QString("(sketch with %1 entities)").arg(parameter().sketch().size());
-}
 
 
 

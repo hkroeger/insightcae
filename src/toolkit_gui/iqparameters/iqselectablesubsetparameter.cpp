@@ -123,9 +123,5 @@ void IQSelectableSubsetParameter::populateContextMenu(
       );
 }
 
-QVariant IQSelectableSubsetParameter::value() const
-{
-    return QString::fromStdString(parameter().selection());
-}
 
 

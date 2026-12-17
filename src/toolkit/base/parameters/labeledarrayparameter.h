@@ -143,6 +143,7 @@ public:
         int documentHierarchyLevel,
         const FileStorageInfo& fsi ) const override;
     std::string plainTextRepresentation(int indent) const override;
+    std::string summaryText() const override;
 
     void resolveRelativePaths(const boost::filesystem::path& baseDirectory) override;
     bool isPacked() const override;

@@ -366,6 +366,11 @@ std::string ArrayParameter::latexRepresentation(
 
 
 
+std::string ArrayParameter::summaryText() const
+{
+  return "array["+std::to_string(size())+"]";
+}
+
 std::string ArrayParameter::plainTextRepresentation(int indent) const
 {
   std::ostringstream os;

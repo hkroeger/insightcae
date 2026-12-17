@@ -62,7 +62,3 @@ void IQSubsetParameter::populateContextMenu(
         );
 }
 
-QVariant IQSubsetParameter::value() const
-{
-    return QVariant();
-}

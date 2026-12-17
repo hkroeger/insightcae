@@ -433,6 +433,11 @@ std::string Element::plainTextRepresentation(int indent) const
     return "("+type()+")";
 }
 
+std::string Element::summaryText() const
+{
+    return plainTextRepresentation(0);
+}
+
 bool Element::hasParent() const
 {
     return parent_.valid();

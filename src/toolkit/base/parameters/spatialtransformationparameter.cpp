@@ -3,6 +3,9 @@
 #include "base/spatialtransformation.h"
 #include "base/warningdispatcher.h"
 
+#include "boost/format.hpp"
+#include "boost/algorithm/string/join.hpp"
+
 namespace insight {
 
 
@@ -89,6 +92,35 @@ std::string SpatialTransformationParameter::latexRepresentation(
 
 
 
+
+std::string SpatialTransformationParameter::summaryText() const
+{
+  const auto& t = operator()();
+
+  if (t.isIdentityTransform())
+    return "identity";
+
+  auto num = [](double v) { return str(boost::format("%g") % v); };
+
+  std::vector<std::string> actions;
+
+  arma::mat tr=t.translate();
+  if (arma::norm(tr, 2)>SMALL)
+    actions.push_back("+["+num(tr(0))+" "+num(tr(1))+" "+num(tr(2))+"]");
+
+  arma::mat rpy=t.rollPitchYaw();
+  if (fabs(rpy(0))>SMALL)
+    actions.push_back("Roll "+num(rpy(0))+"°");
+  if (fabs(rpy(1))>SMALL)
+    actions.push_back("Pitch "+num(rpy(1))+"°");
+  if (fabs(rpy(2))>SMALL)
+    actions.push_back("Yaw "+num(rpy(2))+"°");
+
+  if (fabs(t.scale()-1.)>SMALL)
+    actions.push_back("*"+num(t.scale()));
+
+  return boost::algorithm::join(actions, " > ");
+}
 
 std::string SpatialTransformationParameter::plainTextRepresentation(int indent) const
 {

@@ -736,6 +736,11 @@ std::string LabeledArrayParameter::latexRepresentation(
 
 
 
+std::string LabeledArrayParameter::summaryText() const
+{
+  return "labeledarray["+std::to_string(size())+"]";
+}
+
 std::string LabeledArrayParameter::plainTextRepresentation(int indent) const
 {
     std::ostringstream os;

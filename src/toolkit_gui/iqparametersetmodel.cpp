@@ -51,27 +51,11 @@ IQParameterSetModel::IQParameterSetModel(
     boost::optional<const insight::ParameterSet&> defaultps,
     QObject *parent
     )
-  : IQHierarchicalDataModel( std::move(ps), parent )
-{
-    if (defaultps)
-    {
-        if (defaultParameterSet_)
-        {
-            defaultParameterSet_->assignFrom( *defaultps );
-        }
-        else
-        {
-            defaultParameterSet_=
-                 defaultps->cloneAs<insight::ParameterSet>();
-        }
-    }
-    else
-    {
-        defaultParameterSet_=
-            getHierarchicalData()
-                .cloneAs<insight::ParameterSet>();
-    }
-}
+  : IQHierarchicalDataModel(
+        std::make_unique<insight::ParameterEditSession>(
+            std::move(ps), defaultps ),
+        parent )
+{}
 
 
 
@@ -358,19 +342,9 @@ void IQParameterSetModel::resetParameterValues(
     const insight::ParameterSet &ps,
     boost::optional<const insight::ParameterSet&> defaultps )
 {
+  parameterSession().resetParameterValues(ps, defaultps);
 
-  if (defaultps)
-  {
-      defaultParameterSet_->assignFrom( *defaultps );
-  }
-  else
-  {
-      defaultParameterSet_->assignFrom( ps );
-  }
-
-  resetValue(ps);
-
-  // defaults have changed
+  // defaults have changed: repaint
   invalidateCachedStates();
 }
 
@@ -379,8 +353,22 @@ void IQParameterSetModel::resetParameterValues(
 void IQParameterSetModel::assignParameterValues(
     const insight::ParameterSet &ps )
 {
-  resetValue(ps);
+  parameterSession().assignParameterValues(ps);
   invalidateCachedStates();
+}
+
+
+
+insight::ParameterEditSession& IQParameterSetModel::parameterSession()
+{
+  return dynamic_cast<insight::ParameterEditSession&>(session());
+}
+
+
+
+const insight::ParameterEditSession& IQParameterSetModel::parameterSession() const
+{
+  return dynamic_cast<const insight::ParameterEditSession&>(session());
 }
 
 
@@ -393,13 +381,13 @@ const insight::ParameterSet &IQParameterSetModel::getParameterSet() const
 
 bool IQParameterSetModel::hasDefaultParameterSet() const
 {
-    return bool(defaultParameterSet_);
+    return parameterSession().hasDefaultParameterSet();
 }
 
 
 const insight::ParameterSet *IQParameterSetModel::defaultParameterSet() const
 {
-    return defaultParameterSet_.get();
+    return parameterSession().defaultParameterSet();
 }
 
 
@@ -464,9 +452,7 @@ IQParameterSetModel::parameterRef(const QModelIndex &index)
 
 insight::Parameter& IQParameterSetModel::parameterRef(const std::string &path)
 {
-    return const_cast<insight::Parameter&>(
-        getHierarchicalData()
-            .get<insight::Parameter>(path) );
+    return parameterSession().parameterRef(path);
 }
 
 
@@ -605,12 +591,7 @@ void IQParameterSetModel::clearPackedData()
 
 std::string IQParameterSetModel::getAnalysisName() const
 {
-    if (auto *aps=dynamic_cast<const insight::AnalysisParameterSet*>(
-            &getHierarchicalData() ) )
-    {
-        return aps->analysisTypeName();
-    }
-    return std::string();
+    return parameterSession().analysisName();
 }
 
 void IQParameterSetModel::resolveRelativePaths(

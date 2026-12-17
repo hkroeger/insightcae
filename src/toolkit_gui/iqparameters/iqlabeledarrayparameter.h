@@ -18,7 +18,6 @@ public:
             insight::hierarchicalData::Element* element
             );
 
-    QVariant value() const override;
 
 
     QVBoxLayout* populateEditControls(

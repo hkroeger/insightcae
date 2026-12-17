@@ -46,10 +46,6 @@ IF(INSIGHT_BUILD_TOOLKIT)
     endif (INSIGHT_BUILD_WORKBENCH)
   endif (INSIGHT_BUILD_GUICOMPONENTS)
 
-  IF(INSIGHT_BUILD_WEBWORKBENCH)
-    add_subdirectory(webworkbench)
-  ENDIF()
-
   if (INSIGHT_BUILD_CAD)
     add_subdirectory(cad)
     add_subdirectory(toolkit_cad)

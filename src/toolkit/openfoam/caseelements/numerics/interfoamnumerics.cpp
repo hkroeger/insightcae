@@ -134,6 +134,7 @@ void interFoamNumerics::addIntoDictionaries(OFdicts& dictionaries) const
     solvers["omega"+f.first]=OFcase().smoothSolverSetup(1e-12, 0.1*f.second, 1);
     solvers["epsilon"+f.first]=OFcase().smoothSolverSetup(1e-8, 0.1*f.second);
     solvers["nuTilda"+f.first]=OFcase().smoothSolverSetup(1e-8, 0.1*f.second);
+    solvers["R"+f.first]=OFcase().smoothSolverSetup(1e-8, 0.1*f.second); // LRR
   }
 
   {
@@ -177,9 +178,12 @@ void interFoamNumerics::addIntoDictionaries(OFdicts& dictionaries) const
   div["div(phi,nuTilda)"]	= "Gauss linearUpwind "+gradNameOrScheme(dictionaries, "grad(nuTilda)");
   div["div(phi,R)"]		= "Gauss linearUpwind "+gradNameOrScheme(dictionaries, "grad(R)");
   div["div(R)"]			= "Gauss linear";
+  div["div((rho*R))"]		= "Gauss linear"; // LRR, two-phase (rho-weighted)
   if (OFversion()>=300)
   {
     div["div(((rho*nuEff)*dev2(T(grad(U)))))"]="Gauss linear";
+    div["div((muEff*dev(T(grad(U)))))"]="Gauss linear"; // laminar (Stokes)
+    div["div(((rho*nu)*dev2(T(grad(U)))))"]="Gauss linear"; // LRR
   }
   else if (OFversion()>=210)
   {

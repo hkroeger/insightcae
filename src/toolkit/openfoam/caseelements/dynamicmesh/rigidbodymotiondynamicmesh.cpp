@@ -54,6 +54,17 @@ void rigidBodyMotionDynamicMesh::addIntoDictionaries(OFdicts& dictionaries) cons
     OFDictData::list libl;
     libl.push_back("\"lib"+name+".so\"");
     libl.push_back("\"libextendedRigidBodyMotion.so\"");
+    // the prescribedVelocity restraint (RBD) is in a separate library,
+    // which not every motion solver library links (e.g. maneuveringMotion)
+    for (const auto& rc: p().rigidBodyMotion.restraints)
+    {
+        if (boost::get<SixDOFRigidBodyMotionSolver::Parameters::restraints_default_prescribedVelocity_type>(
+                &rc.second))
+        {
+            libl.push_back("\"libextendedRigidBodyDynamics.so\"");
+            break;
+        }
+    }
     dynamicMeshDict["motionSolverLibs"]=libl;
 
 

@@ -379,9 +379,15 @@ void runPotentialFoam
   controlDict["timeFormat"]="general";
   controlDict["timePrecision"]=6;
   controlDict["runTimeModifiable"]=true;
-//  OFDictData::list l;
-//  l.push_back("\"libextendedFixedValueBC.so\"");
-//  controlDict.getList("libs")=l;
+  // the fields may use boundary conditions from additional libraries
+  // (e.g. extendedFixedValue): keep the libs of the case
+  if (exists(controlBackup))
+  {
+    OFDictData::dict caseControlDict;
+    readOpenFOAMDict(controlBackup, caseControlDict);
+    if (caseControlDict.find("libs")!=caseControlDict.end())
+      controlDict["libs"]=caseControlDict["libs"];
+  }
   //controlDict.subDict("functions");
   
   OFDictData::dictFile fvSolution;

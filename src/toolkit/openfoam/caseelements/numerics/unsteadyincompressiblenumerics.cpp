@@ -55,6 +55,7 @@ void unsteadyIncompressibleNumerics::addIntoDictionaries(OFdicts& dictionaries) 
   solvers["omegaFinal"]=OFcase().smoothSolverSetup(1e-14, 0, 1);
   solvers["epsilonFinal"]=OFcase().smoothSolverSetup(1e-8, 0);
   solvers["nuTildaFinal"]=OFcase().smoothSolverSetup(1e-8, 0);
+  solvers["RFinal"]=OFcase().smoothSolverSetup(1e-8, 0); // LRR
 
 
   // ============ setup fvSchemes ================================

@@ -64,7 +64,7 @@ void uniformIntensityAndLengthScale::setDirichletBC_omega(OFDictData::dict& BC, 
 void uniformIntensityAndLengthScale::setDirichletBC_epsilon(OFDictData::dict& BC, double U) const
 {
     double uprime=p().I*U;
-    double k=3.*pow(uprime, 2)/2.;
+    double k=max(1e-6, 3.*pow(uprime, 2)/2.); // same floor as k: U=0 (e.g. wave inlet) would give epsilon=0 -> division by zero in k-epsilon models
     double epsilon=pow(0.09, 3./4.)*pow(k, 1.5)/p().l;
     BC["type"]=OFDictData::data("inletOutlet");
     BC["inletValue"]=OFDictData::toUniformField(epsilon);
@@ -83,9 +83,11 @@ void uniformIntensityAndLengthScale::setDirichletBC_nuTilda(OFDictData::dict& BC
 void uniformIntensityAndLengthScale::setDirichletBC_R(OFDictData::dict& BC, double U) const
 {
     double uprime=p().I*U;
+    double k=max(1e-6, 3.*pow(uprime, 2)/2.);
+    double Rii=2.*k/3.; // isotropic: R = 2/3 k I (same floor as k)
     BC["type"]=OFDictData::data("inletOutlet");
     arma::mat R = ArmaMatCmpts{
-        { uprime/3., 0,  0, uprime/3., 0, uprime/3. }
+        { Rii, 0,  0, Rii, 0, Rii }
     };
     BC["inletValue"]=OFDictData::toUniformField(R);
     BC["value"]=OFDictData::toUniformField(R);

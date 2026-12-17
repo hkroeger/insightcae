@@ -93,14 +93,12 @@ bool IQParameterSetModel::setData(const QModelIndex &index, const QVariant &valu
         case Qt::EditRole:
             if (index.column()==labelCol) // change label
             {
-                auto *me = iqElementOfIndex(index);
-                auto *iqp = dynamic_cast<IQLabeledArrayParameter*>(me->parentElement());
-                auto &pp = dynamic_cast<insight::LabeledArrayParameter&>(iqp->parameterRef());
-                auto label = p->name();
-                auto newl = value.toString();
-                if (!newl.isEmpty())
+                auto path = p->path();
+                if (parameterSession().isLabelEditable(path))
                 {
-                    pp.changeLabel(label, newl.toStdString());
+                    parameterSession().changeLabel(
+                        path, value.toString().toStdString() );
+                    return true;
                 }
             }
             break;
@@ -405,25 +403,28 @@ IQParameter *IQParameterSetModel::parameterFromIndex(const QModelIndex &index)
 
 bool IQParameterSetModel::removeRows(int row, int count, const QModelIndex &parent)
 {
-    if (parent.column()==0)
+    if (parent.column()==0 && editingIsEnabled())
     {
-        auto *ip = elementOfIndex(parent);
-        if (auto *iap=dynamic_cast<insight::ArrayParameter*>(ip))
+        // collect first: paths of labeled array elements don't shift,
+        // but array element paths do
+        std::vector<std::string> paths;
+        for (int i=row+count-1; i>=row; --i)
         {
-            for (int i=row+count-1; i>=row; --i)
+            auto ci = index(i, 0, parent);
+            if (auto *e = elementOfIndex(ci))
             {
-                removeArrayElement(index(i, 0, parent));
+                auto path = e->path();
+                if (!parameterSession().canRemoveElement(path))
+                    return false;
+                paths.push_back(path);
             }
-            return true;
         }
-        else if (auto *iap=dynamic_cast<insight::LabeledArrayParameter*>(ip))
+        // last row first
+        for (const auto& path: paths)
         {
-            for (int i=row+count-1; i>=row; --i)
-            {
-                removeLabeledArrayElement(index(i, 0, parent));
-            }
-            return true;
+            parameterSession().removeElement(path);
         }
+        return !paths.empty();
     }
     return false;
 }
@@ -473,32 +474,9 @@ void IQParameterSetModel::appendArrayElement(
 
 void IQParameterSetModel::insertArrayElement(const QModelIndex &index, const insight::Parameter &elem)
 {
-  int iIns=0;
-
-  insight::ArrayParameter *iap(nullptr);
-  // if index points to array, insert there,
-  // otherwise parent is assumed to be array and insert into it
-  if ((iap=dynamic_cast<insight::ArrayParameter*>(
-           elementOfIndex(index))))
-  {
-    iIns=iap->size();
-  }
-  else if ((iap=dynamic_cast<insight::ArrayParameter*>(
-                  elementOfIndex(parent(index)))))
-  {
-    iIns=index.row();
-  }
-
-
-
-  beginInsertRows(index, iIns, iIns);
-  if (iIns == iap->size())
-      iap->appendValue( elem.cloneAs<insight::Parameter>() );
-  else
-      iap->insertValue( iIns, elem.cloneAs<insight::Parameter>() );
-  // auto iqnp=decorateArrayElement(iqap, iIns, iap->elementRef(iIns)/*, 0*/);
-  // iqp->append(iqnp);
-  endInsertRows();
+    // the view is updated through the element's insertion signals
+    parameterSession().insertArrayElement(
+        elementOfIndex(index)->path(), elem );
 }
 
 
@@ -506,27 +484,8 @@ void IQParameterSetModel::insertArrayElement(const QModelIndex &index, const ins
 
 void IQParameterSetModel::removeArrayElement(const QModelIndex &index)
 {
-  auto parentIndex = parent(index);
-  Q_ASSERT( parentIndex.isValid() );
-
-  if (auto *ap = dynamic_cast<insight::ArrayParameter*>(
-          elementOfIndex(parentIndex)))
-  {
-      auto row = index.row();
-
-
-      beginRemoveRows(parentIndex, row, row);
-      ap->eraseValue(row);
-      endRemoveRows();
-      // notifyParameterChange(parentIndex);
-
-      // change name for all subsequent parameters
-      for (int i=row; i<ap->size(); ++i)
-      {
-        // (*aiqp)[i]->setName(QString("%1").arg(i));
-        notifyElementChange( this->index(i, 1, parentIndex) );
-      }
-  }
+    parameterSession().removeElement(
+        elementOfIndex(index)->path() );
 }
 
 
@@ -534,28 +493,8 @@ void IQParameterSetModel::removeArrayElement(const QModelIndex &index)
 
 void IQParameterSetModel::removeLabeledArrayElement(const QModelIndex &index)
 {
-    auto *p = elementOfIndex(index);
-    auto parentIndex = parent(index);
-    Q_ASSERT( parentIndex.isValid() );
-
-    if (auto *ap = dynamic_cast<insight::LabeledArrayParameter*>(
-            elementOfIndex(parentIndex)))
-    {
-        auto row = index.row();
-
-
-        beginRemoveRows(parentIndex, row, row);
-        ap->eraseValue(p->name());
-        endRemoveRows();
-        // notifyParameterChange(parentIndex);
-
-        // change name for all subsequent parameters
-        for (int i=row; i<ap->size(); ++i)
-        {
-            // (*aiqp)[i]->setName(QString("%1").arg(i));
-            notifyElementChange( this->index(i, 1, parentIndex) );
-        }
-    }
+    parameterSession().removeElement(
+        elementOfIndex(index)->path() );
 }
 
 

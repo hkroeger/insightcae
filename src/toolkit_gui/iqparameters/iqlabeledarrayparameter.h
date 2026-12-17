@@ -20,10 +20,6 @@ public:
 
 
 
-    QVBoxLayout* populateEditControls(
-        QWidget* editControlsContainer,
-        IQCADModel3DViewer *viewer ) override;
-
     IQHierarchicalDataElement *createForChild(
         IQHierarchicalDataModel *model,
         insight::hierarchicalData::Element *ce ) override;

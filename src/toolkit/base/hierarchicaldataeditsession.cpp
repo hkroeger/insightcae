@@ -495,4 +495,21 @@ void HierarchicalDataEditSession::invalidateCachedStates()
 {}
 
 
+
+
+ElementActions HierarchicalDataEditSession::actions(const std::string& path)
+{
+    auto acts = ElementActionRegistry::actionsFor(*this, path);
+    if (!editingIsEnabled())
+    {
+        for (auto& a: acts)
+        {
+            if (!a.readOnly)
+                a.enabled = false;
+        }
+    }
+    return acts;
+}
+
+
 } // namespace insight

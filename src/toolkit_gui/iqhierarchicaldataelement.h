@@ -122,9 +122,37 @@ public:
      */
     virtual void resetCachedState();
 
+    /**
+     * @brief populateContextMenu
+     * default: the element actions of the session
+     * (overrides should call the base implementation)
+     */
     virtual void populateContextMenu(
         QMenu* m,
         IQCADModel3DViewer *viewer );
+
+    /**
+     * @brief executeAction
+     * acquire the input of the action (file dialog, input dialog)
+     * and execute it
+     */
+    static void executeAction(
+        QWidget* parent,
+        const insight::ElementAction& action );
+
+    /**
+     * add the session's actions for this element,
+     * which shall appear in context menus
+     */
+    void addActionsToMenu(QMenu* m);
+
+    /**
+     * add buttons for the session's actions for this element,
+     * which shall appear in the edit controls
+     */
+    void addActionButtons(
+        QVBoxLayout* layout,
+        QWidget* editControlsContainer );
 
     virtual QVBoxLayout* populateEditControls(
         QWidget* editControlsContainer,

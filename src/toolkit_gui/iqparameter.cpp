@@ -149,6 +149,8 @@ QVBoxLayout* IQParameter::populateEditControls(
   }
 
 
+  addActionButtons(layout, editControlsContainer);
+
   editControlsContainer->setLayout(layout);
 
   return layout;

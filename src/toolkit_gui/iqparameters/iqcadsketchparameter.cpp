@@ -103,6 +103,8 @@ QVBoxLayout* IQCADSketchParameter::populateEditControls(
 
 void IQCADSketchParameter::populateContextMenu(QMenu *cm, IQCADModel3DViewer *viewer)
 {
+    IQParameter::populateContextMenu(cm, viewer);
+
     if (viewer)
     {
         auto *editAction = new QAction("Edit sketch...");

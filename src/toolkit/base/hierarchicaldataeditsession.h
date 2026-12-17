@@ -33,6 +33,7 @@
 
 #include "base/hierarchicalelement.h"
 #include "base/observer_ptr.h"
+#include "base/elementaction.h"
 
 namespace insight {
 
@@ -384,6 +385,17 @@ public:
      * discard cached display states (e.g. after the defaults changed)
      */
     virtual void invalidateCachedStates();
+
+
+    // ========== actions
+
+    /**
+     * @brief actions
+     * the actions offered for the element at path
+     * (from the ElementActionRegistry).
+     * Actions which change the data are disabled, while editing is disabled.
+     */
+    ElementActions actions(const std::string& path);
 };
 
 

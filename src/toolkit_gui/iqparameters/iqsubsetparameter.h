@@ -18,7 +18,6 @@ public:
         insight::hierarchicalData::Element* element
     );
 
-    void populateContextMenu(QMenu* m, IQCADModel3DViewer *viewer) override;
 
 };
 

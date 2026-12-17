@@ -28,9 +28,6 @@ public:
       IQHierarchicalDataModel* hdmodel,
       insight::hierarchicalData::Element* element
   );
-
-public Q_SLOTS:
-  virtual void deleteFromArray() =0;
 };
 
 
@@ -55,10 +52,6 @@ public:
     : IQBaseParameter(parent, hdmodel, element),
       IQArrayElementParameterBase(parent, hdmodel, element)
   {}
-
-  void populateContextMenu(QMenu* m, IQCADModel3DViewer *viewer) override;
-
-  void deleteFromArray() override;
 };
 
 #endif // IQARRAYELEMENTPARAMETER_H

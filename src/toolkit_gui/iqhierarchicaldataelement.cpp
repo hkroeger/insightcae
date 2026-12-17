@@ -7,6 +7,13 @@
 #include <QAbstractProxyModel>
 #include "qtextensions.h"
 
+#include <QMenu>
+#include <QAction>
+#include <QHBoxLayout>
+#include <QPushButton>
+#include <QInputDialog>
+#include <QLineEdit>
+
 void IQHierarchicalDataElement::invalidate()
 {
     deleteLater();
@@ -316,9 +323,143 @@ void IQHierarchicalDataElement::resetCachedState()
 {}
 
 void IQHierarchicalDataElement::populateContextMenu(
-    QMenu* /*cm*/,
+    QMenu* cm,
     IQCADModel3DViewer */*viewer*/)
-{}
+{
+    addActionsToMenu(cm);
+}
+
+
+
+
+void IQHierarchicalDataElement::executeAction(
+    QWidget* parent,
+    const insight::ElementAction& action )
+{
+    typedef insight::ElementAction::InputNeed IN;
+
+    insight::ElementAction::Input in;
+
+    switch (action.inputNeed)
+    {
+    case IN::OpenFile:
+    case IN::SaveFile:
+    {
+        std::set<FileTypeByExtension> filters;
+        bool first=true;
+        for (const auto& f: action.fileFilters)
+        {
+            filters.insert(FileTypeByExtension(f.extension, f.description, first));
+            first=false;
+        }
+        if (filters.empty())
+        {
+            filters.insert(FileTypeByExtension("*", "all files", true));
+        }
+
+        auto fn = getFileName(
+            parent,
+            QString::fromStdString(
+                action.inputPrompt.empty() ? action.label : action.inputPrompt ),
+            action.inputNeed==IN::OpenFile ? GetFileMode::Open : GetFileMode::Save,
+            filters );
+        if (!fn)
+            return;
+        in.file = fn.asFilesystemPath();
+        break;
+    }
+
+    case IN::Text:
+    {
+        bool ok=false;
+        auto text = QInputDialog::getText(
+            parent,
+            QString::fromStdString(action.label),
+            QString::fromStdString(action.inputPrompt),
+            QLineEdit::Normal,
+            QString::fromStdString(action.defaultText),
+            &ok );
+        if (!ok)
+            return;
+        in.text = text.toStdString();
+        break;
+    }
+
+    case IN::None:
+        break;
+    }
+
+    action.execute(in);
+}
+
+
+
+
+void IQHierarchicalDataElement::addActionsToMenu(QMenu* cm)
+{
+    auto *m = model_;
+    for (const auto& action: m->session().actions((*this)->path()))
+    {
+        if (!action.showInContextMenu())
+            continue;
+
+        auto *qa = new QAction(QString::fromStdString(action.label), cm);
+        qa->setEnabled(action.enabled);
+        // the action might delete this wrapper: capture only the action
+        QObject::connect(
+            qa, &QAction::triggered, cm,
+            [action, cm]()
+            {
+                executeAction(cm->parentWidget(), action);
+            } );
+        cm->addAction(qa);
+    }
+}
+
+
+
+
+void IQHierarchicalDataElement::addActionButtons(
+    QVBoxLayout* layout,
+    QWidget* editControlsContainer )
+{
+    QHBoxLayout *buttons=nullptr;
+
+    for (const auto& action: model_->session().actions((*this)->path()))
+    {
+        if (!action.showInEditControls())
+            continue;
+
+        if (!buttons)
+            buttons=new QHBoxLayout;
+
+        auto *btn = new QPushButton(
+            QString::fromStdString(action.label),
+            editControlsContainer );
+        btn->setEnabled(action.enabled);
+        buttons->addWidget(btn);
+
+        // the controls may stay visible across changes of the data:
+        // look up the action again on click (current state and path)
+        QObject::connect(
+            btn, &QPushButton::clicked, this,
+            [this, id=action.id, editControlsContainer]()
+            {
+                for (const auto& a: model_->session().actions((*this)->path()))
+                {
+                    if (a.id==id)
+                    {
+                        if (a.enabled)
+                            executeAction(editControlsContainer, a);
+                        break;
+                    }
+                }
+            } );
+    }
+
+    if (buttons)
+        layout->addLayout(buttons);
+}
 
 
 bool IQHierarchicalDataElement::activate(IQCADModel3DViewer *)
@@ -343,6 +484,7 @@ QVBoxLayout* IQHierarchicalDataElement::populateEditControls(
     QFont f=nameLabel->font(); f.setBold(true); nameLabel->setFont(f);
     layout->addWidget(nameLabel);
 
+    addActionButtons(layout, editControlsContainer);
 
     editControlsContainer->setLayout(layout);
 

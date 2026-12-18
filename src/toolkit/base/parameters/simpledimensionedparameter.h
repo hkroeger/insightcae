@@ -25,6 +25,8 @@
 #include "base/tools.h"
 #include "base/parameter.h"
 #include "base/units.h"
+#include <algorithm>
+#include <boost/algorithm/string/trim.hpp>
 #include "base/unitalternatives.h"
 #include "base/rapidxml.h"
 #include "base/warningdispatcher.h"
@@ -36,9 +38,40 @@ namespace insight {
 
 
 
+/**
+ * @brief The DimensionedParameterInterface class
+ * type-independent access to the value and the unit of dimensioned parameters
+ * (for editors, which do not know the concrete parameter type).
+ */
+class DimensionedParameterInterface
+{
+public:
+    virtual ~DimensionedParameterInterface() = default;
+
+    /**
+     * the labels of the units, in which the value can be given.
+     * The first one is the reference unit.
+     */
+    virtual std::vector<std::string> unitLabels() const =0;
+
+    /**
+     * label of the unit, in which the value is preferably presented
+     */
+    virtual std::string preferredUnitLabel() const =0;
+
+    virtual double valueInUnit(const std::string& unitLabel) const =0;
+
+    /**
+     * set the value given in the unit. The unit becomes the preferred unit.
+     */
+    virtual void setValueInUnit(double value, const std::string& unitLabel) =0;
+};
+
+
 template<class T, class Unit, char const* N>
 class SimpleDimensionedParameter
-    : public Parameter
+    : public Parameter,
+      public DimensionedParameterInterface
 {
 
 public:
@@ -161,6 +194,92 @@ public:
             if (u.label==preferredUnit_) return u;
         }
         return units.front();
+    }
+
+    std::vector<std::string> unitLabels() const override
+    {
+        std::vector<std::string> l;
+        for (const auto& u: alternativeUnits<unit_type>())
+            l.push_back(u.label);
+        return l;
+    }
+
+    std::string preferredUnitLabel() const override
+    {
+        return preferredUnitAlternative().label;
+    }
+
+    double valueInUnit(const std::string& unitLabel) const override
+    {
+        for (const auto& u: alternativeUnits<unit_type>())
+            if (u.label==unitLabel)
+                return getInDefaultUnit() / u.factor;
+        throw insight::Exception(
+            "Unknown unit \"%s\" for parameter of type %s",
+            unitLabel.c_str(), type().c_str() );
+    }
+
+    void setValueInUnit(double value, const std::string& unitLabel) override
+    {
+        for (const auto& u: alternativeUnits<unit_type>())
+        {
+            if (u.label==unitLabel)
+            {
+                preferredUnit_ = validatedUnitLabel(unitLabel);
+                set( (value*u.factor) * unit_type() );
+                return;
+            }
+        }
+        throw insight::Exception(
+            "Unknown unit \"%s\" for parameter of type %s",
+            unitLabel.c_str(), type().c_str() );
+    }
+
+    bool canSetDataFromString() const override
+    {
+        return true;
+    }
+
+    /**
+     * "<value> [<unit>]": without unit, the value is given in the preferred unit.
+     * The unit is one of unitLabels() or the symbol of the reference unit,
+     * as it appears in the plain text representation.
+     */
+    void setDataFromString(const std::string& newValue, bool* ok = nullptr) override
+    {
+        if (ok) *ok=false;
+
+        auto s = boost::algorithm::trim_copy(newValue);
+        std::size_t pos = 0;
+        double v;
+        try
+        {
+            v = std::stod(s, &pos);
+        }
+        catch (...)
+        {
+            return;
+        }
+        auto unit = boost::algorithm::trim_copy(s.substr(pos));
+
+        std::string label;
+        if (unit.empty())
+        {
+            label = preferredUnitLabel();
+        }
+        else
+        {
+            auto labels = unitLabels();
+            if (std::find(labels.begin(), labels.end(), unit)!=labels.end())
+                label = unit;
+            else if (unit==boost::units::symbol_string(unit_type()))
+                label = labels.front();
+            else
+                return; // unknown unit
+        }
+
+        setValueInUnit(v, label);
+        if (ok) *ok=true;
     }
 
     base_value_type getInPreferredUnit() const

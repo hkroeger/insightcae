@@ -250,7 +250,7 @@ SpatialTransformationParameter::doCloneUninitialized() const
 {
     auto p= std::make_unique<SpatialTransformationParameter>(
         operator()(), description().simpleLatex(),
-        isHidden(), isNecessary(), isExpert(), order()
+        isHidden(), isExpert(), isNecessary(), order()
     );
     return p;
 }

@@ -54,11 +54,11 @@ geometry = set {
 
  LupstreamByL   = double 4 "[-] Upstream domain extent, divided by object diagonal
 
-\\includesvg[width=0.8\\linewidth]{generic/nuwitu_domainsize_Lahead}" *hidden
+\\includesvg[width=0.8\\linewidth]{generic/nuwitu_domainsize_Lahead}" *expert
 
- LdownstreamByL = double 10 "[-] downstream domain extent, divided by object diagonal" *hidden
- LasideByL      = double 3 "[-] lateral domain extent, divided by object diagonal" *hidden
- LupByL         = double 3 "[-] height of the domain (above floor), divided by object diagonal" *hidden#
+ LdownstreamByL = double 10 "[-] downstream domain extent, divided by object diagonal" *expert
+ LasideByL      = double 3 "[-] lateral domain extent, divided by object diagonal" *expert
+ LupByL         = double 3 "[-] height of the domain (above floor), divided by object diagonal" *expert#
 
  transformation = set {
    forwarddir     = vector (1 0 0) "direction from rear to forward end in CAD geometry CS"
@@ -110,11 +110,11 @@ mesh = set {
  lmsurf         = int 2 "minimum refinement level on object surface" *necessary
  lxsurf         = int 4 "maximum refinement level on object surface" *necessary
  nlayer         = int 4 "number of prism layers"
- tlayer         = double 0.5 "final layer ratio" *hidden
- grad_upstream  = double 10 "mesh grading from object towards inlet" *hidden
- grad_downstream = double 10 "mesh grading from object towards outlet" *hidden
- grad_aside     = double 10 "mesh grading from object towards lateral boundary" *hidden
- grad_up        = double 10 "mesh grading from object towards upper boundary" *hidden
+ tlayer         = double 0.5 "final layer ratio" *expert
+ grad_upstream  = double 10 "mesh grading from object towards inlet" *expert
+ grad_downstream = double 10 "mesh grading from object towards outlet" *expert
+ grad_aside     = double 10 "mesh grading from object towards lateral boundary" *expert
+ grad_up        = double 10 "mesh grading from object towards upper boundary" *expert
 
  refinementZones = array [ set {
   lx = int 5 "Refinement level inside zones"

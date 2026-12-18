@@ -272,7 +272,7 @@ run = set {
         endTime = double 10.0 "dimensionless simulation time (L/vs) at which the solver should stop"
     }
 
- }} unsteady "The simulation regime" *hidden
+ }} unsteady "The simulation regime" *expert
 
 
  startup = selectablesubset {{

@@ -395,7 +395,8 @@ ParameterSet::appendToNode(
 
   for( auto i=value_.begin(); i!= value_.end(); i++)
   {
-      if (!outProps.filter.matches(*i->second))
+      // hidden parameters are not written (they always keep their default value)
+      if (!i->second->isHidden() && !outProps.filter.matches(*i->second))
       {
         i->second->appendToNode(i->first, doc, *child, outProps);
       }
@@ -433,7 +434,14 @@ ParameterSet::readFromNode(
       for( auto i=value_.begin(); i!= value_.end(); i++)
       {
           nodesTBR.erase(i->first);
-          i->second->readFromNode(i->first, *child);
+
+          // hidden parameters are not read
+          // (a node is silently ignored, if present, e.g. in files
+          // which were written before the parameter became hidden)
+          if (!i->second->isHidden())
+          {
+            i->second->readFromNode(i->first, *child);
+          }
       }
 
       if (nodesTBR.size())
@@ -808,6 +816,14 @@ void ParameterSet::copyMatching(const Element& rhs, IgnoredPaths* ignored)
         if (i==value_.end())
         {
             if (ignored) ignored->push_back(p.second->path());
+        }
+        else if (i->second->isHidden())
+        {
+            // hidden parameters keep their value
+            if (ignored)
+            {
+                ignored->push_back(p.second->path()+" (hidden)");
+            }
         }
         else if (i->second->type()!=p.second->type())
         {

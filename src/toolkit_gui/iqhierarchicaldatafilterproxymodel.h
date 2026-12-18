@@ -18,6 +18,7 @@ class QMenu;
  * @brief The IQHierarchicalDataFilterProxyModel class
  * hides all elements of an IQHierarchicalDataModel (parameter set or result set),
  * whose path matches the filter, together with their children.
+ * Hidden parameters (Parameter::isHidden) are always hidden.
  */
 class TOOLKIT_GUI_EXPORT IQHierarchicalDataFilterProxyModel
     : public QSortFilterProxyModel

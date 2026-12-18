@@ -292,6 +292,18 @@ public:
     bool isHidden() const;
     bool isExpert() const;
     bool isNecessary() const;
+
+    /**
+     * @brief setHidden
+     * Hidden parameters are not presented to the user (GUI)
+     * and are skipped in XML read/write operations of their
+     * parent parameter set. They keep the value from the
+     * default parameter set (or the one set programmatically).
+     * Used e.g. for parameters, which are removed from derived
+     * parameter sets by the PDL statement "path = delete".
+     */
+    void setHidden(bool hidden=true);
+
     virtual bool isDifferent(const Parameter& p) const;
 
     bool isModified(const ParameterSet& defaultValues) const;
@@ -398,6 +410,26 @@ public:
         const rapidxml::xml_node<>& node );
 
     void assignFrom(const Element& o) override;
+
+    /**
+     * @brief assignValueFrom
+     * like copyMatching, but keeps the description,
+     * the attributes (hidden, expert, necessary) and the order
+     * of this parameter.
+     */
+    void assignValueFrom(const Parameter& o);
+
+    /**
+     * @brief setValueFromString
+     * set the value from its text representation, as written in the
+     * PDL statement "path = default <value>". Supported are
+     * - booleans (true/false, yes/no, on/off, 1/0),
+     * - selections (the key),
+     * - all parameters, which can be set by setDataFromString
+     *   (numbers, strings, paths, vectors; a vector may be enclosed in parentheses).
+     * Throws, if the value cannot be converted.
+     */
+    void setValueFromString(const std::string& text);
 
     std::unique_ptr<insight::hierarchicalData::Element> cloneUninitialized() const override final;
 

@@ -2,6 +2,7 @@
 #include "iqhierarchicaldatamodel.h"
 
 #include "base/translations.h"
+#include "base/parameter.h"
 
 #include <QMenu>
 #include <QActionGroup>
@@ -44,6 +45,12 @@ bool IQHierarchicalDataFilterProxyModel::filterAcceptsRow(
 
         auto *e = IQHierarchicalDataModel::elementOfIndex(index0);
         bool isDisplayed = !( e && filter_.matches( e->path() ) );
+
+        // hidden parameters are never presented
+        if (auto *p = dynamic_cast<const insight::Parameter*>(e))
+        {
+            isDisplayed = isDisplayed && !p->isHidden();
+        }
 
         if ( sourceParent.isValid() )
         {

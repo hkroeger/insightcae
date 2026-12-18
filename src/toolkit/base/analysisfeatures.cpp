@@ -94,6 +94,12 @@ public:
         const std::vector<Condition>& act )
     {
         auto* p = dynamic_cast<const Parameter*>(&e);
+
+        // hidden parameters are not accessible to the user
+        // (e.g. removed by "= delete" in a derived parameter set)
+        if (p && p->isHidden())
+            return;
+
         bool hidden = p ? p->isHidden() : false;
         bool expert = p ? p->isExpert() : false;
         bool necessary = p ? p->isNecessary() : false;

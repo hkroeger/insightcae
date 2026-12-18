@@ -1,4 +1,5 @@
 #include "subsetgenerator.h"
+#include "inheritedparametergenerator.h"
 #include <algorithm>
 #include <iterator>
 
@@ -13,7 +14,9 @@ addToStaticFunctionTable(ParameterGenerator, SubsetGenerator, insertrule);
 SubsetGenerator::SubsetGenerator(
     const ParameterSetData& v, const std::string& d)
     : ParameterGenerator(d), value(v)
-{}
+{
+    separateInheritedModifications();
+}
 
 SubsetGenerator::SubsetGenerator(
     const ParameterSetData &v,
@@ -26,12 +29,62 @@ SubsetGenerator::SubsetGenerator(
     templateArg_(templateArg),
     base_types_(inherits),
     addTo_makeDefault_(addCode)
-{}
+{
+    separateInheritedModifications();
+}
+
+
+
+
+void SubsetGenerator::separateInheritedModifications()
+{
+    auto isModification = [](const ParameterSetEntry& pe)
+    { return bool(std::dynamic_pointer_cast<InheritedParameterGenerator>(pe)); };
+
+    std::copy_if(
+        value.begin(), value.end(),
+        std::back_inserter(inheritedModifications_), isModification );
+    value.erase(
+        std::remove_if(value.begin(), value.end(), isModification),
+        value.end() );
+
+    for (const auto& d: inheritedModifications_)
+    {
+        auto st = std::dynamic_pointer_cast<InheritedParameterGenerator>(d)->statement();
+        for (const auto& pe: value)
+        {
+            if (pe->name==d->name)
+            {
+                throw PDLException(
+                    "parameter "+d->name+" is defined in the same parameter set,"
+                    " \""+st+"\" cannot be applied to it there (only to inherited parameters)" );
+            }
+        }
+    }
+}
+
+
+
+
+bool SubsetGenerator::hasInheritedParameters() const
+{
+    return base_types_ &&
+           std::find_if(
+               base_types_->begin(), base_types_->end(),
+               [](const BaseType& bt)
+               {
+                   return boost::fusion::at_c<1>(bt)!="insight::ParametersBase";
+               } ) != base_types_->end();
+}
 
 void SubsetGenerator::setPath(const std::string &containerPath)
 {
     ParameterGenerator::setPath(containerPath);
     for (auto& pe: value)
+    {
+        pe->setPath(parameterPath);
+    }
+    for (auto& pe: inheritedModifications_)
     {
         pe->setPath(parameterPath);
     }
@@ -43,6 +96,10 @@ void SubsetGenerator::cppAddRequiredInclude(std::set< std::string >& headers) co
     headers.insert("\"base/parameters/subsetparameter.h\"");
 
     for (auto& pe: value)
+    {
+        pe->cppAddRequiredInclude(headers);
+    }
+    for (auto& pe: inheritedModifications_)
     {
         pe->cppAddRequiredInclude(headers);
     }
@@ -295,6 +352,20 @@ void SubsetGenerator::writeCppTypeDeclMakeDefaultFunction_populate(std::ostream 
     for (auto& pe: value )
     {
         pe->cppWriteInsertStatement( os, name );
+    }
+
+    if (!inheritedModifications_.empty() && !hasInheritedParameters())
+    {
+        throw PDLException(
+            "parameter set "+(parameterPath.empty()?name:parameterPath)
+            +" does not inherit from another parameter set:"
+             " inherited parameters cannot be deleted or modified" );
+    }
+    // modifications of inherited parameters, before addTo_makeDefault (which may override them)
+    for (auto& pe: inheritedModifications_)
+    {
+        std::dynamic_pointer_cast<InheritedParameterGenerator>(pe)
+            ->cppWriteModificationStatement( os, name );
     }
 
     if (addTo_makeDefault_)

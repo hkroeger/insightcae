@@ -31,9 +31,12 @@
 #include <iterator>
 #include <memory>
 #include "boost/algorithm/string/trim.hpp"
+#include "boost/algorithm/string/join.hpp"
+#include "boost/algorithm/string/case_conv.hpp"
 
 #include "base/parameterset.h"
 #include "base/parameters/selectablesubsetparameter.h"
+#include "base/parameters/selectionparameter.h"
 #include "base/rapidxml.h"
 #include "base/cppextensions.h"
 
@@ -115,6 +118,8 @@ const ParameterSet& Parameter::parentSet() const
 bool Parameter::isHidden() const { return isHidden_; }
 bool Parameter::isExpert() const {return isExpert_; }
 bool Parameter::isNecessary() const { return isNecessary_; }
+
+void Parameter::setHidden(bool hidden) { isHidden_ = hidden; }
 
 bool Parameter::isDifferent(const Parameter &) const
 {
@@ -506,6 +511,79 @@ void Parameter::assignFrom(const Element &o)
   isNecessary_ = op.isNecessary_;
 
   Element::assignFrom(o);
+}
+
+
+
+
+void Parameter::setValueFromString(const std::string &text)
+{
+    auto v = boost::algorithm::trim_copy(text);
+
+    if (canSetFromBoolean())
+    {
+        auto lv = boost::algorithm::to_lower_copy(v);
+        if (lv=="true" || lv=="yes" || lv=="on" || lv=="1")
+            setBoolean(true);
+        else if (lv=="false" || lv=="no" || lv=="off" || lv=="0")
+            setBoolean(false);
+        else
+            throw insight::Exception(
+                "parameter %s: expected a boolean value (true/false), got \"%s\"",
+                path().c_str(), v.c_str() );
+    }
+    else if (auto *sel = dynamic_cast<SelectionParameterInterface*>(this))
+    {
+        auto keys = sel->selectionKeys();
+        if (std::find(keys.begin(), keys.end(), v)==keys.end())
+            throw insight::Exception(
+                "parameter %s: \"%s\" is not a valid selection. Valid selections are: %s",
+                path().c_str(), v.c_str(), boost::join(keys, ", ").c_str() );
+        sel->setSelection(v);
+    }
+    else if (canSetDataFromString())
+    {
+        // vectors may be written in parentheses as in PDL definitions
+        if (v.size()>=2 && v.front()=='(' && v.back()==')')
+            v=v.substr(1, v.size()-2);
+
+        bool ok=false;
+        setDataFromString(v, &ok);
+        if (!ok)
+            throw insight::Exception(
+                "parameter %s (type %s): could not convert \"%s\" into a value",
+                path().c_str(), type().c_str(), v.c_str() );
+    }
+    else
+    {
+        throw insight::Exception(
+            "the value of parameter %s (type %s) cannot be set from the text \"%s\"."
+            " Please specify the value with its type (e.g. \"default %s ...\").",
+            path().c_str(), type().c_str(), v.c_str(), type().c_str() );
+    }
+}
+
+
+
+
+void Parameter::assignValueFrom(const Parameter &o)
+{
+    auto description = description_;
+    bool isHidden = isHidden_, isExpert = isExpert_, isNecessary = isNecessary_;
+    double ord = order();
+
+    IgnoredPaths ignored;
+    copyMatching(o, &ignored);
+    insight::assertion(
+        ignored.empty(),
+        "could not assign value to parameter %s: incompatible parts %s",
+        path().c_str(), boost::join(ignored, ", ").c_str() );
+
+    description_ = description;
+    isHidden_ = isHidden;
+    isExpert_ = isExpert;
+    isNecessary_ = isNecessary;
+    setOrder(ord);
 }
 
 

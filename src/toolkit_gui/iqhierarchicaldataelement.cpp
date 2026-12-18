@@ -300,8 +300,6 @@ QVariant IQHierarchicalDataElement::backgroundColor() const
 QVariant IQHierarchicalDataElement::textColor() const
 {
     auto dh = model_->session().displayHints(*get());
-    if (dh.hidden)
-        return QColor(Qt::gray);
     if (dh.expert)
         return QColor(Qt::lightGray);
 

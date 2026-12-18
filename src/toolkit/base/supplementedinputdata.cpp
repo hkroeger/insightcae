@@ -30,6 +30,7 @@ supplementedInputDataBase::supplementedInputDataBase(
     if (ip.hasParameterSet())
     {
         parameters_ = &ip.parameterSet();
+        ownedParameters_ = ip.sharedParameterSet();
     }
 }
 

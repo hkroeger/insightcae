@@ -25,6 +25,20 @@ target_link_libraries(testexe_pdl test_pdl_header toolkit_cad)
 
 add_toolkit_test(toolkit_dictparser ${CMAKE_CURRENT_SOURCE_DIR})
 
+# PDL statements "path = delete" and "path = default ..."
+add_toolkit_test(toolkit_pdl_delete)
+target_sources(testexe_toolkit_pdl_delete PRIVATE test_pdl_delete.h)
+target_add_PDL(testexe_toolkit_pdl_delete)
+# invalid uses of "= delete"/"= default" and unparsable trailing input have to be rejected by pdl
+foreach(CASE noinherits ownmember trailing defaultown defaultnoinherits defaultnovalue)
+    set(_wd ${CMAKE_CURRENT_BINARY_DIR}/pdl_delete_fail)
+    file(MAKE_DIRECTORY ${_wd})
+    add_test(NAME unit_pdl_delete_fail_${CASE}
+        COMMAND $<TARGET_FILE:pdl> ${CMAKE_CURRENT_SOURCE_DIR}/pdl_delete_fail/${CASE}__T__Parameters.pdl
+        WORKING_DIRECTORY ${_wd})
+    set_tests_properties(unit_pdl_delete_fail_${CASE} PROPERTIES WILL_FAIL TRUE)
+endforeach()
+
 add_toolkit_test(toolkit_parameterset)
 add_dependencies(testexe_toolkit_parameterset testexe_pdl)
 target_link_libraries(testexe_toolkit_parameterset test_pdl_header)

@@ -115,6 +115,14 @@ protected:
      */
     std::observer_ptr<const ParameterSet> parameters_;
 
+    /**
+     * @brief ownedParameters_
+     * keeps the source ParameterSet alive, if it is owned by the
+     * ParameterSetInput (e.g. created by ParameterSetInput::forward
+     * with a modification function)
+     */
+    std::shared_ptr<const ParameterSet> ownedParameters_;
+
 public:
   /**
    * @brief The ReportedError struct

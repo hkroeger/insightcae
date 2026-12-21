@@ -194,7 +194,7 @@ add_library(toolkit_gui SHARED
        mimetypemanager.cpp mimetypemanager.h
 
        of_clean_case.cpp of_clean_case.h
-       snappyhexmesh_gui.cpp snappyhexmesh_gui.h
+       openfoamcaseelementicons.cpp
        cadparametersetvisualizer.cpp cadparametersetvisualizer.h
        iqdebouncedjobscheduler.cpp iqdebouncedjobscheduler.h
        iqparametersetvisualizationscheduler.cpp iqparametersetvisualizationscheduler.h
@@ -210,8 +210,6 @@ add_library(toolkit_gui SHARED
        iqremoteserverstatus.cpp iqremoteserverstatus.h
        remotesync.cpp remotesync.h
        sdmdiarea.cpp sdmdiarea.h
-       blockmeshvisualization.h blockmeshvisualization.cpp
-       blockmeshtemplatevisualizer.h blockmeshtemplatevisualizer.cpp
        metatypes.cpp metatypes.h
        iqparaviewdialog.h iqparaviewdialog.cpp
        iqremoteparaviewdialog.cpp iqremoteparaviewdialog.h

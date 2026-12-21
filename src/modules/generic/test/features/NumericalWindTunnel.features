@@ -22,6 +22,7 @@ feature operation/boundaryConditions/topWall       fixedTopWall movingTopWall to
 # factory-backed: representatives only, all models are covered by the case element tests
 feature fluid/turbulenceModel                      kOmegaSST realizableKE SpalartAllmaras  open
 ignore  fluid/turbulenceModel/*/freeSurfaceProductionDamping  reason="only relevant for VOF"
+ignore  fluid/turbulenceModel/*/internalField  reason="covered by the unit test unit_openfoam_OFturbulenceInletInit"
 
 feature eval/allForces/includeBottomWall           false true                  scope=eval
 feature eval/allForces/includeTopWall              false true                  scope=eval

@@ -12,6 +12,9 @@ add_library(genericmodules SHARED
     internalpressurelossbase_eval.cpp
     internalpressurelossbase.h internalpressurelossbase.cpp
     internalpressurelosscharacteristics.h internalpressurelosscharacteristics.cpp
+
+    # parameter set visualizers (no Qt, also used by the web frontend)
+    numericalwindtunnel_visualizer.cpp numericalwindtunnel_visualizer.h internalpressureloss_visualizer.cpp
 )
 target_add_PDL(genericmodules)
 target_link_libraries(genericmodules toolkit toolkit_cad)
@@ -33,7 +36,7 @@ add_shared_file(genericmodules generic
 
 
 add_library(genericmodulesgui SHARED
-    numericalwindtunnel_gui.h numericalwindtunnel_gui.cpp
+    numericalwindtunnel_gui.cpp
     internalpressureloss_gui.cpp
     genericmodules.qrc
 )
@@ -47,7 +50,7 @@ add_pybindings(GenericModules "genericmodules.i" genericmodules)
 
 target_sources(GenericModules_python
   PRIVATE
-    numericalwindtunnel_gui.h
+    numericalwindtunnel_visualizer.h
 )
 
 

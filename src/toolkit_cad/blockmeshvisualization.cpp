@@ -25,7 +25,7 @@
 #include "base/spatialtransformation.h"
 #include "occinclude.h"
 #include "occtools.h"
-#include "cadparametersetvisualizer.h"
+#include "parametersetvisualizer.h"
 #include "cadfeatures/importsolidmodel.h"
 #include "cadpostprocactions/featureannotation.h"
 

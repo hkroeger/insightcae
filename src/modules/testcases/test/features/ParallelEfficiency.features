@@ -12,5 +12,6 @@ feature benchmark/npSpacing       geometric linear
 # factory-backed: representatives only
 feature fluid/turbulenceModel     kOmegaSST laminar  open
 ignore  fluid/turbulenceModel/*/freeSurfaceProductionDamping  reason="covered by the case element tests"
+ignore  fluid/turbulenceModel/*/internalField  reason="covered by the unit test unit_openfoam_OFturbulenceInletInit"
 
 interact benchmark/solver fluid/turbulenceModel

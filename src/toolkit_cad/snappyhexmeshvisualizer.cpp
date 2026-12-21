@@ -1,13 +1,11 @@
 
-#include "snappyhexmesh_gui.h"
+#include "snappyhexmeshvisualizer.h"
 #include "cadfeatures/transform.h"
 #include "occtools.h"
 #include "openfoam/openfoamtools.h"
 #include "openfoam/additionalrefinements.h"
 
 #include "cadfeatures.h"
-#include "qoccviewwidget.h"
-#include "qmodeltree.h"
 
 #include "datum.h"
 
@@ -23,7 +21,7 @@ namespace insight
 
 
 addToStaticFunctionTable2(
-    CADParameterSetModelVisualizer,
+    ParameterSetVisualizer,
     VisualizerFunctions, visualizerForOpenFOAMCaseElement,
     snappyHexMeshConfiguration, &newVisualizer<snappyHexMeshConfiguration_ParameterSet_Visualizer>);
 
@@ -131,10 +129,7 @@ void AdditionalRefinement::addToPreview(
 }
 
 
-addToStaticFunctionTable2(
-    CADParameterSetModelVisualizer,
-    IconFunctions, iconForOpenFOAMCaseElement,
-    snappyHexMeshConfiguration, [](){ return QIcon(":symbole/sHM-cfg.svg"); });
+// the icon is registered in toolkit_gui (openfoamcaseelementicons.cpp)
 
 
 

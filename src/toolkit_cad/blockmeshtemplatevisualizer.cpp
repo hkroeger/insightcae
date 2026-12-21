@@ -14,7 +14,7 @@ namespace bmd
 
 #define addBlockMeshTemplateVisualizer(BMT) \
 addToStaticFunctionTable2( \
-    CADParameterSetModelVisualizer, \
+    ParameterSetVisualizer, \
     VisualizerFunctions, visualizerForOpenFOAMCaseElement, \
     BMT, &newVisualizer<BlockMeshTemplate_ParameterSet_Visualizer<BMT> >)
 
@@ -30,10 +30,7 @@ addBlockMeshTemplateVisualizer(blockMeshDict_TubeMesh);
 
 
 
-addToStaticFunctionTable2(
-    CADParameterSetModelVisualizer,
-    IconFunctions, iconForOpenFOAMCaseElement,
-    blockMeshDict_Cylinder, [](){ return QIcon(":symbole/bmd_cyl.svg"); });
+// the icon is registered in toolkit_gui (openfoamcaseelementicons.cpp)
 
 
 

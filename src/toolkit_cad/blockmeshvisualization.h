@@ -1,7 +1,7 @@
 #ifndef INSIGHT_BLOCKMESHVISUALIZATION_H
 #define INSIGHT_BLOCKMESHVISUALIZATION_H
 
-#include "toolkit_gui_export.h"
+#include "toolkit_cad_export.h"
 
 #include "TopoDS_Edge.hxx"
 #include "TopoDS_Compound.hxx"
@@ -34,7 +34,7 @@ namespace bmd
  * Projections of vertices, edges and faces onto geometries are applied as in blockMesh.
  * This is the common basis for all visualizations of blockMesh data.
  */
-class TOOLKIT_GUI_EXPORT blockMeshVisualization
+class TOOLKIT_CAD_EXPORT blockMeshVisualization
 {
 public:
     /**
@@ -227,7 +227,7 @@ public:
  * @brief addBlockingToVisualizer
  * shortcut: create the visualization of the blocking and add it to the visualizer
  */
-TOOLKIT_GUI_EXPORT void addBlockingToVisualizer(
+TOOLKIT_CAD_EXPORT void addBlockingToVisualizer(
     ParameterSetVisualizer& vz,
     const bmd::blockMeshBlocking& bm,
     const std::string& prefix,
@@ -240,7 +240,7 @@ TOOLKIT_GUI_EXPORT void addBlockingToVisualizer(
  * polydata of all internal faces of the predicted mesh with a non-orthogonality
  * above the threshold, with cell data "nonOrthogonality" [deg] and "block"
  */
-TOOLKIT_GUI_EXPORT vtkSmartPointer<vtkPolyData> createNonOrthogonalFacesDataset(
+TOOLKIT_CAD_EXPORT vtkSmartPointer<vtkPolyData> createNonOrthogonalFacesDataset(
     const bmd::MeshPredictor& mp,
     double thresholdDeg );
 
@@ -252,7 +252,7 @@ TOOLKIT_GUI_EXPORT vtkSmartPointer<vtkPolyData> createNonOrthogonalFacesDataset(
  * "<prefix>/quality/nonOrthogonalFaces" to the visualizer.
  * @return statistics of the predicted mesh
  */
-TOOLKIT_GUI_EXPORT bmd::NonOrthogonalityStatistics addBlockingQualityToVisualizer(
+TOOLKIT_CAD_EXPORT bmd::NonOrthogonalityStatistics addBlockingQualityToVisualizer(
     ParameterSetVisualizer& vz,
     const bmd::blockMeshBlocking& bm,
     const std::string& prefix,

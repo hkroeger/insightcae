@@ -1,8 +1,8 @@
-#ifndef NUMERICALWINDTUNNEL_GUI_H
-#define NUMERICALWINDTUNNEL_GUI_H
+#ifndef NUMERICALWINDTUNNEL_VISUALIZER_H
+#define NUMERICALWINDTUNNEL_VISUALIZER_H
 
 #include "numericalwindtunnel.h"
-#include "cadparametersetvisualizer.h"
+#include "parametersetvisualizer.h"
 
 namespace insight
 {
@@ -19,4 +19,4 @@ public:
 
 }
 
-#endif // NUMERICALWINDTUNNEL_GUI_H
+#endif // NUMERICALWINDTUNNEL_VISUALIZER_H

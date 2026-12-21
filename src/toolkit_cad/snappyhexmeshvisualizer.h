@@ -1,10 +1,10 @@
-#ifndef SNAPPYHEXMESH_GUI_H
-#define SNAPPYHEXMESH_GUI_H
+#ifndef SNAPPYHEXMESHVISUALIZER_H
+#define SNAPPYHEXMESHVISUALIZER_H
 
-#include "toolkit_gui_export.h"
+#include "toolkit_cad_export.h"
 
 
-#include "cadparametersetvisualizer.h"
+#include "parametersetvisualizer.h"
 #include "openfoam/snappyhexmesh.h"
 #include "cadtypes.h"
 
@@ -12,7 +12,7 @@ namespace insight
 {
 
 
-class TOOLKIT_GUI_EXPORT snappyHexMeshConfiguration_ParameterSet_Visualizer
+class TOOLKIT_CAD_EXPORT snappyHexMeshConfiguration_ParameterSet_Visualizer
  : public ParameterSetVisualizer
 {
 public:
@@ -26,4 +26,4 @@ public:
 }
 
 
-#endif // SNAPPYHEXMESH_GUI_H
+#endif // SNAPPYHEXMESHVISUALIZER_H

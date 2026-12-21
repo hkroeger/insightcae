@@ -63,7 +63,7 @@ public:
 
     /**
      * @brief addToPreview
-     * implemented in toolkit_gui (snappyhexmesh_gui.cpp)
+     * implemented in snappyhexmeshvisualizer.cpp
      */
     void addToPreview(
         ParameterSetVisualizer &psv,

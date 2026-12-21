@@ -1,12 +1,12 @@
 #ifndef INSIGHT_BLOCKMESHTEMPLATEVISUALIZER_H
 #define INSIGHT_BLOCKMESHTEMPLATEVISUALIZER_H
 
-#include "toolkit_gui_export.h"
+#include "toolkit_cad_export.h"
 
 #include "openfoam/openfoamcase.h"
 #include "openfoam/blockmesh_templates.h"
 
-#include "cadparametersetvisualizer.h"
+#include "parametersetvisualizer.h"
 #include "blockmeshvisualization.h"
 
 namespace insight

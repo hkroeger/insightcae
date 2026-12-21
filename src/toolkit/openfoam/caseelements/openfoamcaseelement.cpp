@@ -70,6 +70,10 @@ void OpenFOAMCaseElement::addFields( OpenFOAMCase& ) const
 {}
 
 
+void OpenFOAMCaseElement::finalizeDictionaries( OFdicts& ) const
+{}
+
+
 
 
 OpenFOAMCaseElement::OpenFOAMCaseElement(

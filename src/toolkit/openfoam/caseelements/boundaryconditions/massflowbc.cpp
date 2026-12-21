@@ -32,6 +32,19 @@ MassflowBC::MassflowBC
 
 
 
+namespace { const double referenceVelocity=1.0; }
+
+std::optional<turbulenceBC::TurbulenceState>
+MassflowBC::inletTurbulenceState() const
+{
+    return p().turbulence->state(
+        referenceVelocity,
+        turbulenceBC::referenceKinematicViscosity(OFcase()).value_or(-1.) );
+}
+
+
+
+
 void MassflowBC::addIntoFieldDictionaries ( OFdicts& dictionaries ) const
 {
     turbulenceBC::turbulenceBCPtr turbulence =
@@ -42,7 +55,8 @@ void MassflowBC::addIntoFieldDictionaries ( OFdicts& dictionaries ) const
     BoundaryCondition::addIntoFieldDictionaries ( dictionaries );
     phasefractions->addIntoDictionaries ( dictionaries );
 
-    double velocity=1.0; // required for turbulence quantities. No better idea yet...
+    double velocity=referenceVelocity; // required for turbulence quantities. No better idea yet...
+    const double nu = turbulenceBC::referenceKinematicViscosity(OFcase()).value_or(-1.);
     for ( const FieldList::value_type& field: OFcase().fields() ) {
         OFDictData::dict& BC=dictionaries.addFieldIfNonexistent ( "0/"+field.first, field.second )
                              .subDict ( "boundaryField" ).subDict ( patchName_ );
@@ -95,18 +109,18 @@ void MassflowBC::addIntoFieldDictionaries ( OFdicts& dictionaries ) const
             BC["type"]=OFDictData::data ( "fixedValue" );
             BC["value"]=OFDictData::toUniformField( p().rho );
         } else if ( ( field.first=="k" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) ) {
-            turbulence->setDirichletBC_k ( BC, velocity );
+            turbulence->setDirichletBC_k ( BC, velocity, nu );
         } else if ( ( field.first=="omega" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) ) {
-            turbulence->setDirichletBC_omega ( BC, velocity );
+            turbulence->setDirichletBC_omega ( BC, velocity, nu );
         } else if ( ( field.first=="epsilon" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) ) {
-            turbulence->setDirichletBC_epsilon ( BC, velocity );
+            turbulence->setDirichletBC_epsilon ( BC, velocity, nu );
         } else if ( ( field.first=="nut" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) ) {
             BC["type"]=OFDictData::data ( "calculated" );
             BC["value"]=OFDictData::toUniformField( 1e-10 );
         } else if ( ( field.first=="nuTilda" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) ) {
-            turbulence->setDirichletBC_nuTilda ( BC, velocity );
+            turbulence->setDirichletBC_nuTilda ( BC, velocity, nu );
         } else if ( ( field.first=="R" ) && ( boost::fusion::get<0> ( field.second ) ==symmTensorField ) ) {
-            turbulence->setDirichletBC_R ( BC, velocity );
+            turbulence->setDirichletBC_R ( BC, velocity, nu );
         } else if ( ( field.first=="nuSgs" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) ) {
             BC["type"]=OFDictData::data ( "fixedValue" );
             BC["value"]=OFDictData::toUniformField(1e-10);

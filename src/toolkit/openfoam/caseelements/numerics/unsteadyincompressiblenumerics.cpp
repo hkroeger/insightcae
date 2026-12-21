@@ -43,19 +43,19 @@ void unsteadyIncompressibleNumerics::addIntoDictionaries(OFdicts& dictionaries) 
   solvers[pName_]=isGAMGOk() ? OFcase().GAMGSolverSetup(1e-8, 0.01) : OFcase().stdSymmSolverSetup(1e-8, 0.01); //stdSymmSolverSetup(1e-7, 0.01);
   solvers["pcorr"]=OFcase().stdSymmSolverSetup(1e-3, 0.01);
   solvers["U"]=OFcase().smoothSolverSetup(1e-8, 0.1);
-  solvers["k"]=OFcase().smoothSolverSetup(1e-8, 0.1);
-  solvers["omega"]=OFcase().smoothSolverSetup(1e-12, 0.1, 1);
-  solvers["epsilon"]=OFcase().smoothSolverSetup(1e-8, 0.1);
-  solvers["nuTilda"]=OFcase().smoothSolverSetup(1e-8, 0.1);
+  solvers["k"]=OFcase().stdAsymmSolverSetup(1e-8, 0.1);
+  solvers["omega"]=OFcase().stdAsymmSolverSetup(1e-12, 0.1, 1);
+  solvers["epsilon"]=OFcase().stdAsymmSolverSetup(1e-8, 0.1);
+  solvers["nuTilda"]=OFcase().stdAsymmSolverSetup(1e-8, 0.1);
 
   solvers[pName_+"Final"]=isGAMGOk() ? OFcase().GAMGPCGSolverSetup(1e-8, 0.0) : OFcase().stdSymmSolverSetup(1e-8, 0.0); //GAMGSolverSetup(1e-8, 0.0); //stdSymmSolverSetup(1e-7, 0.0);
   solvers["pcorrFinal"]=OFcase().stdSymmSolverSetup(1e-3, 0.0);
   solvers["UFinal"]=OFcase().smoothSolverSetup(1e-8, 0.0);
-  solvers["kFinal"]=OFcase().smoothSolverSetup(1e-8, 0);
-  solvers["omegaFinal"]=OFcase().smoothSolverSetup(1e-14, 0, 1);
-  solvers["epsilonFinal"]=OFcase().smoothSolverSetup(1e-8, 0);
-  solvers["nuTildaFinal"]=OFcase().smoothSolverSetup(1e-8, 0);
-  solvers["RFinal"]=OFcase().smoothSolverSetup(1e-8, 0); // LRR
+  solvers["kFinal"]=OFcase().stdAsymmSolverSetup(1e-8, 0);
+  solvers["omegaFinal"]=OFcase().stdAsymmSolverSetup(1e-14, 0, 1);
+  solvers["epsilonFinal"]=OFcase().stdAsymmSolverSetup(1e-8, 0);
+  solvers["nuTildaFinal"]=OFcase().stdAsymmSolverSetup(1e-8, 0);
+  solvers["RFinal"]=OFcase().stdAsymmSolverSetup(1e-8, 0); // LRR
 
 
   // ============ setup fvSchemes ================================

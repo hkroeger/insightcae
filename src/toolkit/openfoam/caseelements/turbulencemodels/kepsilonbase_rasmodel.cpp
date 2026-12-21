@@ -37,8 +37,8 @@ void kEpsilonBase_RASModel::addIntoDictionaries(OFdicts& dictionaries) const
   RASModel::addIntoDictionaries(dictionaries);
 
   OFDictData::dict& RASProperties=modelPropsDict(dictionaries);
-  RASProperties["kMin"]=1e-3;
-  RASProperties["epsilonMin"]=1e-3;
+  RASProperties["kMin"]=1e-10;
+  RASProperties["epsilonMin"]=1e-10;
 }
 
 bool kEpsilonBase_RASModel::addIntoFieldDictionary(const std::string& fieldname, const FieldInfo& fieldinfo, OFDictData::dict& BC, double roughness_z0) const

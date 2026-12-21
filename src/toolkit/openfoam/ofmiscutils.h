@@ -35,9 +35,24 @@ namespace insight
 
 class OpenFOAMCase;
 
+/**
+ * initialize the internal field of all turbulence fields (k, epsilon, omega,
+ * nut, nuTilda, R), which exist in the latest time directory, from the
+ * velocity field and the given turbulence intensity and viscosity ratio
+ * (tool initializeTurbulenceFields). Fields in "exclude" are left untouched.
+ * With wallCellsYPlus>0, the wall nearest cells and the values of wall function
+ * boundary conditions are set by the log law, assuming this y+.
+ * nSmooth>0 smoothes all quantities by this number of Laplacian sweeps.
+ */
 void initializeTurbulenceFields(
-    OpenFOAMCase& cm,
-    const boost::filesystem::path& dir );
+    const OpenFOAMCase& cm,
+    const boost::filesystem::path& dir,
+    double I = 0.05,
+    double nutByNu = 10.,
+    int np = 1,
+    const std::vector<std::string>& exclude = {},
+    double wallCellsYPlus = -1,
+    int nSmooth = 0 );
 
 void createCellZoneFromRegionSeedPoint(
     const OpenFOAMCase& cm,

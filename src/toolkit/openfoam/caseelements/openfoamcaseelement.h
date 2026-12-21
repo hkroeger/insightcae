@@ -67,6 +67,12 @@ public:
     virtual void addFields( OpenFOAMCase& c ) const;
     virtual void addIntoDictionaries ( OFdicts& dictionaries ) const =0;
 
+    /**
+     * Second pass, called after addIntoDictionaries of all elements of the case.
+     * Can be used to modify dictionary entries depending on the contributions of other elements.
+     */
+    virtual void finalizeDictionaries ( OFdicts& dictionaries ) const;
+
     virtual bool providesBCsForPatch ( const std::string& patchName ) const;
 
     static std::string category();

@@ -72,7 +72,8 @@ OFDictData::dict OpenFOAMCase::diagonalSolverSetup() const
 
 
 
-OFDictData::dict OpenFOAMCase::stdAsymmSolverSetup(double tol, double reltol, int minIter, const std::string& preCon) const
+OFDictData::dict OpenFOAMCase::stdAsymmSolverSetup(
+    double tol, double reltol, int minIter, const std::string& preCon ) const
 {
   OFDictData::dict d;
   if (OFversion()<170)
@@ -89,10 +90,18 @@ OFDictData::dict OpenFOAMCase::stdAsymmSolverSetup(double tol, double reltol, in
 
 
 
-OFDictData::dict OpenFOAMCase::stdSymmSolverSetup(double tol, double reltol, int maxIter) const
+OFDictData::dict OpenFOAMCase::stdSymmSolverSetup(
+    double tol, double reltol, int maxIter ) const
 {
   OFDictData::dict d;
-  d["solver"]="PCG";
+  if (OFversion()>=400)
+  {
+      d["solver"]="PBiCGStab";
+  }
+  else
+  {
+      d["solver"]="PCG";
+  };
   d["preconditioner"]="DIC";
   d["tolerance"]=tol;
   d["relTol"]=reltol;
@@ -290,6 +299,14 @@ std::shared_ptr<OFdicts> OpenFOAMCase::createDictionaries() const
 	   e->addIntoDictionaries(*dictionaries);
 	 }
        }  
+
+  for (const auto& i: elements_)
+  {
+    if (const auto *e = dynamic_cast<const OpenFOAMCaseElement*>(&i))
+    {
+      e->finalizeDictionaries(*dictionaries);
+    }
+  }
 
   // Include all dicts belonging to regions. Modify their path accordingly.
   for (const auto& region: regions_)

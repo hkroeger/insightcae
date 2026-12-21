@@ -538,6 +538,7 @@ QJsonObject TaskResult::toJson() const
         {"errors", QJsonArray::fromStringList(errors)},
         {"warnings", QJsonArray::fromStringList(warnings)},
         {"reminders", QJsonArray::fromStringList(reminders)},
+        {"examples", QJsonArray::fromStringList(examples)},
         {"max_prompt_tokens", maxPromptTokens},
         {"model_responses", modelResponses},
         {"tool_calls", toolCalls},
@@ -584,6 +585,7 @@ TaskResult EvalRunner::runTask(const EvalTask& task, int run)
     agent.setSystemPrompt(cfg_.systemPrompt);
     agent.setDisabledTools(cfg_.disabledTools);
     agent.setReferenceIndex(cfg_.referenceIndex);
+    agent.setExampleIndex(cfg_.exampleIndex, cfg_.examples);
     agent.setMaxSteps(task.maxSteps>0 ? task.maxSteps : cfg_.maxSteps);
     agent.setRemindersEnabled(cfg_.reminders);
     agent.setBackend(backendFactory_());
@@ -610,6 +612,18 @@ TaskResult EvalRunner::runTask(const EvalTask& task, int run)
             });
     connect(&agent, &ISCADAssistantAgent::statusMessage, this,
             [this](const QString& msg) { Q_EMIT progress("  "+msg); });
+    connect(&agent, &ISCADAssistantAgent::responseRestarted, this,
+            [&res, this](const QString& reason)
+            {
+                res.warnings<<"response restarted: "+reason;
+                Q_EMIT progress("  RESTART: "+reason.left(100));
+            });
+    connect(&agent, &ISCADAssistantAgent::examplesAdded, this,
+            [&res, this](const QStringList& names)
+            {
+                res.examples=names;
+                Q_EMIT progress("  EXAMPLES: "+names.join(", "));
+            });
     connect(&agent, &ISCADAssistantAgent::contextWarning, this,
             [&res, this](const QString& msg)
             {
@@ -751,7 +765,10 @@ QJsonObject EvalRunner::report(const QList<TaskResult>& results, const QJsonObje
         {"passed", passed},
         {"pass_rate", results.isEmpty() ? 0. : double(passed)/results.size()},
         {"seconds", seconds},
-        {"usage", usageJson(total)}
+        {"usage", usageJson(total)},
+        // output tokens per second of the total task time (includes prompt processing,
+        // model builds and tool execution: a lower bound of the generation speed)
+        {"output_tokens_per_second", seconds>0 ? double(total.outputTokens)/seconds : 0.}
     };
     if (costKnown && !results.isEmpty())
         summary["cost_usd"]=cost;
@@ -774,6 +791,8 @@ QString EvalRunner::markdownReport(const QList<TaskResult>& results, const QJson
     md+=QString(", %1 s").arg(s.value("seconds").toDouble(), 0, 'f', 0);
     if (s.contains("cost_usd"))
         md+=QString(", $%1").arg(s.value("cost_usd").toDouble(), 0, 'f', 2);
+    md+=QString(", %1 output tokens/s (of the task time)")
+            .arg(s.value("output_tokens_per_second").toDouble(), 0, 'f', 1);
     md+="\n\n";
 
     // pass rate per category
@@ -824,8 +843,8 @@ QString EvalRunner::markdownReport(const QList<TaskResult>& results, const QJson
         }
     }
 
-    md+="\n| Task | Run | Result | Steps | Tool calls (failed) | Tokens in/cached/out | Max. prompt | Cost | Time | Failed checks, warnings |\n"
-        "|---|---|---|---|---|---|---|---|---|---|\n";
+    md+="\n| Task | Run | Result | Steps | Tool calls (failed) | Tokens in/cached/out | Max. prompt | Cost | Time | Out tok/s | Failed checks, warnings |\n"
+        "|---|---|---|---|---|---|---|---|---|---|---|\n";
     for (const auto& r: results)
     {
         QStringList failed;
@@ -840,7 +859,7 @@ QString EvalRunner::markdownReport(const QList<TaskResult>& results, const QJson
         if (!r.reminders.isEmpty())
             f+=(f.isEmpty() ? "" : "; ")+QString("reminders: %1").arg(r.reminders.join(", "));
         f=f.replace('|', '/').replace('\n', ' ');
-        md+=QString("| %1 | %2 | %3 | %4 | %5 (%6) | %7/%8/%9 | %10 | %11 | %12 s | %13 |\n")
+        md+=QString("| %1 | %2 | %3 | %4 | %5 (%6) | %7/%8/%9 | %10 | %11 | %12 s | %13 | %14 |\n")
                 .arg(r.taskId).arg(r.run+1)
                 .arg(r.passed ? "pass" : "**FAIL**")
                 .arg(r.modelResponses).arg(r.toolCalls).arg(r.failedToolCalls)
@@ -848,6 +867,7 @@ QString EvalRunner::markdownReport(const QList<TaskResult>& results, const QJson
                 .arg(r.maxPromptTokens)
                 .arg(r.cost>=0 ? QString("$%1").arg(r.cost, 0, 'f', 3) : QString("-"))
                 .arg(r.seconds, 0, 'f', 0)
+                .arg(r.seconds>0 ? double(r.usage.outputTokens)/r.seconds : 0., 0, 'f', 1)
                 .arg(f);
     }
     return md;

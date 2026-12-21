@@ -15,6 +15,9 @@
 #include <QDialogButtonBox>
 #include <QEventLoop>
 #include <QTimer>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <memory>
 
 #include "assistant/anthropicbackend.h"
 #include "assistant/httpstream.h"
@@ -43,6 +46,7 @@ IQISCADAssistantSettings IQISCADAssistantSettings::load()
     r.reference = Reference(s.value("reference", int(FullReference)).toInt());
     r.basicToolSet = s.value("basic_tool_set", false).toBool();
     r.showSystemPrompt = s.value("show_system_prompt", false).toBool();
+    r.includeExamples = s.value("include_examples", true).toBool();
 
     AnthropicConfig ac;
     r.anthropicModel = s.value("model", ac.model).toString(); // key of phase 1
@@ -60,6 +64,7 @@ IQISCADAssistantSettings IQISCADAssistantSettings::load()
     r.openaiPriceOutput = s.value("openai_price_output", 0.).toDouble();
     r.openaiPriceCachedInput = s.value("openai_price_cached_input", 0.).toDouble();
     r.openaiVision = s.value("openai_vision", false).toBool();
+    r.openaiExtraRequest = s.value("openai_extra_request").toString();
     return r;
 }
 
@@ -72,6 +77,7 @@ void IQISCADAssistantSettings::save() const
     s.setValue("reference", int(reference));
     s.setValue("basic_tool_set", basicToolSet);
     s.setValue("show_system_prompt", showSystemPrompt);
+    s.setValue("include_examples", includeExamples);
 
     s.setValue("model", anthropicModel);
     s.setValue("effort", anthropicEffort);
@@ -91,6 +97,7 @@ void IQISCADAssistantSettings::save() const
     s.setValue("openai_price_output", openaiPriceOutput);
     s.setValue("openai_price_cached_input", openaiPriceCachedInput);
     s.setValue("openai_vision", openaiVision);
+    s.setValue("openai_extra_request", openaiExtraRequest);
 }
 
 
@@ -102,6 +109,18 @@ QStringList IQISCADAssistantSettings::disabledTools() const
     if (provider==OpenAICompatible && !openaiVision && !d.contains("view_model"))
         d<<"view_model";
     return d;
+}
+
+
+int IQISCADAssistantSettings::numberOfExamples() const
+{
+    return includeExamples ? 2 : 0;
+}
+
+
+std::shared_ptr<const ExampleIndex> IQISCADAssistantSettings::exampleIndex() const
+{
+    return includeExamples ? IQISCADAssistantHost::exampleIndex() : nullptr;
 }
 
 
@@ -127,6 +146,9 @@ LLMBackend* IQISCADAssistantSettings::createBackend() const
         c.priceInput=openaiPriceInput;
         c.priceOutput=openaiPriceOutput;
         c.priceCachedInput=openaiPriceCachedInput;
+        auto extra=QJsonDocument::fromJson(openaiExtraRequest.toUtf8());
+        if (extra.isObject())
+            c.extraRequest=extra.object();
         return new OpenAICompatBackend(c);
     }
     else
@@ -292,6 +314,19 @@ IQISCADAssistantSettingsDialog::IQISCADAssistantSettingsDialog(
         oVision_->setChecked(s.openaiVision);
         f->addRow(oVision_);
 
+        oExtraRequest_=new QLineEdit(s.openaiExtraRequest);
+        oExtraRequest_->setPlaceholderText("{\"reasoning_effort\": \"high\"}");
+        oExtraRequest_->setToolTip(
+            _("Additional parameters as JSON object, which are added to each request, "
+              "e.g. {\"temperature\": 0.2} or, for gpt-oss on llama.cpp server, "
+              "{\"chat_template_kwargs\": {\"reasoning_effort\": \"high\"}}.") );
+        connect(oExtraRequest_, &QLineEdit::textChanged, this, [this](const QString& t)
+        {
+            bool ok = t.trimmed().isEmpty() || QJsonDocument::fromJson(t.toUtf8()).isObject();
+            oExtraRequest_->setStyleSheet(ok ? QString() : QString("color: red"));
+        });
+        f->addRow(_("Additional request parameters"), oExtraRequest_);
+
         auto* note=new QLabel(
             _("The model must support tool calling. Local models are much weaker at multi-step "
               "editing than large hosted models. Ollama uses a small context window by default, "
@@ -329,6 +364,9 @@ IQISCADAssistantSettingsDialog::IQISCADAssistantSettingsDialog(
     showPrompt_=new QCheckBox(_("Show the system prompt in the chat"));
     showPrompt_->setChecked(s.showSystemPrompt);
     bottom->addRow(showPrompt_);
+    includeExamples_=new QCheckBox(_("Add similar examples from the example library to the first request"));
+    includeExamples_->setChecked(s.includeExamples);
+    bottom->addRow(includeExamples_);
     vbox->addLayout(bottom);
 
     auto* bb=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
@@ -343,66 +381,94 @@ IQISCADAssistantSettingsDialog::IQISCADAssistantSettingsDialog(
 }
 
 
+namespace {
+
+struct HttpGetResult
+{
+    bool answered = false;
+    HttpStream::Error error = HttpStream::NoError;
+    QString errorString;
+    int status = 0;
+    QByteArray data;
+};
+
+HttpGetResult httpGet(const QUrl& url, const QString& key, int timeoutMs)
+{
+    QNetworkRequest req(url);
+    if (!key.isEmpty())
+        req.setRawHeader("Authorization", "Bearer "+key.toUtf8());
+
+    HttpGetResult r;
+    std::unique_ptr<HttpStream> reply(HttpStream::start("GET", req, QByteArray()));
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(reply.get(), &HttpStream::responseStarted, &loop,
+            [&r](int s, const QByteArray&) { r.status=s; });
+    QObject::connect(reply.get(), &HttpStream::dataReceived, &loop,
+            [&r](const QByteArray& d) { r.data.append(d); });
+    QObject::connect(reply.get(), &HttpStream::finished, &loop,
+            [&](HttpStream::Error e, const QString& msg)
+            {
+                r.error=e;
+                r.errorString=msg;
+                loop.quit();
+            });
+    timeout.start(timeoutMs);
+    loop.exec();
+    r.answered=reply->isFinished();
+    return r; // the destructor aborts, if still running
+}
+
+}
+
+
 void IQISCADAssistantSettingsDialog::fetchModels()
 {
     oFetchStatus_->setText(_("Fetching model list..."));
 
-    using insight::assistant::HttpStream;
-
-    QNetworkRequest req(insight::assistant::StreamingHttpBackend::endpoint(
-        QUrl(oUrl_->text().trimmed()), "/models" ));
+    QUrl baseUrl(oUrl_->text().trimmed());
     QString key=qEnvironmentVariable("OPENAI_API_KEY");
     if (key.isEmpty())
         key=oKey_->text().trimmed();
-    if (!key.isEmpty())
-        req.setRawHeader("Authorization", "Bearer "+key.toUtf8());
 
-    auto* reply=HttpStream::start("GET", req, QByteArray(), this);
-    int status=0;
-    QByteArray data;
-    HttpStream::Error error=HttpStream::NoError;
-    QString errorString;
-    QEventLoop loop;
-    QTimer timeout;
-    timeout.setSingleShot(true);
-    connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
-    connect(reply, &HttpStream::responseStarted, &loop,
-            [&status](int s, const QByteArray&) { status=s; });
-    connect(reply, &HttpStream::dataReceived, &loop,
-            [&data](const QByteArray& d) { data.append(d); });
-    connect(reply, &HttpStream::finished, &loop,
-            [&](HttpStream::Error e, const QString& msg)
-            {
-                error=e;
-                errorString=msg;
-                loop.quit();
-            });
-    timeout.start(10000);
-    loop.exec();
+    auto r=httpGet(StreamingHttpBackend::endpoint(baseUrl, "/models"), key, 10000);
 
-    if (!reply->isFinished())
+    if (!r.answered)
     {
         oFetchStatus_->setText(_("No answer from the server."));
     }
-    else if (error!=HttpStream::NoError)
+    else if (r.error!=HttpStream::NoError)
     {
-        oFetchStatus_->setText(QString(_("Error: %1")).arg(errorString));
+        oFetchStatus_->setText(QString(_("Error: %1")).arg(r.errorString));
     }
-    else if (status!=200)
+    else if (r.status!=200)
     {
         oFetchStatus_->setText(QString(_("Error: %1")).arg(
-            insight::assistant::StreamingHttpBackend::errorMessageFromBody(status, data) ));
+            StreamingHttpBackend::errorMessageFromBody(r.status, r.data) ));
     }
     else
     {
-        auto ids=OpenAICompatBackend::parseModelList(data);
+        auto ids=OpenAICompatBackend::parseModelList(r.data);
         QString cur=oModel_->currentText();
         oModel_->clear();
         oModel_->addItems(ids);
         oModel_->setCurrentText(cur.isEmpty() && !ids.isEmpty() ? ids.first() : cur);
-        oFetchStatus_->setText(QString(_("%1 models available.")).arg(ids.size()));
+        QString status=QString(_("%1 models available.")).arg(ids.size());
+
+        // llama.cpp server reports its context size
+        auto p=httpGet(OpenAICompatBackend::propsUrl(baseUrl), key, 3000);
+        if (p.answered && p.error==HttpStream::NoError && p.status==200)
+        {
+            if (int n=OpenAICompatBackend::parseServerContextLength(p.data))
+            {
+                oContextLength_->setValue(n);
+                status+=" "+QString(_("Context length of the server: %1 tokens.")).arg(n);
+            }
+        }
+        oFetchStatus_->setText(status);
     }
-    delete reply; // aborts, if still running
 }
 
 
@@ -413,6 +479,7 @@ IQISCADAssistantSettings IQISCADAssistantSettingsDialog::settings() const
     s.reference=IQISCADAssistantSettings::Reference(reference_->currentIndex());
     s.basicToolSet = toolSet_->currentIndex()==1;
     s.showSystemPrompt = showPrompt_->isChecked();
+    s.includeExamples = includeExamples_->isChecked();
 
     s.anthropicModel=aModel_->currentText().trimmed();
     s.anthropicEffort=aEffort_->currentText();
@@ -428,5 +495,6 @@ IQISCADAssistantSettings IQISCADAssistantSettingsDialog::settings() const
     s.openaiPriceOutput=oPriceOut_->value();
     s.openaiPriceCachedInput=oPriceCached_->value();
     s.openaiVision=oVision_->isChecked();
+    s.openaiExtraRequest=oExtraRequest_->text().trimmed();
     return s;
 }

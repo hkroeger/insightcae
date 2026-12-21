@@ -66,6 +66,12 @@ Q_SIGNALS:
      */
     void statusMessage(const QString& msg);
 
+    /**
+     * the response failed after parts of it were streamed already, and is requested again:
+     * the streamed text and thinking since the start of the turn are void
+     */
+    void turnRestarted(const QString& reason);
+
     void turnFinished(const insight::assistant::TurnResult& result);
     void turnFailed(const QString& errorMessage);
 };

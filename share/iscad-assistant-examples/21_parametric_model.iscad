@@ -1,0 +1,13 @@
+# Example: parametric model: parameters with "?=", derived values, description, components with ":"
+# Keywords: parameter, parametric, variable, default value, derived dimension, description, component, Parameter
+Da ?= 20;        # parameters (can be changed when the model is loaded as submodel)
+L ?= 30;
+s ?= 3;
+Di = Da - 2*s;   # derived value (cannot be overridden)
+
+@description 'Spacer %g x %g' % Da % L;   # after the symbols it uses
+
+core = Cylinder(O, ax L*EZ, Da);              # "=": intermediate feature
+spacer: core - Cylinder(-EZ, ax (L+2)*EZ, Di); # ":": component of the model
+
+spacer -> density = 7.85e-6;   # property assignment (kg/mm^3)

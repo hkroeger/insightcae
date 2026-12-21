@@ -1,0 +1,14 @@
+# Example: hemisphere and hollow dome (sphere cut by a box, or with Cutaway)
+# Keywords: dome, hemisphere, half sphere, sphere, cap, hollow dome, intersection, cutaway, Kuppel, Halbkugel
+D = 100;   # outer diameter
+s = 5;     # wall thickness
+
+# Sphere(centre, DIAMETER); intersection "&" with a box keeps the upper half
+upper = Box([-D, -D, 0], 2*D*EX, 2*D*EY, D*EZ);
+hemisphere = Sphere(O, D) & upper;
+
+# hollow dome: outer minus inner hemisphere
+dome: (Sphere(O, D) - Sphere(O, D-2*s)) & upper;
+
+# alternative: Cutaway removes the half space on the side of the plane normal ("inverted" toggles)
+half2 = Cutaway(Sphere(200*EX, D), Plane(200*EX, -EZ));

@@ -5,6 +5,7 @@
 
 #include "assistant/iscadassistanthost.h"
 #include "assistant/referencedocs.h"
+#include "assistant/exampleindex.h"
 
 namespace insight { namespace cad {
 class Feature;
@@ -45,6 +46,11 @@ insight::assistant::ISCADAssistantHost::SelectionInfo testSelection(
     const QString& entity,
     const QString& rule );
 
+/**
+ * parse a script without building it (as the editor does before a rebuild)
+ */
+insight::assistant::ISCADAssistantHost::SyntaxCheck checkScriptSyntax(const QString& script);
+
 QList<insight::assistant::CommandDoc> commandDocumentation();
 
 QStringList librarySearchPaths();
@@ -64,6 +70,11 @@ QString languageReference(ReferenceLevel level);
  * (empty, if the documentation was not compiled in)
  */
 std::shared_ptr<const insight::assistant::ReferenceIndex> referenceIndex();
+
+/**
+ * the example library (resource :/iscad_assistant/examples/, empty if not compiled in)
+ */
+std::shared_ptr<const insight::assistant::ExampleIndex> exampleIndex();
 
 }
 

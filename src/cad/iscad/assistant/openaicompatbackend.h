@@ -53,6 +53,13 @@ struct OpenAICompatConfig
      * prices in USD per million tokens (all zero: no cost display)
      */
     double priceInput = 0, priceOutput = 0, priceCachedInput = 0;
+
+    /**
+     * additional top-level request parameters, merged into each request body
+     * (they override generated ones), e.g. {"temperature": 0.2},
+     * {"reasoning_effort": "high"} or {"chat_template_kwargs": {"reasoning_effort": "high"}}
+     */
+    QJsonObject extraRequest;
 };
 
 
@@ -152,6 +159,7 @@ class OpenAICompatBackend
 protected:
     std::unique_ptr<StreamAccumulator> createAccumulator() const override;
     bool isRetryableStreamError(const QString& errorType) const override;
+    bool isRestartableStreamError(const QString& errorType, const QString& message) const override;
 
     /**
      * Ollama fails with HTTP 500 ("XML syntax error"), if its tool call parser
@@ -189,6 +197,17 @@ public:
      * the model ids from the response of GET <baseUrl>/models
      */
     static QStringList parseModelList(const QByteArray& response);
+
+    /**
+     * the context size of the server from the response of GET <server>/props (llama.cpp server).
+     * 0, if not contained.
+     */
+    static int parseServerContextLength(const QByteArray& response);
+
+    /**
+     * the URL of the llama.cpp server properties: <baseUrl without /v1>/props
+     */
+    static QUrl propsUrl(const QUrl& baseUrl);
 };
 
 

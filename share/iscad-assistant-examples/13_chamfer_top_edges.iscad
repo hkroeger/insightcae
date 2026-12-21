@@ -1,0 +1,11 @@
+# Example: chamfer all edges of the top face of a block
+# Keywords: chamfer, bevel, top edges, edge selection, face selection, Fase, Anfasen, obere Kanten
+L = 80;  W = 50;  H = 20;
+c = 2;     # chamfer width
+
+block = Box(O, L*EX, W*EY, H*EZ);
+
+# the edges with the highest centre (all four top edges have the same CoG.z = H)
+top_edges = block?edges('maximal(CoG.z)');
+
+part: Chamfer(top_edges, c);

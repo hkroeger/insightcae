@@ -1,0 +1,11 @@
+# Example: symmetric part from one half and its mirror image
+# Keywords: mirror, symmetric, symmetry, mirrored copy, half, plane, Spiegeln, symmetrisch
+a = 40;  t = 8;  h = 30;
+
+# one half: a plate with an upright web at its outer end (x from 0 to a)
+half = Box(O, a*EX, 30*EY, t*EZ) | Box([a-t, 0, 0], t*EX, 30*EY, h*EZ);
+
+# Mirror(feature, datum plane): YZ is the plane x = 0
+other = Mirror(half, YZ);
+
+part: half | other;

@@ -9,6 +9,7 @@
 
 #include "assistant/iscadassistanthost.h"
 #include "assistant/referencedocs.h"
+#include "assistant/exampleindex.h"
 
 class IQISCADModelScriptEdit;
 class IQVTKCADModel3DViewer;
@@ -70,6 +71,7 @@ public:
     QList<insight::assistant::CommandDoc> commandDocumentation() const override;
     QStringList librarySearchPaths() const override;
 
+    std::optional<SyntaxCheck> checkSyntax(const QString& script) const override;
     SymbolTable symbols() override;
     FeatureProperties featureProperties(const QString& name) override;
     SelectionInfo testSelection(const QString& feature, const QString& entity, const QString& rule) override;
@@ -91,6 +93,7 @@ public:
      * the documentation sections for the tool read_reference
      */
     static std::shared_ptr<const insight::assistant::ReferenceIndex> referenceIndex();
+    static std::shared_ptr<const insight::assistant::ExampleIndex> exampleIndex();
 };
 
 #endif // IQISCADASSISTANTHOST_H

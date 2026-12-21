@@ -137,6 +137,12 @@ QString vec(const ISCADAssistantHost::Vec3& v)
 
 
 
+std::optional<ISCADAssistantHost::SyntaxCheck> ISCADAssistantHost::checkSyntax(const QString&) const
+{
+    return std::nullopt;
+}
+
+
 ISCADAssistantHost::SymbolTable ISCADAssistantHost::symbols()
 {
     SymbolTable t;
@@ -413,6 +419,8 @@ void ISCADAssistantAgent::setBackend(LLMBackend* backend)
                 this, &ISCADAssistantAgent::assistantThinkingDelta);
         connect(backend_, &LLMBackend::statusMessage,
                 this, &ISCADAssistantAgent::statusMessage);
+        connect(backend_, &LLMBackend::turnRestarted,
+                this, &ISCADAssistantAgent::responseRestarted);
         connect(backend_, &LLMBackend::turnFinished,
                 this, &ISCADAssistantAgent::onTurnFinished);
         connect(backend_, &LLMBackend::turnFailed,
@@ -432,6 +440,14 @@ void ISCADAssistantAgent::setReferenceIndex(std::shared_ptr<const ReferenceIndex
 {
     referenceIndex_ = (index && !index->isEmpty()) ? index : nullptr;
     updateTools();
+}
+
+
+void ISCADAssistantAgent::setExampleIndex(std::shared_ptr<const ExampleIndex> index, int n, double minScore)
+{
+    exampleIndex_ = (index && !index->isEmpty() && n>0) ? index : nullptr;
+    nExamples_ = exampleIndex_ ? n : 0;
+    exampleMinScore_ = minScore;
 }
 
 
@@ -702,7 +718,21 @@ void ISCADAssistantAgent::sendUserMessage(const QString& text)
         {
             ctx+="[The script is long; use read_script to read the relevant parts.]\n";
         }
-        content=ctx+"\n"+text;
+        bool examples=false;
+        if (exampleIndex_)
+        {
+            auto matches=exampleIndex_->find(text, nExamples_, exampleMinScore_);
+            if (!matches.isEmpty())
+            {
+                ctx+="\n"+exampleIndex_->formatted(matches);
+                QStringList names;
+                for (const auto& m: matches)
+                    names<<exampleIndex_->examples()[m.index].name;
+                Q_EMIT examplesAdded(names);
+                examples=true;
+            }
+        }
+        content=ctx+"\n"+(examples ? QString("[Request:]\n") : QString())+text;
     }
     else if (script!=lastKnownScript_)
     {
@@ -871,7 +901,7 @@ void ISCADAssistantAgent::autoRebuild()
                 intro+r.content+"\nFix the script with edit_script and call rebuild until the model builds. "
                 "Only if you cannot fix it, explain the problem to the user.");
         }
-        else if (toolOffered("inspect_feature") && !progress_.inspected
+        else if (toolOffered("inspect_feature") && !progress_.inspectedWithExpectations
                  && !progress_.remindersSent.contains("verify"))
         {
             progress_.remindersSent.insert("verify");
@@ -908,6 +938,8 @@ void ISCADAssistantAgent::trackToolResult(const ToolCall& call, const ToolResult
         progress_.scriptChanged=true;
         progress_.changedSinceRebuild=true;
         progress_.inspected=false;
+        progress_.inspectedWithExpectations=false;
+        progress_.lastInspectDiffered=false; // to be inspected again (verify reminder)
     }
     else if (call.name=="rebuild")
     {
@@ -918,6 +950,15 @@ void ISCADAssistantAgent::trackToolResult(const ToolCall& call, const ToolResult
     else if (call.name=="inspect_feature" || call.name=="view_model")
     {
         progress_.inspected=true;
+        if (call.name=="inspect_feature")
+        {
+            for (auto k=call.input.begin(); k!=call.input.end(); ++k)
+            {
+                if (k.key().startsWith("expected_"))
+                    progress_.inspectedWithExpectations=true;
+            }
+            progress_.lastInspectDiffered=result.content.contains("Some values differ from your expectation");
+        }
     }
 }
 
@@ -983,8 +1024,24 @@ QString ISCADAssistantAgent::reminderFor(const ChatMessage& msg, QString* kind) 
         if (!r.isEmpty()) return r;
     }
 
+    // the check found deviations, but the model finishes anyway
+    if (progress_.lastInspectDiffered)
+    {
+        r=choose("differs",
+            "Your last inspect_feature call found values, which differ from the expected ones "
+            "(marked DIFFERENT), but you ended your turn. Either the model or your expected values are wrong. "
+            "First derive each expected value again from the words of the request only (e.g. a part along "
+            "an axis is centered on that axis, so its bounding box extends to both sides of it). "
+            "If the script does not do what the request says, fix it with edit_script, rebuild and inspect again. "
+            "Never move or resize geometry only to meet your own expected values. If your expected values were "
+            "wrong, inspect again with corrected ones.");
+        if (!r.isEmpty()) return r;
+    }
+
     // result not checked
-    if (progress_.scriptChanged && progress_.rebuilt && !progress_.inspected
+    // (an inspection without expected values does not count: weak models
+    //  then only read the numbers and do not compare them with the request)
+    if (progress_.scriptChanged && progress_.rebuilt && !progress_.inspectedWithExpectations
         && toolOffered("inspect_feature"))
     {
         r=choose("verify",
@@ -1174,6 +1231,88 @@ void ISCADAssistantAgent::checkContextUsage(const TurnResult& turn)
 }
 
 
+std::optional<ISCADAssistantHost::SyntaxCheck> ISCADAssistantAgent::syntaxOf(const QString& text) const
+{
+    if (!syntaxCheckResult_ || text!=syntaxCheckedText_)
+    {
+        syntaxCheckResult_=host_->checkSyntax(text);
+        syntaxCheckedText_=text;
+    }
+    return syntaxCheckResult_;
+}
+
+
+QString ISCADAssistantAgent::checkEdit(const QString& oldText, const QString& newText, QString& note) const
+{
+    note.clear();
+    if (newText.trimmed().isEmpty())
+        return QString();
+
+    auto after=syntaxOf(newText);
+    if (!after) // not supported by the host
+        return QString();
+
+    auto where=[&newText](const ISCADAssistantHost::SyntaxCheck& c) -> QString
+    {
+        if (c.errorPos<0)
+            return QString();
+        auto starts=lineStarts(newText);
+        int l=lineOf(starts, c.errorPos);
+        int col=c.errorPos-starts[std::max(0, l-1)]+1;
+        return QString("line %1, column %2").arg(l).arg(col);
+    };
+    auto context=[&newText](const ISCADAssistantHost::SyntaxCheck& c) -> QString
+    {
+        if (c.errorPos<0)
+            return QString();
+        int l=lineOf(lineStarts(newText), c.errorPos);
+        return numberedLines(newText, l-3, l+2);
+    };
+
+    if (after->ok)
+    {
+        bool beforeOk=true;
+        if (!oldText.trimmed().isEmpty())
+        {
+            auto before=syntaxOf(oldText);
+            beforeOk = !before || before->ok;
+        }
+        note = beforeOk ? QString(" (syntax OK)") :
+                   QString(" (the script parses again; call rebuild to check the geometry)");
+        return QString();
+    }
+
+    bool beforeOk=false;
+    if (!oldText.trimmed().isEmpty())
+    {
+        auto before=syntaxOf(oldText);
+        beforeOk = before && before->ok;
+    }
+    // restore the cache for the new text (used again after the edit is applied)
+    syntaxOf(newText);
+
+    QString loc=where(*after);
+    QString msg=QString("%1%2").arg(loc.isEmpty() ? QString() : loc+": ", after->message);
+
+    if (beforeOk)
+    {
+        QString r="Edit rejected, the script was not changed: with this change, the script would not "
+                  "parse any more.\nError: "+msg;
+        QString ctx=context(*after);
+        if (!ctx.isEmpty())
+            r+="\nThe changed script around the error would read:\n"+ctx;
+        r+="\nCorrect the change and send it again. If several changes only parse together "
+           "(e.g. a new symbol and its use), make them in one call (a larger old_string, or write_script), "
+           "or define the symbol before using it.";
+        return r;
+    }
+
+    // the script did not parse before either (e.g. a script to be fixed): apply the edit
+    note=" (note: the script still does not parse: "+msg+")";
+    return QString();
+}
+
+
 void ISCADAssistantAgent::executeTool(
     const ToolCall& call,
     std::function<void(const ToolResult&)> done )
@@ -1255,7 +1394,19 @@ void ISCADAssistantAgent::executeTool(
             return;
         }
 
-        // replace from the end, so that the positions remain valid
+        // the changed script (replaced from the end, so that the positions remain valid)
+        QString changed=text;
+        for (int i=pos.size()-1; i>=0; --i)
+            changed.replace(pos[i], oldS.size(), newS);
+
+        QString note;
+        QString rejection=checkEdit(text, changed, note);
+        if (!rejection.isEmpty())
+        {
+            err(rejection);
+            return;
+        }
+
         for (int i=pos.size()-1; i>=0; --i)
             host_->replaceText(pos[i], oldS.size(), newS);
 
@@ -1263,9 +1414,10 @@ void ISCADAssistantAgent::executeTool(
         auto starts=lineStarts(newText);
         int first=lineOf(starts, pos.first());
         int last=lineOf(starts, pos.first()+std::max(0, int(newS.size())-1));
-        ok(QString("Replaced %1 occurrence(s). The script around the first change now reads:\n%2")
-           .arg(n)
-           .arg(numberedLines(newText, first-2, std::min(last+2, first+40))));
+        ok(QString("Replaced %1 occurrence(s)%3. The script around the first change now reads:\n%2")
+           .arg(pos.size())
+           .arg(numberedLines(newText, first-2, std::min(last+2, first+40)))
+           .arg(note));
     }
     else if (call.name=="write_script")
     {
@@ -1275,8 +1427,15 @@ void ISCADAssistantAgent::executeTool(
             return;
         }
         QString c=in.value("content").toString();
+        QString note;
+        QString rejection=checkEdit(host_->scriptText(), c, note);
+        if (!rejection.isEmpty())
+        {
+            err(rejection);
+            return;
+        }
         host_->replaceText(0, host_->scriptText().size(), c);
-        ok(QString("The script was replaced (%1 lines).").arg(c.count('\n')+1));
+        ok(QString("The script was replaced (%1 lines)%2.").arg(c.count('\n')+1).arg(note));
     }
     else if (call.name=="rebuild")
     {

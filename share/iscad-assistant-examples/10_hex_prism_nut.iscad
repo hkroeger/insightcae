@@ -1,0 +1,11 @@
+# Example: hexagon nut / hexagonal bar from a regular polygon
+# Keywords: hexagon, hex, nut, hexagonal bar, across flats, polygon, RegPoly, Sechskant, Mutter, Schlüsselweite
+s = 13;    # width across flats
+m = 6.5;   # height
+d = 8;     # bore diameter
+
+# RegPoly(centre, normal, number of edges, INNER radius = half the width across flats)
+hexface = RegPoly(O, EZ, 6, s/2);
+body = Extrusion(hexface, m*EZ);
+
+nut: body - Cylinder(-EZ, ax (m+2)*EZ, d);

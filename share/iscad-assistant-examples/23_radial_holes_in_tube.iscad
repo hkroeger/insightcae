@@ -1,0 +1,14 @@
+# Example: tube with radial holes through the wall, distributed around the circumference
+# Keywords: radial holes, cross holes, tube, pipe, circumference, circular pattern, Querbohrung, radiale Bohrung, Rohr
+Da = 50;  Di = 40;  L = 120;
+d = 6;      # hole diameter
+n = 8;      # number of holes around
+zh = L/2;   # axial position of the holes
+
+tube = Cylinder(O, ax L*EZ, Da, Di);
+
+# one radial hole along x, from the axis outwards through the wall, then patterned around the z axis
+h = Cylinder([0, 0, zh], ax (Da/2+2)*EX, d);
+holes = CircularPattern(h, O, 2*M_PI/n*EZ, n);
+
+perforated_tube: tube - holes;

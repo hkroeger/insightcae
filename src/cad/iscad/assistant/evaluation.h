@@ -11,6 +11,7 @@
 #include "llmbackend.h"
 #include "iscadassistanthost.h"
 #include "referencedocs.h"
+#include "exampleindex.h"
 
 namespace insight {
 namespace assistant {
@@ -120,6 +121,11 @@ struct TaskResult
     QStringList reminders;
 
     /**
+     * examples of the library, which were added to the first request
+     */
+    QStringList examples;
+
+    /**
      * largest input of a single model response in tokens
      */
     qint64 maxPromptTokens = 0;
@@ -177,6 +183,12 @@ public:
          * documentation sections for the tool read_reference (null: tool not offered)
          */
         std::shared_ptr<const ReferenceIndex> referenceIndex;
+
+        /**
+         * example library and number of examples added to the first request (0: none)
+         */
+        std::shared_ptr<const ExampleIndex> exampleIndex;
+        int examples = 0;
     };
 
 private:

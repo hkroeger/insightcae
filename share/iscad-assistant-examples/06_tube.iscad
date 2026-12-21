@@ -1,0 +1,12 @@
+# Example: tube (hollow cylinder) and a ring, defined by outer and inner diameter
+# Keywords: tube, pipe, hollow cylinder, sleeve, bushing, ring, wall thickness, Rohr, Hülse, Buchse
+Da = 60;   # outer diameter
+s = 5;     # wall thickness
+Di = Da - 2*s;
+L = 200;
+
+# Cylinder(p0, [ax] p1, Da, Di): a fourth argument makes it hollow
+tube: Cylinder(O, ax L*EX, Da, Di);
+
+# the same as a Ring between two points, placed next to it
+ring: Ring([0, 100, 0], [20, 100, 0], Da, Di);

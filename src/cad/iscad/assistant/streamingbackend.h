@@ -110,6 +110,12 @@ protected:
     virtual bool isRetryableStreamError(const QString& errorType) const;
 
     /**
+     * stream errors, after which the request may be repeated although output has been
+     * received already (it is discarded: turnRestarted is emitted)
+     */
+    virtual bool isRestartableStreamError(const QString& errorType, const QString& message) const;
+
+    /**
      * called after a failed HTTP request (no content received yet).
      * A backend may replace the request body by an alternative request,
      * which is then sent immediately (counts as retry). Returns false otherwise.

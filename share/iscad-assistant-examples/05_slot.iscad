@@ -1,0 +1,15 @@
+# Example: plate with an oblong slot (rounded ends)
+# Keywords: slot, oblong hole, elongated hole, long hole, keyway, rounded ends, Langloch, Nut
+L = 150;  W = 60;  t = 8;
+ls = 50;    # slot length, centre to centre of the end radii
+ws = 12;    # slot width
+c = [L/2, W/2, 0];  # slot centre on the bottom face
+
+blank = Box(O, L*EX, W*EY, t*EZ);
+
+# slot tool = centre box + two end cylinders (Box with option "center xy": centred in its first two directions)
+slot = Box(c - EZ, ls*EX, ws*EY, (t+2)*EZ, center xy)
+       | Cylinder(c - ls/2*EX - EZ, ax (t+2)*EZ, ws)
+       | Cylinder(c + ls/2*EX - EZ, ax (t+2)*EZ, ws);
+
+plate: blank - slot;

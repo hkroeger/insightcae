@@ -1,0 +1,16 @@
+# Example: plate with a rectangular grid of holes (rows and columns)
+# Keywords: hole grid, hole row, hole array, linear pattern, perforated plate, Lochreihe, Lochraster
+L = 200;  W = 100;  t = 5;
+d = 8;            # hole diameter
+nx = 5;  ny = 3;  # holes per row / per column
+px = 40; py = 30; # hole pitch in x and y
+x0 = (L-(nx-1)*px)/2;  # first hole, so that the grid is centred
+y0 = (W-(ny-1)*py)/2;
+
+blank = Box(O, L*EX, W*EY, t*EZ);
+
+h = Cylinder([x0, y0, -1], ax (t+2)*EZ, d);
+row = LinearPattern(h, px*EX, nx);       # LinearPattern(feature, step vector, number of copies)
+grid = LinearPattern(row, py*EY, ny);
+
+perforated_plate: blank - grid;

@@ -1,0 +1,22 @@
+# Example: block with a counterbored hole and a countersunk hole
+# Keywords: counterbore, countersink, cbore, csink, screw head, socket head, stepped hole, cone, Senkung, Senkbohrung, Flachsenkung
+L = 100;  W = 50;  t = 20;
+d = 9;          # through hole diameter (M8)
+dcb = 15;       # counterbore diameter
+hcb = 8.5;      # counterbore depth from the top face
+dcs = 18;       # countersink diameter at the top face (90 degree)
+
+block = Box(O, L*EX, W*EY, t*EZ);
+
+# counterbore: through hole + a short wider cylinder from the top face downwards
+p1 = [25, W/2, 0];
+cb = Cylinder(p1 - EZ, ax (t+2)*EZ, d)
+     | Cylinder(p1 + (t-hcb)*EZ, ax (hcb+1)*EZ, dcb);
+
+# countersink: through hole + cone (90 degree: the depth is half the diameter difference)
+p2 = [75, W/2, 0];
+hcs = (dcs-d)/2;
+cs = Cylinder(p2 - EZ, ax (t+2)*EZ, d)
+     | Cone(p2 + (t-hcs)*EZ, p2 + (t+0.01)*EZ, d, dcs+0.02);
+
+part: block - cb - cs;

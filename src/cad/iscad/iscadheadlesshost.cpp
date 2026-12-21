@@ -298,3 +298,10 @@ ISCADAssistantHost::FeatureProperties ISCADHeadlessHost::featureProperties(const
     }
     return p;
 }
+
+
+std::optional<insight::assistant::ISCADAssistantHost::SyntaxCheck>
+ISCADHeadlessHost::checkSyntax(const QString& script) const
+{
+    return ISCADModelInspection::checkScriptSyntax(script);
+}

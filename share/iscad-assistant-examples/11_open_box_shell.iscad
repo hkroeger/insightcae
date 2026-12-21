@@ -1,0 +1,10 @@
+# Example: open box / container with constant wall thickness (hollowed by subtracting an inner box)
+# Keywords: open box, container, tray, housing, shell, hollow, wall thickness, pocket, Kasten, Schale, Gehäuse, Tasche
+L = 120;  W = 80;  H = 50;   # outer size
+s = 4;                       # wall and bottom thickness
+
+outer = Box(O, L*EX, W*EY, H*EZ);
+# the inner box starts at the bottom thickness and sticks out of the top: the box is open at the top
+inner = Box([s, s, s], (L-2*s)*EX, (W-2*s)*EY, H*EZ);
+
+box: outer - inner;

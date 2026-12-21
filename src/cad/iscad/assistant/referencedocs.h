@@ -39,6 +39,13 @@ struct ReferenceSection
  */
 QList<ReferenceSection> splitMarkdownSections(const QString& markdown, int minLevel=2, int maxLevel=4);
 
+/**
+ * increases the level of all headings by offset (capped at 6).
+ * Used to merge separate pages into one document as subsections.
+ * Lines in fenced code blocks are not changed.
+ */
+QString shiftMarkdownHeadings(const QString& markdown, int offset);
+
 
 /**
  * sections of the language documentation, which the assistant can read on demand

@@ -1,0 +1,13 @@
+# Example: base plate with parallel ribs (fins) on top, united into a single solid
+# Keywords: ribs, fins, cooling fins, heat sink, ribbed plate, stiffener, linear pattern, union, Rippen, Kühlrippen
+L = 120;  W = 80;  t = 6;   # base plate
+n = 5;                      # number of ribs
+tr = 4;  hr = 25;           # rib thickness and height
+p = (W-tr)/(n-1);           # pitch: first rib at y=0, last rib at the far edge
+
+base = Box(O, L*EX, W*EY, t*EZ);
+rib = Box([0, 0, t], L*EX, tr*EY, hr*EZ);   # rib sits ON the plate: starts at z = t
+ribs = LinearPattern(rib, p*EY, n);
+
+# union: the touching ribs and the plate become one solid
+heatsink: base | ribs;

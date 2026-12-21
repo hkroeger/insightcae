@@ -163,6 +163,15 @@ IQISCADChatWidget::IQISCADChatWidget(ISCADAssistantAgent* agent, QWidget* parent
     connect(agent_, &ISCADAssistantAgent::reminderSent, this,
             [this](const QString&, const QString& msg)
             { addEntry(Entry::Info, QString(_("Reminder sent to the model: %1")).arg(msg)); });
+    connect(agent_, &ISCADAssistantAgent::responseRestarted, this,
+            [this](const QString& reason)
+            {
+                addEntry(Entry::Info, QString(_("The server failed while answering (%1). "
+                                               "The response above is void and is requested again.")).arg(reason));
+            });
+    connect(agent_, &ISCADAssistantAgent::examplesAdded, this,
+            [this](const QStringList& names)
+            { addEntry(Entry::Info, QString(_("Examples added to the request: %1")).arg(names.join(", "))); });
     connect(agent_, &ISCADAssistantAgent::statusMessage,
             statusLabel_, &QLabel::setText);
     connect(agent_, &ISCADAssistantAgent::usageUpdated,
@@ -197,6 +206,7 @@ void IQISCADChatWidget::configureBackend()
     agent_->setSystemPrompt(s.systemPrompt());
     agent_->setDisabledTools(s.disabledTools());
     agent_->setReferenceIndex(s.referenceIndex());
+    agent_->setExampleIndex(s.exampleIndex(), s.numberOfExamples());
     showSystemPrompt_=s.showSystemPrompt;
 }
 

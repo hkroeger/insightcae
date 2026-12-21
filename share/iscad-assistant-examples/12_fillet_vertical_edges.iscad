@@ -1,0 +1,12 @@
+# Example: block with rounded vertical edges (fillet), selected by edge direction
+# Keywords: fillet, round, rounded corners, vertical edges, edge selection, radius, Verrundung, Rundung, Kanten
+L = 100;  W = 60;  H = 30;
+r = 8;     # fillet radius
+
+block = Box(O, L*EX, W*EY, H*EZ);
+
+# vertical straight edges: start and end point differ in z.
+# Inside the selection string, only quantities of the edge (start, end, CoG, len, ...) are available.
+vertical = block?edges('isLine && sqr(end.z-start.z) > 1');
+
+rounded: Fillet(vertical, r);

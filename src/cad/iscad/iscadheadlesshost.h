@@ -70,6 +70,7 @@ public:
     QList<insight::assistant::CommandDoc> commandDocumentation() const override;
     QStringList librarySearchPaths() const override;
 
+    std::optional<SyntaxCheck> checkSyntax(const QString& script) const override;
     SymbolTable symbols() override;
     FeatureProperties featureProperties(const QString& name) override;
     SelectionInfo testSelection(const QString& feature, const QString& entity, const QString& rule) override;

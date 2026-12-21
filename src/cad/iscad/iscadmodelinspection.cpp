@@ -14,7 +14,13 @@
 #include "GProp_GProps.hxx"
 #include "TopTools_IndexedMapOfShape.hxx"
 
+#include "parser.h"
+#include "scriptpositionmap.h"
+
+#include <sstream>
+
 #include <QFile>
+#include <QDir>
 
 
 using namespace insight::assistant;
@@ -390,6 +396,43 @@ H::SelectionInfo testSelection(
 }
 
 
+H::SyntaxCheck checkScriptSyntax(const QString& script)
+{
+    H::SyntaxCheck r;
+    const std::string s=script.toStdString();
+    ScriptPositionMap pm(s);
+    try
+    {
+        auto model=std::make_shared<insight::cad::Model>();
+        std::istringstream is(s);
+        int failloc=-1;
+        if (insight::cad::parseISCADModelStream(is, model.get(), &failloc))
+        {
+            r.ok=true;
+        }
+        else
+        {
+            r.message="Parsing of the script failed";
+            r.errorPos = failloc>=0 ? pm.toChar(failloc) : -1;
+        }
+    }
+    catch (const insight::cad::parser::iscadParserException& e)
+    {
+        r.message=QString::fromStdString(e.summary());
+        r.errorPos=pm.toChar(e.from_pos());
+    }
+    catch (const insight::Exception& e)
+    {
+        r.message=QString::fromStdString(e);
+    }
+    catch (const std::exception& e)
+    {
+        r.message=QString::fromStdString(e.what());
+    }
+    return r;
+}
+
+
 QList<CommandDoc> commandDocumentation()
 {
     QList<CommandDoc> docs;
@@ -435,8 +478,84 @@ QString readResource(const QString& fn)
     return QString();
 }
 
-const char* languageDoc = ":/iscad_assistant/insightcad.md";
-const char* commandDoc = ":/iscad_assistant/iscad-reference.md";
+/**
+ * a page of doc/docs/cad, merged into a document with its headings shifted by levelOffset.
+ * A page without file is a heading only (its text).
+ */
+struct DocPart { const char* file; int levelOffset; const char* text; };
+
+/**
+ * reassembles a document from the pages in the resource directory.
+ * The headings get the same levels as in the former single-page documents
+ * (e.g. "### Scalars", "#### Box"), which the on-demand reference relies on.
+ */
+QString assembleDocument(std::initializer_list<DocPart> parts)
+{
+    QString doc;
+    for (const auto& p: parts)
+    {
+        QString t = p.file ?
+            insight::assistant::shiftMarkdownHeadings(
+                readResource(QString(":/iscad_assistant/")+p.file), p.levelOffset ) :
+            QString(p.text);
+        if (t.trimmed().isEmpty())
+        {
+            if (p.file) // a page is missing: rather no reference than a partial one
+                return QString();
+            continue;
+        }
+        if (!doc.isEmpty())
+            doc+="\n\n";
+        doc+=t.trimmed();
+    }
+    return doc;
+}
+
+/**
+ * the language guide (former insightcad.md, without the editor description)
+ */
+const QString& languageDocument()
+{
+    static const QString d=assembleDocument({
+        {"index.md", 0, nullptr},
+        {"submodels.md", 1, nullptr},
+        {nullptr, 0, "## Symbol Definition"},
+        {"symbols/scalars.md", 2, nullptr},
+        {"symbols/vectors.md", 2, nullptr},
+        {"symbols/datums.md", 2, nullptr},
+        {"symbols/features.md", 2, nullptr},
+        {"feature-commands.md", 1, nullptr},
+        {"shape-selection.md", 1, nullptr},
+        {"postprocessing.md", 1, nullptr}
+    });
+    return d;
+}
+
+/**
+ * the command reference (former iscad-reference.md)
+ */
+const QString& commandDocument()
+{
+    static const QString d=assembleDocument({
+        {"reference/index.md", 0, nullptr},
+        {nullptr, 0, "## Feature Commands"},
+        {"reference/curves.md", 2, nullptr},
+        {"reference/faces.md", 2, nullptr},
+        {"reference/solids.md", 2, nullptr},
+        {"reference/construction.md", 2, nullptr},
+        {"reference/sketches.md", 2, nullptr},
+        {"reference/import.md", 2, nullptr},
+        {"reference/booleans.md", 2, nullptr},
+        {"reference/transformations.md", 2, nullptr},
+        {"reference/postprocessing/index.md", 1, nullptr},
+        {"reference/postprocessing/file-export.md", 2, nullptr},
+        {"reference/postprocessing/drawing-export.md", 2, nullptr},
+        {"reference/postprocessing/mesh-generation.md", 2, nullptr},
+        {"reference/postprocessing/measurements.md", 2, nullptr},
+        {"reference/doc-statements.md", 1, nullptr}
+    });
+    return d;
+}
 
 /**
  * sections of the language documentation, which are put in full into the on-demand reference
@@ -454,6 +573,21 @@ const QStringList frequentCommands = {
 }
 
 
+std::shared_ptr<const insight::assistant::ExampleIndex> exampleIndex()
+{
+    static std::shared_ptr<const insight::assistant::ExampleIndex> index;
+    if (!index)
+    {
+        auto i=std::make_shared<insight::assistant::ExampleIndex>();
+        QDir d(":/iscad_assistant/examples");
+        for (const auto& fn: d.entryList({"*.iscad"}, QDir::Files, QDir::Name))
+            i->addExample(fn, readResource(d.filePath(fn)));
+        index=i;
+    }
+    return index;
+}
+
+
 std::shared_ptr<const insight::assistant::ReferenceIndex> referenceIndex()
 {
     static std::shared_ptr<const insight::assistant::ReferenceIndex> index;
@@ -461,8 +595,8 @@ std::shared_ptr<const insight::assistant::ReferenceIndex> referenceIndex()
     {
         auto i=std::make_shared<insight::assistant::ReferenceIndex>();
         // the operation of the editor is irrelevant for modeling
-        i->addDocument(readResource(languageDoc), {"Graphical Editor ISCAD"});
-        i->addDocument(readResource(commandDoc));
+        i->addDocument(languageDocument(), {"Graphical Editor ISCAD"});
+        i->addDocument(commandDocument());
         index=i;
     }
     return index;
@@ -501,16 +635,15 @@ QString languageReference(ReferenceLevel level)
         return ref;
     }
 
-    QStringList files;
+    QStringList docs;
     if (level==FullReference || level==BasicReference)
-        files<<languageDoc;
+        docs<<languageDocument();
     if (level==FullReference)
-        files<<commandDoc;
+        docs<<commandDocument();
 
     QString ref;
-    for (const auto& fn: files)
+    for (const auto& t: docs)
     {
-        QString t=readResource(fn);
         if (!t.isEmpty())
         {
             if (!ref.isEmpty())

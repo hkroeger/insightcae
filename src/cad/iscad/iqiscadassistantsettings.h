@@ -5,7 +5,7 @@
 
 #include <QDialog>
 
-namespace insight { namespace assistant { class LLMBackend; class ReferenceIndex; } }
+namespace insight { namespace assistant { class LLMBackend; class ReferenceIndex; class ExampleIndex; } }
 
 class QComboBox;
 class QLineEdit;
@@ -40,6 +40,11 @@ struct IQISCADAssistantSettings
      */
     bool showSystemPrompt = false;
 
+    /**
+     * add similar examples from the example library to the first request
+     */
+    bool includeExamples = true;
+
     // ===== Anthropic
     QString anthropicModel;
     QString anthropicEffort;
@@ -63,6 +68,11 @@ struct IQISCADAssistantSettings
      */
     bool openaiVision = false;
 
+    /**
+     * additional request parameters (JSON object text, may be empty)
+     */
+    QString openaiExtraRequest;
+
     static IQISCADAssistantSettings load();
     void save() const;
 
@@ -83,6 +93,16 @@ struct IQISCADAssistantSettings
      * tools, which are not usable with the configured model
      */
     QStringList disabledTools() const;
+
+    /**
+     * number of examples added to the first request (0: none)
+     */
+    int numberOfExamples() const;
+
+    /**
+     * the example library (null, if examples are not included)
+     */
+    std::shared_ptr<const insight::assistant::ExampleIndex> exampleIndex() const;
 };
 
 
@@ -98,6 +118,7 @@ class IQISCADAssistantSettingsDialog
     QComboBox* reference_;
     QComboBox* toolSet_;
     QCheckBox* showPrompt_;
+    QCheckBox* includeExamples_;
 
     QComboBox *aModel_, *aEffort_;
     QLineEdit* aKey_;
@@ -109,6 +130,7 @@ class IQISCADAssistantSettingsDialog
     QSpinBox *oMaxTokens_, *oContextLength_;
     QDoubleSpinBox *oPriceIn_, *oPriceOut_, *oPriceCached_;
     QCheckBox* oVision_;
+    QLineEdit* oExtraRequest_;
 
     void fetchModels();
 

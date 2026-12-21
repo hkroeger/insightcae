@@ -1,0 +1,13 @@
+# Example: stepped shaft along the x axis built from cylinders, with a chamfered end
+# Keywords: shaft, stepped shaft, axle, journal, steps, diameters, union, chamfer, Welle, Absatz
+d1 = 30;  l1 = 40;
+d2 = 40;  l2 = 80;
+d3 = 25;  l3 = 30;
+
+s1 = Cylinder(O, ax l1*EX, d1);
+s2 = Cylinder(l1*EX, ax l2*EX, d2);
+s3 = Cylinder((l1+l2)*EX, ax l3*EX, d3);
+raw = s1 | s2 | s3;    # union of touching cylinders gives one solid
+
+# chamfer the circular edge at the free end x = l1+l2+l3 (edge with the largest x position)
+shaft: Chamfer(raw?edges('isCircle && maximal(CoG.x)'), 1.5);

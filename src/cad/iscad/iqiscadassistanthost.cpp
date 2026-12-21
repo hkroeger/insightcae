@@ -221,6 +221,12 @@ QString IQISCADAssistantHost::languageReference(ReferenceLevel level)
 }
 
 
+std::shared_ptr<const insight::assistant::ExampleIndex> IQISCADAssistantHost::exampleIndex()
+{
+    return ISCADModelInspection::exampleIndex();
+}
+
+
 std::shared_ptr<const insight::assistant::ReferenceIndex> IQISCADAssistantHost::referenceIndex()
 {
     return ISCADModelInspection::referenceIndex();
@@ -356,4 +362,11 @@ ISCADAssistantHost::Inspection IQISCADAssistantHost::captureView(
     if (hf)
         info+=QString(" Feature %1 is highlighted.").arg(highlight);
     return {true, info};
+}
+
+
+std::optional<insight::assistant::ISCADAssistantHost::SyntaxCheck>
+IQISCADAssistantHost::checkSyntax(const QString& script) const
+{
+    return ISCADModelInspection::checkScriptSyntax(script);
 }

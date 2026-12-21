@@ -1,0 +1,13 @@
+# Example: fillet the edges of one face: select the face first, then its edges with isPartOfFace
+# Keywords: face selection, edges of face, isPartOfFace, fillet, top face, selection parameter %0, Fläche auswählen
+D = 60;  H = 40;
+r = 3;
+
+c = Cylinder(O, ax H*EZ, D);
+
+# planar face with the largest z (the top face) ...
+top = c?faces('isPlane && maximal(CoG.z)');
+# ... and the edges, which belong to it. Selections are passed into the string as %0, %1, ...
+top_edge = c?edges('isPartOfFace(%0)', top);
+
+part: Fillet(top_edge, r);

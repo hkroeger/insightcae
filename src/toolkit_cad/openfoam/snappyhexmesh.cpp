@@ -904,6 +904,72 @@ void reconstructParMesh
     }
 }
 
+
+namespace
+{
+
+bool hasMeshFile(const boost::filesystem::path& meshDir, const std::string& name)
+{
+  return boost::filesystem::exists(meshDir/name) || boost::filesystem::exists(meshDir/(name+".gz"));
+}
+
+/**
+ * Repairs a mesh, whose points ended up in a time directory while all other
+ * mesh files stayed in constant/polyMesh.
+ *
+ * snappyHexMesh -overwrite moves the points during layer addition
+ * (polyMesh::movePoints sets the points instance to the current time). The
+ * instance is reset to constant only when the layer topology change is
+ * applied. OpenFOAM-v2606 skips that step, if no layers were added at all
+ * (snappyLayerDriver: "if (nTotalAdded == 0) break;"). The mesh is then
+ * written with its points to <startTime>/polyMesh, though snappyHexMesh
+ * reports "Writing mesh to time constant". Subsequent tools (e.g.
+ * renumberMesh -overwrite) take that time directory as the mesh instance and
+ * write the whole mesh there, so changes to constant/polyMesh are ignored.
+ *
+ * The stray points are the current ones, so they are moved to
+ * constant/polyMesh instead of being deleted.
+ */
+void moveStrayPointsToConstant(const boost::filesystem::path& caseDir)
+{
+  auto constMesh = caseDir/"constant"/"polyMesh";
+  if (!hasMeshFile(constMesh, "faces")) return;
+
+  auto times = listTimeDirectories(caseDir, "polyMesh");
+  for (auto it=times.rbegin(); it!=times.rend(); ++it)
+  {
+    const auto& timeMesh = it->second;
+    if (hasMeshFile(timeMesh, "points") && !hasMeshFile(timeMesh, "faces"))
+    {
+      std::cout
+          << "Moving points from " << timeMesh
+          << " to " << constMesh
+          << " (snappyHexMesh wrote them to a time directory, although -overwrite was given)"
+          << std::endl;
+
+      for (const std::string fn: {"points", "points.gz"})
+      {
+        if (boost::filesystem::exists(constMesh/fn)) boost::filesystem::remove(constMesh/fn);
+      }
+      for (const std::string fn: {"points", "points.gz"})
+      {
+        if (boost::filesystem::exists(timeMesh/fn)) boost::filesystem::rename(timeMesh/fn, constMesh/fn);
+      }
+
+      if (boost::filesystem::is_empty(timeMesh))
+      {
+        boost::filesystem::remove_all(timeMesh);
+        auto timeDir = timeMesh.parent_path();
+        if (boost::filesystem::is_empty(timeDir)) boost::filesystem::remove(timeDir);
+      }
+      break; // only the latest one can stem from this run
+    }
+  }
+}
+
+}
+
+
 void snappyHexMesh
 (
   const OpenFOAMCase& ofc, 
@@ -1044,6 +1110,22 @@ void snappyHexMesh
   snappyHexMeshOutputAnalyzer saa(progress);
 //  ofc.executeCommand(location, "snappyHexMesh", opts, &output, np);
   ofc.runSolver(location, saa, "snappyHexMesh", np, opts);
+
+  if (overwrite)
+  {
+    moveStrayPointsToConstant(location);
+    if (is_parallel)
+    {
+      for ( directory_iterator itr( location ), end_itr; itr != end_itr; ++itr )
+      {
+        if ( is_directory(itr->status())
+             && starts_with(itr->path().filename().string(), "processor") )
+        {
+          moveStrayPointsToConstant(itr->path());
+        }
+      }
+    }
+  }
 
   
   // Check fraction of extruded faces on wall patches

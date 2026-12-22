@@ -39,11 +39,6 @@ IQCADSketchParameter::IQCADSketchParameter
 
 
 
-QVariant IQCADSketchParameter::value() const
-{
-    // return "(sketch)";
-    return QString("(sketch with %1 entities)").arg(parameter().sketch().size());
-}
 
 
 
@@ -108,6 +103,8 @@ QVBoxLayout* IQCADSketchParameter::populateEditControls(
 
 void IQCADSketchParameter::populateContextMenu(QMenu *cm, IQCADModel3DViewer *viewer)
 {
+    IQParameter::populateContextMenu(cm, viewer);
+
     if (viewer)
     {
         auto *editAction = new QAction("Edit sketch...");

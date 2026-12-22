@@ -19,6 +19,9 @@
  */
 
 #include "TopAbs_State.hxx"
+#include "BRepAdaptor_Curve.hxx"
+#include "GCPnts_QuasiUniformDeflection.hxx"
+#include "TopTools_IndexedMapOfShape.hxx"
 #include "parser.h"
 #include "base/exception.h"
 #include "base/warningdispatcher.h"
@@ -711,12 +714,76 @@ void Feature::copyResultsFrom(const Feature& o)
 
 
 
+size_t Feature::resultMemoryEstimate() const
+{
+  // rough figures per entity, including the geometry, pcurves, map entries etc.
+  const size_t
+      baseBytes = 4096,
+      vertexBytes = 200,
+      edgeBytes = 1500,
+      faceBytes = 5000,
+      otherBytes = 300,
+      triNodeBytes = 60,
+      triangleBytes = 16,
+      numberingBytesPerShape = 150;
+
+  if (!valid() || shape_.IsNull())
+    return baseBytes;
+
+  TopTools_IndexedMapOfShape vertices, edges, faces, others;
+  TopExp::MapShapes(shape_, TopAbs_VERTEX, vertices);
+  TopExp::MapShapes(shape_, TopAbs_EDGE, edges);
+  TopExp::MapShapes(shape_, TopAbs_FACE, faces);
+  TopExp::MapShapes(shape_, TopAbs_WIRE, others);
+  TopExp::MapShapes(shape_, TopAbs_SHELL, others);
+  TopExp::MapShapes(shape_, TopAbs_SOLID, others);
+
+  size_t nShapes = vertices.Extent()+edges.Extent()+faces.Extent()+others.Extent();
+  size_t bytes =
+      baseBytes
+      + vertexBytes*vertices.Extent()
+      + edgeBytes*edges.Extent()
+      + faceBytes*faces.Extent()
+      + otherBytes*others.Extent();
+
+  if (idx_)
+    bytes += numberingBytesPerShape*nShapes;
+
+  // triangulations are often the largest part.
+  // They are possibly modified concurrently: only read them,
+  // if this can be done without waiting (the cache must never block on this lock).
+  std::unique_lock<std::recursive_mutex> lock(shapeModificationMutex(), std::try_to_lock);
+  if (lock.owns_lock())
+  {
+    for (int i=1; i<=faces.Extent(); ++i)
+    {
+      TopLoc_Location loc;
+      auto tri = BRep_Tool::Triangulation(TopoDS::Face(faces(i)), loc);
+      if (!tri.IsNull())
+      {
+        bytes += triNodeBytes*tri->NbNodes() + triangleBytes*tri->NbTriangles();
+      }
+    }
+  }
+  else
+  {
+    // assume a moderate triangulation
+    bytes += faces.Extent()*500*(triNodeBytes+2*triangleBytes);
+  }
+
+  return bytes;
+}
+
+
+
+
 bool Feature::restoreFromCache()
 {
   if (!isCacheable())
     return false;
 
-  auto cached = cache.lookup(hash(), typeid(*this));
+  double cachedBuildTime=0.;
+  auto cached = cache.lookup(hash(), typeid(*this), &cachedBuildTime);
   if (!cached || cached.get()==this)
     return false;
 
@@ -726,9 +793,12 @@ bool Feature::restoreFromCache()
 
   copyResultsFrom(*cached);
 
+  buildTime_=0.;
+
   // let this feature take over the cache entry,
-  // since the previous one is likely to be released soon
-  cache.insert(shared_from_this());
+  // since the previous one is likely to be released soon.
+  // The cost of a rebuild is still that of the original build.
+  cache.insert(shared_from_this(), cachedBuildTime);
   return true;
 }
 
@@ -739,7 +809,7 @@ void Feature::storeInCache()
 {
   if (isCacheable())
   {
-    cache.insert(shared_from_this());
+    cache.insert(shared_from_this(), buildTime_);
   }
 }
 
@@ -2687,6 +2757,7 @@ vtkSmartPointer<vtkPolyData> Feature::triangulationToVTK(double tol) const
     auto mesh = triangulation(tol);
 
     auto pts = vtkSmartPointer<vtkPoints>::New();
+    pts->SetDataTypeToDouble();
     pts->SetNumberOfPoints(mesh->NbNodes());
 
     for (int i=1; i<=mesh->NbNodes(); ++i)
@@ -2721,6 +2792,67 @@ vtkSmartPointer<vtkPolyData> Feature::triangulationToVTK(double tol) const
     vmesh->SetPolys(cells);
     return vmesh;
 }
+
+
+
+std::vector<double> Feature::samplePoints(double tol) const
+{
+    checkForBuildDuringAccess();
+
+    // the triangulation may be created here and is stored in the (possibly shared) shape
+    std::lock_guard<std::recursive_mutex> lock(shapeModificationMutex());
+
+    std::vector<double> pts;
+    auto addPoint = [&pts](const gp_Pnt& p)
+    {
+        pts.push_back(p.X());
+        pts.push_back(p.Y());
+        pts.push_back(p.Z());
+    };
+
+    bool hasFaces = TopExp_Explorer(shape(), TopAbs_FACE).More();
+    if (hasFaces)
+    {
+        auto mesh = triangulation(tol);
+        if (!mesh.IsNull())
+        {
+            pts.reserve(3*mesh->NbNodes());
+            for (int i=1; i<=mesh->NbNodes(); ++i)
+                addPoint(mesh->Node(i));
+        }
+    }
+
+    // edges and vertices of discrete geometry (STL carrier face) are meaningless
+    if (!refvalues_.count("isSTLGeometry"))
+    {
+        auto bb=calcBndBox(shape());
+        double absTol = tol*std::max(SMALL, arma::norm(bb.col(1)-bb.col(0), 2));
+
+        TopTools_IndexedMapOfShape vertices, edges;
+        TopExp::MapShapes(shape(), TopAbs_VERTEX, vertices);
+        TopExp::MapShapes(shape(), TopAbs_EDGE, edges);
+
+        for (int i=1; i<=vertices.Extent(); ++i)
+            addPoint(BRep_Tool::Pnt(TopoDS::Vertex(vertices(i))));
+
+        for (int i=1; i<=edges.Extent(); ++i)
+        {
+            TopoDS_Edge e=TopoDS::Edge(edges(i));
+            if (BRep_Tool::Degenerated(e)) continue;
+
+            BRepAdaptor_Curve crv(e);
+            GCPnts_QuasiUniformDeflection disc(crv, absTol);
+            if (disc.IsDone())
+            {
+                for (int j=1; j<=disc.NbPoints(); ++j)
+                    addPoint(disc.Value(j));
+            }
+        }
+    }
+
+    return pts;
+}
+
 
 
 

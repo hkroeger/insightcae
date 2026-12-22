@@ -245,11 +245,13 @@ inherits saturationModel::Parameters
 
 file = path "" "path to CSV file containing a table of saturation temperature vs. pressure"
 
-nHeaderLine         1;
-refColumn           0;
-#componentColumns    ;
-separator           =string "," ""
-mergeSeparators     = bool no ""
+// TODO: CSV reading options, not yet valid PDL and not used by saturationModelDict()
+// (were silently ignored by pdl before its completeness check was fixed):
+// nHeaderLine         1;
+// refColumn           0;
+// #componentColumns    ;
+// separator           =string "," ""
+// mergeSeparators     = bool no ""
 
 createGetter
 <<<PARAMETERSET

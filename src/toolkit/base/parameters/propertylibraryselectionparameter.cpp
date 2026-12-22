@@ -208,6 +208,11 @@ void PropertyLibrarySelectionParameter::setSelection ( const std::string& sel )
 
 
 
+std::string PropertyLibrarySelectionParameter::summaryText() const
+{
+    return selection();
+}
+
 const std::string& PropertyLibrarySelectionParameter::selection() const
 {
     return value_;
@@ -363,14 +368,20 @@ void PropertyLibrarySelectionParameter::assignFrom(const Element& e)
 
 
 
-void PropertyLibrarySelectionParameter::copyMatching(const Element& e)
+void PropertyLibrarySelectionParameter::copyMatching(const Element& e, IgnoredPaths* ignored)
 {
     auto& op=dynamic_cast<const PropertyLibrarySelectionParameter&>(e);
 
     if (contains(op.selection()))
     {
         setSelection(op.selection());
-        instanceParameters().copyMatching(op.instanceParameters());
+        instanceParameters().copyMatching(op.instanceParameters(), ignored);
+    }
+    else if (ignored)
+    {
+        ignored->push_back(
+            str(boost::format("%s (selection \"%s\" not available)")
+                % op.path() % op.selection() ) );
     }
 
     Parameter::assignFrom(op);

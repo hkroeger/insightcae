@@ -5,16 +5,20 @@
 #include <algorithm>
 #include <string>
 #include <functional>
+#include <sstream>
+#include <vector>
 
 namespace insight {
 namespace cad {
 
 
 
-DOT::DOT(std::ostream& os)
+DOT::DOT(std::ostream& os, const std::string& graphAttributes)
     : std::reference_wrapper<std::ostream>(os)
 {
     this->get() << "digraph theGraph {" << std::endl;
+    if (!graphAttributes.empty())
+        this->get() << graphAttributes << std::endl;
 }
 
 DOT::~DOT()
@@ -22,17 +26,64 @@ DOT::~DOT()
     this->get() << "}" << std::endl;
 }
 
-bool DOT::needsOutput(const DependencySource* ds)
+bool DOT::needsOutput(const void* obj)
 {
-    if (alreadyProcessed_.count(ds))
+    return alreadyProcessed_.insert(obj).second;
+}
+
+std::string DOT::id(const void* obj)
+{
+    std::ostringstream os;
+    os << "x" << obj;
+    return os.str();
+}
+
+std::string DOT::escape(const std::string& s)
+{
+    std::string r;
+    r.reserve(s.size());
+    for (char c: s)
     {
-        return false;
+        switch (c)
+        {
+        case '"': r+="\\\""; break;
+        case '\\': r+="\\\\"; break;
+        case '\n': r+="\\n"; break;
+        case '\r': break;
+        default: r+=c;
+        }
     }
-    else
+    return r;
+}
+
+void DOT::node(
+    const std::string& id,
+    const std::string& label,
+    const std::string& attributes )
+{
+    this->get() << id << "[label=\""<<escape(label)<<"\"";
+    if (!attributes.empty()) this->get() << ";" << attributes;
+    this->get() << "];\n";
+}
+
+void DOT::edge(
+    const std::string& from,
+    const std::string& to,
+    const std::string& label,
+    const std::string& attributes )
+{
+    this->get() << from << " -> " << to;
+    std::vector<std::string> a;
+    if (!label.empty()) a.push_back("label=\""+escape(label)+"\"");
+    if (!attributes.empty()) a.push_back(attributes);
+    if (!a.empty())
     {
-        alreadyProcessed_.insert(ds);
-        return true;
+        this->get() << "[";
+        for (size_t i=0; i<a.size(); ++i)
+            this->get() << (i>0?";":"") << a[i];
+        this->get() << "]";
     }
+    this->get() << ";\n";
 }
 
 
@@ -120,12 +171,12 @@ void DependencySource::printDependencies( DOT& dot ) const
 {
     auto lbl=label();
     if (!lbl.empty()) lbl+=" ";
-    dot.get() << "x"<<this << "[label=\""<<lbl<<"("<<type()<<")\";shape=box];\n";
+    dot.node(DOT::id(this), lbl+"("+type()+")", "shape=box");
 
     auto deps=dependencies();
     for (auto& d: deps)
     {
-        dot.get() << "x"<<this << " -> " << "x"<<d.first << "[label=\""<<d.second<<"\"];\n";
+        dot.edge(DOT::id(this), DOT::id(d.first), d.second);
         if (dot.needsOutput(d.first))
         {
             d.first->printDependencies(dot);

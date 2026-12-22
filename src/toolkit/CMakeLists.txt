@@ -64,6 +64,7 @@ add_library(toolkit SHARED
     base/supplementedquantity.cpp base/supplementedquantity.h
     base/analysis.cpp base/analysis.h
     base/analysislibrary.cpp base/analysislibrary.h
+    base/analysisfeatures.cpp base/analysisfeatures.h
     base/analysisparameterpropositions.h base/analysisparameterpropositions.cpp
     base/extendedgrammar.h base/extendedgrammar.cpp
 
@@ -74,6 +75,10 @@ add_library(toolkit SHARED
 
 
     base/hierarchicalelement.h base/hierarchicalelement.cpp
+    base/hierarchicaldataeditsession.h base/hierarchicaldataeditsession.cpp
+    base/parametereditsession.h base/parametereditsession.cpp
+    base/elementaction.h base/elementaction.cpp
+    base/parameters/parameterelementactions.cpp
 
     base/parameter.cpp base/parameter.h
     base/parameters/simpleparameter.cpp base/parameters/simpleparameter.h
@@ -181,6 +186,8 @@ add_library(toolkit SHARED
     base/resultelements/resultsection.cpp base/resultelements/resultsection.h
     base/resultelements/chart.cpp base/resultelements/chart.h
     base/resultelements/chartrenderer.cpp base/resultelements/chartrenderer.h
+    base/resultelements/chartcomparison.cpp base/resultelements/chartcomparison.h
+    base/resultsetcomparison.cpp base/resultsetcomparison.h
     base/resultelements/polarchart.cpp base/resultelements/polarchart.h
     base/resultelements/polarchartrenderer.cpp base/resultelements/polarchartrenderer.h
     base/resultelements/latexgnuplotrenderer.h base/resultelements/latexgnuplotrenderer.cpp
@@ -437,6 +444,10 @@ target_compile_definitions(toolkit
 # location of the python modules relative to the tree root (same in build dir and installation)
 set_property(SOURCE base/pythoninterface.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "INSIGHT_PYTHON_MODULE_RELPATH=\"${INSIGHT_INSTALL_PYTHON_PATH_REL}\"")
+# default OpenFOAM environment (selected in the top level CMakeLists.txt)
+set_property(SOURCE openfoam/ofes.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+    "INSIGHT_DEFAULT_OFE=\"${INSIGHT_DEFAULT_OFE_ID}\""
+    "INSIGHT_DEFAULT_OFE_VERSION=${INSIGHT_DEFAULT_OFE_ENV_ID}")
 
 target_link_libraries(toolkit PUBLIC ${Intl_LIBRARY})
 target_link_libraries(toolkit PUBLIC ${ARMADILLO_LIBRARY})
@@ -445,6 +456,10 @@ target_link_libraries(toolkit PUBLIC PkgConfig::minizip)
 target_link_libraries(toolkit PUBLIC GSL::gsl GSL::gslcblas)
 target_link_libraries(toolkit PUBLIC OpenSSL::SSL)
 target_link_libraries(toolkit PUBLIC insightVtk)
+if (WIN32)
+  # winsock, required by boost::asio (remote execution, analyze server/client)
+  target_link_libraries(toolkit PUBLIC ws2_32 mswsock)
+endif()
 if (PYTHONLIBS_FOUND)
   target_link_libraries(toolkit PUBLIC ${PYTHON_LIBRARIES})
 endif()
@@ -554,3 +569,8 @@ add_pybindings(toolkit "toolkit.i" toolkit)
 
 
 #install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${SWIG_RUNTIME} DESTINATION include/toolkit)
+
+
+# feature manifests shared by all OpenFOAM analyses (abstract OpenFOAMAnalysis),
+# see test/analyses/README.md
+insight_register_analysis_manifests(toolkit openfoam/test/features)

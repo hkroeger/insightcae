@@ -18,7 +18,8 @@ namespace insight {
  * No handling of turbulence at this stage.
  */
 class VelocityInletBC
-    : public BoundaryCondition
+    : public BoundaryCondition,
+      public turbulenceBC::TurbulentInletState
 {
 public:
 #include "velocityinletbc__VelocityInletBC__Parameters.h"
@@ -99,6 +100,7 @@ public:
     void addIntoDictionaries ( OFdicts& dictionaries ) const override;
     void modifyCaseOnDisk ( const OpenFOAMCase& cm, const boost::filesystem::path& location ) const override;
 
+    std::optional<turbulenceBC::TurbulenceState> inletTurbulenceState() const override;
 };
 
 

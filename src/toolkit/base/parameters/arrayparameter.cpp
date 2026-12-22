@@ -366,6 +366,11 @@ std::string ArrayParameter::latexRepresentation(
 
 
 
+std::string ArrayParameter::summaryText() const
+{
+  return "array["+std::to_string(size())+"]";
+}
+
 std::string ArrayParameter::plainTextRepresentation(int indent) const
 {
   std::ostringstream os;
@@ -488,7 +493,7 @@ const rapidxml::xml_node<>* ArrayParameter::readFromNode(
 
         triggerValueChanged();
     }
-    else
+    else if (insight::Parameter::warnAboutMissingNodes())
     {
         insight::Warning(
             boost::str(
@@ -588,7 +593,7 @@ void ArrayParameter::assignFrom( const Element& rhs )
 }
 
 
-void ArrayParameter::copyMatching( const Element& rhs )
+void ArrayParameter::copyMatching( const Element& rhs, IgnoredPaths* ignored )
 {
     auto &op = dynamic_cast<const ArrayParameter&>(rhs);
 
@@ -600,7 +605,7 @@ void ArrayParameter::copyMatching( const Element& rhs )
 
     for (int i=0; i<size(); ++i)
     {
-        (*value_[i]).copyMatching( *op.value_[i] );
+        (*value_[i]).copyMatching( *op.value_[i], ignored );
     }
 
     Parameter::assignFrom(rhs);

@@ -10,6 +10,12 @@ if(POLICY CMP0167)
   cmake_policy(SET CMP0167 NEW)
 endif()
 
+# DEPFILE paths of custom commands (e.g. SWIG dependency files) are
+# interpreted relative to the binary dir of the command (Ninja)
+if(POLICY CMP0116)
+  cmake_policy(SET CMP0116 NEW)
+endif()
+
 project(InsightCAE)
 
 enable_language (C)
@@ -74,7 +80,6 @@ OPTION(INSIGHT_BUILD_COOLPROP "Build the CoolProp library" OFF)
 OPTION(INSIGHT_BUILD_CAD "Build the ISCAD modeling language parser (OCE is required)" ON)
 OPTION(INSIGHT_BUILD_TOOLKIT "Build the Insight toolkit and related tools" ON)
 OPTION(INSIGHT_BUILD_PYTHONBINDINGS "Build python bindings for Insight toolkit and related tools (SWIG is required)" ON)
-OPTION(INSIGHT_BUILD_WEBWORKBENCH "Build the Web-Workbench (Wt is required)" OFF)
 OPTION(INSIGHT_BUILD_INSTALLDESKTOP "Install MIME types and Desktop integration (already during build)" OFF)
 OPTION(INSIGHT_BUILD_TESTS "Build all executables for testing" OFF)
 OPTION(INSIGHT_PDL_OUT_OF_LINE "Generate the member functions of PDL parameter structs out of line into a separate source file per header (reduces compile time and memory)" ON)
@@ -101,7 +106,16 @@ SET(INSIGHT_PACKAGE_NAME_SUFFIX "" CACHE STRING "suffix to add to package name (
 
 
 if (CMAKE_TOOLCHAIN_FILE)
-  set(CMAKE_WRAPPER "/opt/mxe/usr/bin/i686-w64-mingw32.shared-cmake" CACHE STRING "required in MXE cross build, cmake is called through wrapper script there")
+  # MXE: the toolchain file is <mxe>/usr/<target>/share/cmake/mxe-conf.cmake,
+  # the matching wrapper script is <mxe>/usr/bin/<target>-cmake
+  get_filename_component(_mxe_target_prefix "${CMAKE_TOOLCHAIN_FILE}/../../.." ABSOLUTE)
+  get_filename_component(_mxe_target "${_mxe_target_prefix}" NAME)
+  get_filename_component(_mxe_usr "${_mxe_target_prefix}" DIRECTORY)
+  set(_mxe_wrapper "${_mxe_usr}/bin/${_mxe_target}-cmake")
+  if (NOT EXISTS "${_mxe_wrapper}")
+    set(_mxe_wrapper "/opt/mxe/usr/bin/x86_64-w64-mingw32.shared-cmake")
+  endif()
+  set(CMAKE_WRAPPER "${_mxe_wrapper}" CACHE STRING "required in MXE cross build, cmake is called through wrapper script there")
 else()
   set(CMAKE_WRAPPER ${CMAKE_COMMAND})
 endif()
@@ -312,6 +326,23 @@ if (INSIGHT_BUILD_TOOLKIT)
 
     find_package(GSL REQUIRED)
 
+    if (WIN32 AND CMAKE_CROSSCOMPILING)
+      # MXE: target python from the python-win package (<target prefix>/python3),
+      # the interpreter (build-time scripts only) is the host python3 of the same minor version
+      foreach(_root ${CMAKE_FIND_ROOT_PATH})
+        file(GLOB _pylib "${_root}/python3/lib/libpython3.[0-9]*.dll.a")
+        if (_pylib AND EXISTS "${_root}/python3/include/Python.h")
+          list(GET _pylib 0 _pylib)
+          set(Python3_INCLUDE_DIR "${_root}/python3/include" CACHE PATH "target python headers")
+          set(Python3_LIBRARY "${_pylib}" CACHE FILEPATH "target python import library")
+          set(INSIGHT_WIN_PYTHON_HOME "${_root}/python3" CACHE PATH "target python installation (python3XY.dll, Lib, DLLs)")
+          break()
+        endif()
+      endforeach()
+      if (NOT Python3_EXECUTABLE)
+        find_program(Python3_EXECUTABLE NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
+      endif()
+    endif()
     find_package(Python3 COMPONENTS Interpreter Development)
     if (Python3_Development_FOUND)
         set(PYTHONLIBS_FOUND ON)
@@ -384,6 +415,34 @@ if (INSIGHT_BUILD_OPENFOAM)
 endif()
 
 
+# Default OpenFOAM environment: used by the toolkit, if no environment is
+# specified explicitly (e.g. empty parameter run/OFEname).
+# It is the newest detected version (highest OF_VERSION, all forks). If no
+# installation is detected (e.g. on Windows or without INSIGHT_BUILD_OPENFOAM),
+# the following fallback is used.
+set(INSIGHT_DEFAULT_OFE_FALLBACK        OFesi2606)
+set(INSIGHT_DEFAULT_OFE_FALLBACK_ENV_ID 670)
+set(INSIGHT_DEFAULT_OFE "" CACHE STRING
+  "Default OpenFOAM environment (empty: newest detected OpenFOAM version)")
+if (INSIGHT_DEFAULT_OFE)
+  set(INSIGHT_DEFAULT_OFE_ID ${INSIGHT_DEFAULT_OFE})
+elseif (INSIGHT_OF_DETECTED_VERSIONS)
+  # list is ordered by OF_VERSION
+  list(GET INSIGHT_OF_DETECTED_VERSIONS -1 INSIGHT_DEFAULT_OFE_ID)
+else()
+  set(INSIGHT_DEFAULT_OFE_ID ${INSIGHT_DEFAULT_OFE_FALLBACK})
+endif()
+get_property(INSIGHT_DEFAULT_OFE_ENV_ID GLOBAL PROPERTY INSIGHT_OF_${INSIGHT_DEFAULT_OFE_ID}_ENV_ID)
+if (NOT INSIGHT_DEFAULT_OFE_ENV_ID)
+  if (INSIGHT_DEFAULT_OFE_ID STREQUAL INSIGHT_DEFAULT_OFE_FALLBACK)
+    set(INSIGHT_DEFAULT_OFE_ENV_ID ${INSIGHT_DEFAULT_OFE_FALLBACK_ENV_ID})
+  else()
+    message(FATAL_ERROR "INSIGHT_DEFAULT_OFE=${INSIGHT_DEFAULT_OFE_ID} is not a defined OpenFOAM version")
+  endif()
+endif()
+message(STATUS "Default OpenFOAM environment: ${INSIGHT_DEFAULT_OFE_ID} (version ${INSIGHT_DEFAULT_OFE_ENV_ID})")
+
+
 find_package(Intl REQUIRED)
 
 include("CMake/Gettext_helpers.cmake")
@@ -453,6 +512,9 @@ ADD_DEFINITIONS(
 
 # OF_VERSIONS: the OpenFOAM versions, for which targets are created.
 # Can be set to a subset before calling setup_*_target_OF; defaults to all detected versions.
+# Either an explicit list (set(OF_VERSIONS OFesi2112 OFesi2506)) or a selection by
+# fork and version range, e.g. select_OF_versions(FORK esi MIN OFesi1806)
+# (see CMake/openfoam/OpenFOAMDetection.cmake).
 macro(version_list_OF)
   if (NOT OF_VERSIONS)
     set(OF_VERSIONS ${INSIGHT_OF_DETECTED_VERSIONS})
@@ -597,6 +659,26 @@ macro(casebuilder_test_OF TEST_NAME INPUT_FILE)
 endmacro()
 
 
+# Registers a directory with analysis feature manifests (*.features) of a
+# module (the label of its .module file), see test/analyses/README.md.
+# The manifests are checked and their test configurations are turned into
+# ctests, when tests are built. Add-ons, which are not configured, register
+# nothing, so their tests simply don't exist.
+#   insight_register_analysis_manifests(<module> <dir> [REQUIRES_MODULES <module>...])
+function(insight_register_analysis_manifests MODULE DIR)
+  cmake_parse_arguments(ARG "" "" "REQUIRES_MODULES" ${ARGN})
+  get_filename_component(_dir ${DIR} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+  if (INSIGHT_CURRENT_ADDON)
+    set(_addon ${INSIGHT_CURRENT_ADDON})
+  else()
+    set(_addon core)
+  endif()
+  string(REPLACE ";" "," _req "${ARG_REQUIRES_MODULES}")
+  set_property(GLOBAL APPEND PROPERTY INSIGHT_ANALYSIS_MANIFEST_DIRS
+      "${MODULE}|${_dir}|${_addon}|${_req}")
+endfunction()
+
+
 macro(insight_workflow_test TEST_NAME INPUT_FILE)
     set(TESTDIR ${CMAKE_CURRENT_BINARY_DIR}/${TEST_NAME})
     add_test(NAME ${TEST_NAME}
@@ -657,6 +739,15 @@ macro(add_shared_file TARGET DSTLOCATION)
   set(TARGETNAME "${TARGET}_files_${TARGETNAME}")
   copy_shared_files(${TARGETNAME} ${DSTLOCATION} ${ARGN})
   add_dependencies(${TARGET} ${TARGETNAME})
+
+  # remember the configured analysis modules (used by test/analyses: module
+  # files of add-ons, which were switched off, may remain in the build tree)
+  if ("${DSTLOCATION}" STREQUAL "modules.d")
+    foreach(_modfile ${ARGN})
+      get_filename_component(_modlabel ${_modfile} NAME_WE)
+      set_property(GLOBAL APPEND PROPERTY INSIGHT_CONFIGURED_MODULES ${_modlabel})
+    endforeach()
+  endif()
 
 endmacro(add_shared_file)
 
@@ -747,12 +838,14 @@ macro (add_pybindings TARGETNAME IFFILE LIBS)
     set_property(SOURCE ${IFFILE} PROPERTY CPLUSPLUS ON)
     set_property(SOURCE ${IFFILE} PROPERTY INCLUDE_DIRECTORIES ${toolkit_SOURCE_DIR})
     set_property(SOURCE ${IFFILE} PROPERTY SWIG_MODULE_NAME ${TARGETNAME})
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.20")
+      # let swig write a depfile (-MD) listing all %include'd .i files and headers.
+      # Must be a source property set before swig_add_library, which evaluates it.
+      set_property(SOURCE ${IFFILE} PROPERTY USE_SWIG_DEPENDENCIES TRUE)
+    endif()
     swig_add_library(${PYTARGET}
         LANGUAGE python
         SOURCES ${IFFILE})
-    if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.20")
-      set_property(TARGET ${PYTARGET} PROPERTY SWIG_USE_SWIG_DEPENDENCIES TRUE)
-    endif()
     target_link_libraries(${PYTARGET} ${LIBS})
     # the module is installed as a file (not as a target), so CMake does not
     # rewrite its RPATH on installation: use the relative install RPATH in the build dir too
@@ -762,7 +855,7 @@ macro (add_pybindings TARGETNAME IFFILE LIBS)
                    BUILD_WITH_INSTALL_RPATH TRUE
                    INSTALL_RPATH "$ORIGIN/${_pyrel_libdir}"
         )
-    INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/_${PYTARGET}.so DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
+    INSTALL ( FILES $<TARGET_FILE:${PYTARGET}> DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
     INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/${TARGETNAME}.py DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
   ENDIF()
 endmacro()

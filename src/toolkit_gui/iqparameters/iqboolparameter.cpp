@@ -22,10 +22,6 @@ IQBoolParameter::IQBoolParameter
 }
 
 
-QVariant IQBoolParameter::value() const
-{
-  return parameter()() ? "true" : "false";
-}
 
 bool IQBoolParameter::setValue(QVariant value)
 {

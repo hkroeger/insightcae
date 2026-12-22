@@ -260,6 +260,34 @@ void SixDOFRigidBodyMotionSolver::insertExtendedMotionParameters(
         relativeMovingBody(rmb).addIntoDictionary(rmbd);
         rmbs.push_back(rmbd);
     }
+
+    if (emp.followingMRFZones.size())
+    {
+        OFDictData::list fmzs;
+        for (const auto& fmz: emp.followingMRFZones)
+        {
+            OFDictData::dict fmzd;
+            fmzd["zone"]=fmz.zoneName;
+            if (!fmz.coordinateSystemName.empty())
+            {
+                insight::assertion(
+                    p.bodies.find(fmz.coordinateSystemName)!=p.bodies.end(),
+                    str(boost::format("MRF zone %s shall follow non-existing body %s!")
+                        % fmz.zoneName % fmz.coordinateSystemName) );
+                fmzd["coordinateSystemName"]=fmz.coordinateSystemName;
+            }
+            else
+            {
+                insight::assertion(
+                    p.bodies.size()==1,
+                    str(boost::format("MRF zone %s: the body to follow needs to be specified,"
+                                      " if there is more than one body!")
+                        % fmz.zoneName) );
+            }
+            fmzs.push_back(fmzd);
+        }
+        rbmc["MRFZones"]=fmzs;
+    }
 }
 
 

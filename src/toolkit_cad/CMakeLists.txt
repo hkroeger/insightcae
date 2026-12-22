@@ -19,6 +19,14 @@ add_library(toolkit_cad SHARED
     iscadparametricgeometrygenerator.h iscadparametricgeometrygenerator.cpp
     openfoam/additionalrefinements.h openfoam/additionalrefinements.cpp
     openfoam/ofpatchcadfeature.h openfoam/ofpatchcadfeature.cpp
+
+    parametersetwithguicontext.h parametersetwithguicontext.cpp
+    parametersetvisualizer.h parametersetvisualizer.cpp
+
+    # visualizers of OpenFOAM case elements (no Qt; icons in toolkit_gui)
+    blockmeshvisualization.h blockmeshvisualization.cpp
+    blockmeshtemplatevisualizer.h blockmeshtemplatevisualizer.cpp
+    snappyhexmeshvisualizer.h snappyhexmeshvisualizer.cpp
 )
 target_add_PDL(toolkit_cad)
 

@@ -59,6 +59,7 @@
 #include <boost/spirit/include/qi.hpp>
 
 #include "transform.h"
+#include "discretegeometry.h"
 
 #include "base/units.h"
 #include "base/translations.h"
@@ -106,6 +107,15 @@ size_t STL::calcHash() const
     h+=vpd->Get(); // memory address
   }
 
+  addTransformToHash(h);
+
+  return h.getHash();
+}
+
+
+
+void STL::addTransformToHash(ParameterListHash& h) const
+{
   if (const auto* trsf = boost::get<gp_Trsf>(&transform_))
   {
     h+=*trsf;
@@ -114,8 +124,6 @@ size_t STL::calcHash() const
   {
     h+=*ofeat;
   }
-
-  return h.getHash();
 }
 
 
@@ -154,145 +162,65 @@ STL::STL(GeometrySpecification geometry,
 
 
 
+std::unique_ptr<gp_Trsf> STL::geometryTransformation() const
+{
+  std::unique_ptr<gp_Trsf> tr;
+  if (const auto* trsf = boost::get<gp_Trsf>(&transform_))
+  {
+    tr.reset(new gp_Trsf(*trsf));
+  }
+  else if (const auto* ofeat = boost::get<FeaturePtr>(&transform_))
+  {
+    tr.reset(new gp_Trsf(Transform::calcTrsfFromOtherTransformFeature(*ofeat)));
+  }
+  return tr;
+}
+
+
+
+
+vtkSmartPointer<vtkPolyData> STL::readGeometry()
+{
+  CurrentExceptionContext ex(_("reading STL geometry"));
+
+  vtkSmartPointer<vtkPolyData> pd;
+
+  if (const auto* fname = boost::get<boost::filesystem::path>(&geometry_))
+  {
+    vtkSmartPointer<vtkSTLReader> stl = vtkSmartPointer<vtkSTLReader>::New();
+    stl->SetFileName(fname->string().c_str());
+    stl->Update();
+    pd=stl->GetOutput();
+  }
+  else if (const auto* vpd = boost::get<vtkSmartPointer<vtkPolyData> >(&geometry_))
+  {
+    pd=*vpd;
+  }
+
+  return pd;
+}
+
+
+
+
 void STL::build()
 {
   ExecTimer t("STL::build() ["+featureSymbolName()+"]");
 
-    CurrentExceptionContext ex(_("reading STL geometry"));
+  vtkSmartPointer<vtkPolyData> pd = readGeometry();
 
-    vtkSmartPointer<vtkPolyData> pd;
+  {
+    CurrentExceptionContext ex(_("creating Poly_Triangulation"));
+    auto tr = geometryTransformation(); // transform points, if required
+    aSTLMesh_ = toPolyTriangulation(pd, tr.get());
+  }
 
-    if (const auto* fname = boost::get<boost::filesystem::path>(&geometry_))
-    {
-      vtkSmartPointer<vtkSTLReader> stl = vtkSmartPointer<vtkSTLReader>::New();
-      stl->SetFileName(fname->string().c_str());
-      stl->Update();
-      pd=stl->GetOutput();
-    }
-    else if (const auto* vpd = boost::get<vtkSmartPointer<vtkPolyData> >(&geometry_))
-    {
-      pd=*vpd;
-    }
+  refvalues_["isSTLGeometry"]=1;
 
-
-    vtkSmartPointer<vtkPolyDataNormals> split = vtkSmartPointer<vtkPolyDataNormals>::New();
-    split->SetInputData(pd);
-    split->SplittingOn();
-    split->ComputeCellNormalsOn();
-    split->ConsistencyOn();
-
-    vtkSmartPointer<vtkTriangleFilter> tri = vtkSmartPointer<vtkTriangleFilter>::New();
-    tri->SetInputConnection(split->GetOutputPort());
-
-    tri->Update();
-
-    vtkPolyData *split_mesh = tri->GetOutput();
-
-    {
-      CurrentExceptionContext ex(_("creating Poly_Triangulation"));
-
-      aSTLMesh_ =
-          new Poly_Triangulation
-          (
-            split_mesh->GetNumberOfPoints(),
-            split_mesh->GetNumberOfCells(),
-            Standard_False
-            );
-
-      for (vtkIdType i = 0; i < split_mesh->GetNumberOfPoints(); i++)
-      {
-        double xyz[3];
-        split_mesh->GetPoint(i, xyz);
-        aSTLMesh_->SetNode( i+1, gp_Pnt(xyz[0], xyz[1], xyz[2]) );
-      }
-
-      for (vtkIdType i = 0; i < split_mesh->GetNumberOfCells(); i++)
-      {
-        vtkCell *c = split_mesh->GetCell(i);
-        insight::assertion( c->GetNumberOfPoints()==3, _("STL mesh cell needs to have exactly 3 corners"));
-        aSTLMesh_->
-#if OCC_VERSION_MAJOR<7
-            ChangeTriangles().ChangeValue(i+1)
-#else
-            ChangeTriangle(i+1)
-#endif
-
-            =
-            Poly_Triangle
-            (
-              c->GetPointId(0)+1,
-              c->GetPointId(1)+1,
-              c->GetPointId(2)+1
-              );
-      }
-    }
-
-    // transform points, if required
-    std::unique_ptr<gp_Trsf> tr;
-    if (const auto* trsf = boost::get<gp_Trsf>(&transform_))
-    {
-      tr.reset(new gp_Trsf(*trsf));
-    }
-    else if (const auto* ofeat = boost::get<FeaturePtr>(&transform_))
-    {
-      tr.reset(new gp_Trsf(Transform::calcTrsfFromOtherTransformFeature(*ofeat)));
-    }
-    if (tr)
-    {
-      CurrentExceptionContext ex(_("applying transformation"));
-
-      for (int i=1; i<=aSTLMesh_->NbNodes();i++)
-      {
-        aSTLMesh_->SetNode( i, aSTLMesh_->Node(i).Transformed(*tr) );
-      }
-    }
-
-
-    // get bounding box
-    Bnd_Box bb;
-    {
-      CurrentExceptionContext ec(_("computing STL bounding box"));
-      for (int i=1; i<=aSTLMesh_->NbNodes();i++)
-      {
-        bb.Add(aSTLMesh_->
-#if OCC_VERSION_MAJOR<7
-               Nodes().Value(i)
-#else
-               Node(i)
-#endif
-               );
-      }
-    }
-
-    refvalues_["isSTLGeometry"]=1;
-
-    if (!bb.IsVoid())
-    {
-      CurrentExceptionContext ex(_("creating TopoDS_Shape"));
-
-      double r=bb.CornerMax().Distance(bb.CornerMin()) /2.;
-      gp_Pnt ctr(0.5*(bb.CornerMin().XYZ()+bb.CornerMax().XYZ()));
-
-      TopoDS_Face aFace;
-      BRep_Builder aB;
-      //  aB.MakeFace(aFace, aSTLMesh);
-      aB.MakeFace(aFace, Handle(Geom_Surface)(new Geom_SphericalSurface(gp_Sphere(gp_Ax3(ctr, gp::DZ()), r))), Precision::Confusion());
-      aB.UpdateFace(aFace, aSTLMesh_);
-      TopLoc_Location nl;
-      nl.Identity();
-      aFace.Location(nl);
-
-      setShape( aFace );
-
-    }
-    else
-    {
-      CurrentExceptionContext ex(_("insert proxy geometry in place of empty STL"));
-
-      // just insert some non-void geometry
-      setShape(BRepPrimAPI_MakeSphere(1).Shape());
-    }
-
+  {
+    CurrentExceptionContext ex(_("creating TopoDS_Shape"));
+    setShape( discreteShape(aSTLMesh_) );
+  }
 }
 
 
@@ -344,7 +272,8 @@ FeatureCmdInfoList STL::ruleDocumentation()
 
           "( <path:filename> [, <feature:other transform feature> ] )",
 
-          _("Import a triangulated surface for display. The result can only be used for display, no operations can be performed on it."
+          _("Import a triangulated surface for display. The result can only be used for display, no modelling operations can be performed on it."
+            " It can be used as hull in Hydrostatics (evaluated from the triangulation, which should be closed). "
             "Transformations can be reused from other transform features. The name of another transformed feature can be provided optionally.")
           )
         };

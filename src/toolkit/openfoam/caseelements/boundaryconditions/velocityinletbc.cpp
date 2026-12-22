@@ -106,6 +106,17 @@ void VelocityInletBC::setField_U(OFDictData::dict& BC, OFdicts& dictionaries) co
 
 
 
+std::optional<turbulenceBC::TurbulenceState>
+VelocityInletBC::inletTurbulenceState() const
+{
+    return p().turbulence->state(
+        FieldData(p().velocity).representativeValueMag(),
+        turbulenceBC::referenceKinematicViscosity(OFcase()).value_or(-1.) );
+}
+
+
+
+
 void VelocityInletBC::addIntoFieldDictionaries ( OFdicts& dictionaries) const
 {
     turbulenceBC::turbulenceBCPtr turbulence =
@@ -114,6 +125,8 @@ void VelocityInletBC::addIntoFieldDictionaries ( OFdicts& dictionaries) const
         p().phasefractions;
 
     FieldData velocity(p().velocity), T(p().T), rho(p().rho);
+    const double Uref = velocity.representativeValueMag();
+    const double nu = turbulenceBC::referenceKinematicViscosity(OFcase()).value_or(-1.);
 
     BoundaryCondition::addIntoFieldDictionaries ( dictionaries );
 
@@ -161,15 +174,15 @@ void VelocityInletBC::addIntoFieldDictionaries ( OFdicts& dictionaries) const
         }
         else if ( ( field.first=="k" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) )
         {
-            turbulence->setDirichletBC_k ( BC, velocity.representativeValueMag() );
+            turbulence->setDirichletBC_k ( BC, Uref, nu );
         }
         else if ( ( field.first=="omega" ) && (boost::fusion:: get<0> ( field.second ) ==scalarField ) )
         {
-            turbulence->setDirichletBC_omega ( BC, velocity.representativeValueMag() );
+            turbulence->setDirichletBC_omega ( BC, Uref, nu );
         }
         else if ( ( field.first=="epsilon" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) )
         {
-            turbulence->setDirichletBC_epsilon ( BC, velocity.representativeValueMag() );
+            turbulence->setDirichletBC_epsilon ( BC, Uref, nu );
         }
         else if ( ( field.first=="nut" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) )
         {
@@ -178,11 +191,11 @@ void VelocityInletBC::addIntoFieldDictionaries ( OFdicts& dictionaries) const
         }
         else if ( ( field.first=="nuTilda" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) )
         {
-            turbulence->setDirichletBC_nuTilda ( BC, velocity.representativeValueMag() );
+            turbulence->setDirichletBC_nuTilda ( BC, Uref, nu );
         }
         else if ( ( field.first=="R" ) && ( boost::fusion::get<0> ( field.second ) ==symmTensorField ) )
         {
-            turbulence->setDirichletBC_R ( BC, velocity.representativeValueMag() );
+            turbulence->setDirichletBC_R ( BC, Uref, nu );
         }
         else if ( ( field.first=="nuSgs" ) && ( boost::fusion::get<0> ( field.second ) ==scalarField ) )
         {

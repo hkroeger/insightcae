@@ -10,6 +10,8 @@
 #include <QFileDialog>
 #include <QCheckBox>
 #include <qmessagebox.h>
+#include <QTimer>
+#include <QShowEvent>
 
 #include "base/cppextensions.h"
 #include "rapidxml/rapidxml_print.hpp"
@@ -20,6 +22,7 @@ IQResultSetDisplayerWidget::IQResultSetDisplayerWidget(QWidget *parent) :
     resultsModel_(nullptr),
     filteredResultsModel_(nullptr),
     filterModel_(new IQResultSetFilterModel(this)),
+    tocWidthAdjustPending_(false),
     ui(new Ui::IQResultSetDisplayerWidget)
 {
     ui->setupUi(this);
@@ -135,6 +138,23 @@ void IQResultSetDisplayerWidget::loadResults(
                 == QString::fromLatin1(insight::ResultSet::inputParametersChildName);
         });
 
+    auto s=ui->hsplitter->sizes();
+    if (isVisible() && (s.size()>=2) && (s[0]+s[1]>0))
+    {
+        adjustToCWidth();
+    }
+    else
+    {
+        // splitter has no geometry yet (widget not shown):
+        // sizing now would collapse both panes, so defer until shown
+        tocWidthAdjustPending_=true;
+    }
+}
+
+
+
+void IQResultSetDisplayerWidget::adjustToCWidth()
+{
     ui->lvFilteredResultSetToC->resizeColumnToContents(0);
     ui->lvFilteredResultSetToC->resizeColumnToContents(1);
 
@@ -142,13 +162,29 @@ void IQResultSetDisplayerWidget::loadResults(
     w += ui->lvFilteredResultSetToC->columnWidth(1);
 
     auto s=ui->hsplitter->sizes();
-    int wframe=s[0]-ui->lvFilteredResultSetToC->viewport()->width();
+    if (s.size()<2) return;
 
     int sum=s[0]+s[1];
+    if (sum<=0) return; // never collapse the panes
+
+    int wframe=s[0]-ui->lvFilteredResultSetToC->viewport()->width();
+
     s[0]=std::min<int>(w+wframe, sum/2);
     s[1]=sum-s[0];
 
     ui->hsplitter->setSizes(s);
+}
+
+
+
+void IQResultSetDisplayerWidget::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    if (tocWidthAdjustPending_)
+    {
+        tocWidthAdjustPending_=false;
+        QTimer::singleShot(0, this, &IQResultSetDisplayerWidget::adjustToCWidth);
+    }
 }
 
 bool IQResultSetDisplayerWidget::hasResults() const

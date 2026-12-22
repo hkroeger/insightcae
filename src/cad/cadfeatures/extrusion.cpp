@@ -27,6 +27,8 @@
 #include "cadfeature.h"
 #include "datum.h"
 #include "cadfeatures/importsolidmodel.h"
+#include "cadfeatures/stl.h"
+#include "discretegeometry.h"
 
 namespace qi = boost::spirit::qi;
 namespace repo = boost::spirit::repository;
@@ -100,6 +102,8 @@ void Extrusion::build()
 {
     ExecTimer t("Extrusion::build() ["+featureSymbolName()+"]");
 
+    bool discrete = isDiscrete(*sk_);
+
     arma::mat L;
     if (const auto* Lvec = boost::get<VectorPtr>(&L_))
     {
@@ -107,7 +111,23 @@ void Extrusion::build()
     }
     else if (const auto* Lsc = boost::get<ScalarPtr>(&L_))
     {
-      L = sk_->averageFaceNormal()*(*Lsc)->value();
+      L = ( discrete ?
+               discreteAverageNormal(*sk_)
+             : sk_->averageFaceNormal() ) * (*Lsc)->value();
+    }
+
+    if (discrete)
+    {
+      // triangulated surface: create a closed triangulated body
+      auto ex = extrudeSurface(discreteSurface(*sk_), L, centered_);
+      copyDatums ( *sk_ );
+      setDiscreteShape(ex.body);
+
+      auto f=STL::create(ex.frontFace);
+      auto b=STL::create(ex.backFace);
+      providedSubshapes_["frontFace"]=f;
+      providedSubshapes_["backFace"]=b;
+      return;
     }
 
     bool extrusionOfEdges =
@@ -197,7 +217,10 @@ FeatureCmdInfoList Extrusion::ruleDocumentation()
             "( <feature:sec>, <vector:L> [, centered] )",
          
             _("Creates an extrusion of the planar feature sec. The direction and length of the extrusion is given by the vector L."
-            " If the keyword centered is given, the extrusion is centered around the base feature.")
+            " If the keyword centered is given, the extrusion is centered around the base feature."
+            " If the base feature is discrete geometry (STL), it is extruded into a closed triangulated body."
+            " If L is a scalar, the area-averaged normal of the base feature defines the direction in this case."
+            " The subshapes frontFace and backFace provide the start and end surfaces.")
         )
     };
 }

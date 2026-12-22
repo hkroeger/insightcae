@@ -22,3 +22,6 @@ endmacro()
 add_subdirectory(caseelements)
 
 createOFTest(OFtransformation)
+createOFTest(OFcasemove)
+createOFTest(OFpatchRegionToCell)
+createOFTest(OFturbulenceInletInit)

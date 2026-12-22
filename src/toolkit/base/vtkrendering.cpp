@@ -27,6 +27,11 @@
 #include "vtkDataSetMapper.h"
 #include "vtkWindowToImageFilter.h"
 #include "vtkPNGWriter.h"
+#include "vtkJPEGWriter.h"
+#include "vtkBMPWriter.h"
+#include "vtkTIFFWriter.h"
+#include "vtkPNMWriter.h"
+#include "vtkImageWriter.h"
 #include "vtkProperty.h"
 
 static_assert(insight::Points==VTK_POINTS, "DatasetRepresentation mismatch");
@@ -87,6 +92,7 @@ static_assert(insight::Surface==VTK_SURFACE, "DatasetRepresentation mismatch");
 #include "vtkCellCenters.h"
 
 #include "base/exception.h"
+#include <boost/algorithm/string/case_conv.hpp>
 #include "base/spatialtransformation.h"
 #include "base/translations.h"
 
@@ -1687,15 +1693,44 @@ void VTKOffscreenScene::exportX3D(const boost::filesystem::path& file) const
   x3d->Write();
 }
 
-void VTKOffscreenScene::exportImage(const boost::filesystem::path& pngfile) const
+void VTKOffscreenScene::setImageSize(int width, int height)
 {
+  insight::assertion(
+      width>0 && height>0,
+      "invalid image size %dx%d", width, height );
+  renderWindow_->SetSize(width, height);
+}
+
+
+
+
+void VTKOffscreenScene::exportImage(const boost::filesystem::path& imagefile) const
+{
+  auto ext = boost::to_lower_copy(imagefile.extension().string());
+
+  vtkSmartPointer<vtkImageWriter> writer;
+  if (ext.empty() || ext==".png")
+    writer = vtkSmartPointer<vtkPNGWriter>::New();
+  else if (ext==".jpg" || ext==".jpeg")
+    writer = vtkSmartPointer<vtkJPEGWriter>::New();
+  else if (ext==".bmp")
+    writer = vtkSmartPointer<vtkBMPWriter>::New();
+  else if (ext==".tif" || ext==".tiff")
+    writer = vtkSmartPointer<vtkTIFFWriter>::New();
+  else if (ext==".pnm" || ext==".ppm")
+    writer = vtkSmartPointer<vtkPNMWriter>::New();
+  else
+    throw insight::Exception(
+        "unsupported image file format \"%s\" (file %s)."
+        " Supported are: .png, .jpg/.jpeg, .bmp, .tif/.tiff, .pnm/.ppm",
+        ext.c_str(), imagefile.string().c_str() );
+
   renderer_->ResetCameraClippingRange();
   renderWindow_->Render();
   auto windowToImageFilter = vtkSmartPointer<vtkWindowToImageFilter>::New();
   windowToImageFilter->SetInput(renderWindow_);
   windowToImageFilter->Update();
-  auto writer = vtkSmartPointer<vtkPNGWriter>::New();
-  writer->SetFileName(pngfile.string().c_str());
+  writer->SetFileName(imagefile.string().c_str());
   writer->SetInputConnection(windowToImageFilter->GetOutputPort());
   writer->Write();
 }

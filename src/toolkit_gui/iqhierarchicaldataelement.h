@@ -52,7 +52,6 @@ public:
 private:
     IQHierarchicalDataModel *model_;
 
-    Qt::CheckState checkState_;
 
 public:
     declareType("IQHierarchicalDataElement");
@@ -108,20 +107,52 @@ public:
     Qt::CheckState isChecked() const;
     void setChecked( Qt::CheckState cs );
 
+    /**
+     * appearance, default: mapped from the display hints of the session
+     */
     virtual QVariant backgroundColor() const;
     virtual QVariant textColor() const;
     virtual QVariant textFont() const;
 
     /**
      * @brief resetCachedState
-     * discard any cached display state (e.g. modification state),
+     * discard any cached display state of the wrapper,
      * which depends on the element value or on external data
+     * (the modification state is cached by the session)
      */
     virtual void resetCachedState();
 
+    /**
+     * @brief populateContextMenu
+     * default: the element actions of the session
+     * (overrides should call the base implementation)
+     */
     virtual void populateContextMenu(
         QMenu* m,
         IQCADModel3DViewer *viewer );
+
+    /**
+     * @brief executeAction
+     * acquire the input of the action (file dialog, input dialog)
+     * and execute it
+     */
+    static void executeAction(
+        QWidget* parent,
+        const insight::ElementAction& action );
+
+    /**
+     * add the session's actions for this element,
+     * which shall appear in context menus
+     */
+    void addActionsToMenu(QMenu* m);
+
+    /**
+     * add buttons for the session's actions for this element,
+     * which shall appear in the edit controls
+     */
+    void addActionButtons(
+        QVBoxLayout* layout,
+        QWidget* editControlsContainer );
 
     virtual QVBoxLayout* populateEditControls(
         QWidget* editControlsContainer,

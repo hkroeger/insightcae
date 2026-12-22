@@ -25,17 +25,14 @@ createGetters
 <<<PARAMETERSET
 */
 
-protected:
-    OpenFOAMCase& cm_;
-
 public:
     OversetConfiguration(
-            OpenFOAMCase& c,
             ParameterSetInput ip = Parameters() );
 
-    void addFields() const;
+    void addFields( OpenFOAMCase& c ) const;
 
     void addIntoDictionaries (
+            const OpenFOAMCase& c,
             OFdicts& dictionaries,
             const std::string& pName,
             const std::string& fluxName ) const;

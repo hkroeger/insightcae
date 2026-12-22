@@ -27,7 +27,7 @@ public:
 /*
 PARAMETERSET>>> FieldData Parameters
 
-n_cmpt = int 3 "Number of components" *hidden
+n_cmpt = int 3 "Number of components" *expert
 
 fielddata=selectablesubset {{
 

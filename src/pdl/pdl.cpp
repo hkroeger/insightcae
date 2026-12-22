@@ -20,6 +20,7 @@
 
 #include "parametergenerator.h"
 #include "parametersetgenerator.h"
+#include "inheritedparametergenerator.h"
 
 #include "boost/spirit/repository/include/qi_confix.hpp"
 #include "boost/fusion/tuple.hpp"
@@ -82,6 +83,31 @@ PDLParserRuleset::PDLParserRuleset()
        qi::_val = qi::_2 ]
   ;
 
+  // modifications of inherited parameters (see InheritedParameterGenerator):
+  // "path = delete [constant value]": remove an inherited parameter from the user input.
+  // The optional value is not parsed, if the next entry ("name =") follows.
+  // "path = default value": change the default value of an inherited parameter.
+  // The value is either given with type (regular parameter syntax, recognized by the type keyword)
+  // or untyped: a quoted string, a parenthesized vector or a single word, converted at runtime.
+  r_defaulttext =
+        r_string
+      | qi::as_string[ qi::lexeme[ qi::char_('(') >> *~qi::char_(')') >> qi::char_(')') ] ]
+      | qi::as_string[ qi::lexeme[ +~qi::char_(" \t\r\n}") ] ]
+  ;
+  r_deleteentry =
+        ( r_path >> '=' >> qi::lit("delete")
+          >> -( !( ( r_path | r_identifier ) >> '=' ) >> r_parameterdata ) )
+        [ qi::_val = phx::bind(&InheritedParameterGenerator::createDelete, qi::_1, qi::_2) ]
+      |
+        ( r_path >> '=' >> qi::lit("default")
+          >> &qi::lexeme[ parameterDataRules >> !( qi::alnum | qi::char_('_') ) ]
+          > r_parameterdata )
+        [ qi::_val = phx::bind(&InheritedParameterGenerator::createDefault, qi::_1, qi::_2) ]
+      |
+        ( r_path >> '=' >> qi::lit("default") > r_defaulttext )
+        [ qi::_val = phx::bind(&InheritedParameterGenerator::createDefaultFromText, qi::_1, qi::_2) ]
+  ;
+
   r_parameterset = (
          -( r_templateArg )
       >> (
@@ -93,7 +119,7 @@ PDLParserRuleset::PDLParserRuleset()
         )
       >> -( qi::lit("description") >> r_string )
       >> -( qi::lit("addTo_makeDefault") >> r_addcode )
-      >> *( r_parametersetentry ) )
+      >> *( r_deleteentry | r_parametersetentry ) )
             [ qi::_val = phx::construct<SubsetGeneratorPtr>(
                 phx::new_<SubsetGenerator>(
                   qi::_5, qi::_1, qi::_2, qi::_3, qi::_4)) ];
@@ -101,7 +127,7 @@ PDLParserRuleset::PDLParserRuleset()
   r_pdl_content =
          ( ( qi::lit("skipDefaultParametersMember") >> qi::attr(true) ) | qi::attr(false) )
       >> r_parameterset
-      >> ( ( qi::lit("createGetter") >> qi::attr(true) ) | qi::attr(false) )
+      >> ( ( ( qi::lit("createGetters") | qi::lit("createGetter") ) >> qi::attr(true) ) | qi::attr(false) )
       ;
 
 
@@ -201,11 +227,13 @@ int main ( int argc, char *argv[] )
           throw PDLException("Parsing PDL "+inf.string()+" failed!");
       }
 
-      if (last!=contents_raw.end())
+      // phrase_parse advances first: skip trailing whitespace/comments, then check for unparsed input
+      qi::parse(first, last, *skip.skip);
+      if (first!=last)
       {
           throw PDLException(
               "Parsing PDL "+inf.string()+" incomplete! "
-              "Remaining: "+std::string(last, contents_raw.end()) );
+              "Could not parse: "+std::string(first, last) );
       }
 
 

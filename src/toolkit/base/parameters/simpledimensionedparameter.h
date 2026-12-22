@@ -25,6 +25,9 @@
 #include "base/tools.h"
 #include "base/parameter.h"
 #include "base/units.h"
+#include <algorithm>
+#include <boost/algorithm/string/trim.hpp>
+#include "base/unitalternatives.h"
 #include "base/rapidxml.h"
 #include "base/warningdispatcher.h"
 
@@ -35,9 +38,40 @@ namespace insight {
 
 
 
+/**
+ * @brief The DimensionedParameterInterface class
+ * type-independent access to the value and the unit of dimensioned parameters
+ * (for editors, which do not know the concrete parameter type).
+ */
+class DimensionedParameterInterface
+{
+public:
+    virtual ~DimensionedParameterInterface() = default;
+
+    /**
+     * the labels of the units, in which the value can be given.
+     * The first one is the reference unit.
+     */
+    virtual std::vector<std::string> unitLabels() const =0;
+
+    /**
+     * label of the unit, in which the value is preferably presented
+     */
+    virtual std::string preferredUnitLabel() const =0;
+
+    virtual double valueInUnit(const std::string& unitLabel) const =0;
+
+    /**
+     * set the value given in the unit. The unit becomes the preferred unit.
+     */
+    virtual void setValueInUnit(double value, const std::string& unitLabel) =0;
+};
+
+
 template<class T, class Unit, char const* N>
 class SimpleDimensionedParameter
-    : public Parameter
+    : public Parameter,
+      public DimensionedParameterInterface
 {
 
 public:
@@ -47,6 +81,31 @@ public:
 
 protected:
     value_type value_;
+
+    /**
+     * label of the unit (see insight::alternativeUnits), in which the value
+     * shall preferably be presented. Empty means the reference unit.
+     * Only affects presentation, the value is always stored in the reference unit.
+     */
+    std::string preferredUnit_;
+
+    static std::string validatedUnitLabel(const std::string& label)
+    {
+        if (label.empty()) return std::string();
+        auto units = alternativeUnits<unit_type>();
+        for (size_t i=0; i<units.size(); ++i)
+        {
+            if (units[i].label==label)
+            {
+                // reference unit is stored as empty label
+                return (i==0) ? std::string() : label;
+            }
+        }
+        insight::Warning(
+            "Unknown unit \"%s\" for parameter of type %s. Using reference unit instead.",
+            label.c_str(), N );
+        return std::string();
+    }
 
 public:
     declareType ( N );
@@ -112,6 +171,122 @@ public:
       return value_.value();
     }
 
+    const std::string& preferredUnit() const
+    {
+        return preferredUnit_;
+    }
+
+    void setPreferredUnit(const std::string& label)
+    {
+        auto vl = validatedUnitLabel(label);
+        if (vl!=preferredUnit_)
+        {
+            preferredUnit_=vl;
+            triggerValueChanged();
+        }
+    }
+
+    UnitAlternative preferredUnitAlternative() const
+    {
+        auto units = alternativeUnits<unit_type>();
+        for (const auto& u: units)
+        {
+            if (u.label==preferredUnit_) return u;
+        }
+        return units.front();
+    }
+
+    std::vector<std::string> unitLabels() const override
+    {
+        std::vector<std::string> l;
+        for (const auto& u: alternativeUnits<unit_type>())
+            l.push_back(u.label);
+        return l;
+    }
+
+    std::string preferredUnitLabel() const override
+    {
+        return preferredUnitAlternative().label;
+    }
+
+    double valueInUnit(const std::string& unitLabel) const override
+    {
+        for (const auto& u: alternativeUnits<unit_type>())
+            if (u.label==unitLabel)
+                return getInDefaultUnit() / u.factor;
+        throw insight::Exception(
+            "Unknown unit \"%s\" for parameter of type %s",
+            unitLabel.c_str(), type().c_str() );
+    }
+
+    void setValueInUnit(double value, const std::string& unitLabel) override
+    {
+        for (const auto& u: alternativeUnits<unit_type>())
+        {
+            if (u.label==unitLabel)
+            {
+                preferredUnit_ = validatedUnitLabel(unitLabel);
+                set( (value*u.factor) * unit_type() );
+                return;
+            }
+        }
+        throw insight::Exception(
+            "Unknown unit \"%s\" for parameter of type %s",
+            unitLabel.c_str(), type().c_str() );
+    }
+
+    bool canSetDataFromString() const override
+    {
+        return true;
+    }
+
+    /**
+     * "<value> [<unit>]": without unit, the value is given in the preferred unit.
+     * The unit is one of unitLabels() or the symbol of the reference unit,
+     * as it appears in the plain text representation.
+     */
+    void setDataFromString(const std::string& newValue, bool* ok = nullptr) override
+    {
+        if (ok) *ok=false;
+
+        auto s = boost::algorithm::trim_copy(newValue);
+        std::size_t pos = 0;
+        double v;
+        try
+        {
+            v = std::stod(s, &pos);
+        }
+        catch (...)
+        {
+            return;
+        }
+        auto unit = boost::algorithm::trim_copy(s.substr(pos));
+
+        std::string label;
+        if (unit.empty())
+        {
+            label = preferredUnitLabel();
+        }
+        else
+        {
+            auto labels = unitLabels();
+            if (std::find(labels.begin(), labels.end(), unit)!=labels.end())
+                label = unit;
+            else if (unit==boost::units::symbol_string(unit_type()))
+                label = labels.front();
+            else
+                return; // unknown unit
+        }
+
+        setValueInUnit(v, label);
+        if (ok) *ok=true;
+    }
+
+    base_value_type getInPreferredUnit() const
+    {
+        return getInDefaultUnit() / preferredUnitAlternative().factor;
+    }
+
     std::string latexRepresentation(
         const std::string&,
         int,
@@ -123,8 +298,15 @@ public:
 
     std::string plainTextRepresentation(int /*indent*/) const override
     {
-        return SimpleLatex( toString ( value_.value() )
-                           + boost::units::symbol_string(unit_type()) ).toPlainText();
+        if (preferredUnit_.empty())
+        {
+            return SimpleLatex( toString ( value_.value() )
+                               + boost::units::symbol_string(unit_type()) ).toPlainText();
+        }
+        else
+        {
+            return toString( getInPreferredUnit() ) + " " + preferredUnit_;
+        }
     }
 
 
@@ -138,6 +320,7 @@ protected:
               description().simpleLatex(),
               isHidden(), isExpert(), isNecessary(), order()
             );
+        p->preferredUnit_=preferredUnit_;
         return p;
     }
 
@@ -154,6 +337,10 @@ public:
             name, doc, node, outProps );
 
         appendAttribute(doc, *child, "value", getInDefaultUnit() );
+        if (!preferredUnit_.empty())
+        {
+            appendAttribute(doc, *child, "unit", preferredUnit_ );
+        }
 
         return child;
     }
@@ -169,11 +356,13 @@ public:
         auto* child = Parameter::readFromNode ( name, node );
         if ( child )
         {
+            preferredUnit_=validatedUnitLabel(
+                getOptionalAttributeOrDefault<std::string>(*child, "unit", "") );
             setInDefaultUnit(
                 getMandatoryAttribute<base_value_type>(*child, "value")
                 );
         }
-        else
+        else if (insight::Parameter::warnAboutMissingNodes())
         {
           insight::Warning(
                 boost::str(
@@ -188,7 +377,9 @@ public:
 
 
     SimpleDimensionedParameter(const rapidxml::xml_node<> & node)
-        : Parameter(node)
+        : Parameter(node),
+          preferredUnit_(validatedUnitLabel(
+              getOptionalAttributeOrDefault<std::string>(node, "unit", "") ))
     {
         setInDefaultUnit(
             getMandatoryAttribute<base_value_type>(node, "value")
@@ -201,6 +392,7 @@ public:
         auto&op=dynamic_cast<const SimpleDimensionedParameter&>(e);
 
         value_=op.value_;
+        preferredUnit_=op.preferredUnit_;
 
         Parameter::assignFrom(op);
     }
@@ -209,7 +401,8 @@ public:
     {
         if (auto *oa = dynamic_cast<const SimpleDimensionedParameter*>(&op))
         {
-            return (value_==oa->value_);
+            return (value_==oa->value_)
+                   && (preferredUnit_==oa->preferredUnit_);
         }
         else
             return false;

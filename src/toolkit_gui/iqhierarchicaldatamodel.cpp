@@ -1,5 +1,6 @@
 #include "iqhierarchicaldatamodel.h"
 #include "base/exception.h"
+#include "base/translations.h"
 #include "base/hierarchicalelement.h"
 #include "cadsketchparameter.h"
 #include "iqhierarchicaldataelement.h"
@@ -14,77 +15,6 @@
 #include <QStyle>
 #include <QStatusBar>
 #include <QIcon>
-
-
-ParameterErrorState::ParameterErrorState(
-    IQHierarchicalDataModel& model,
-    const std::string& parameterPath,
-    const QString& explanation,
-    Severity s )
-    : model_(model),
-    parameterPath_(parameterPath),
-    severity_(s),
-    explanation_(explanation)
-{
-    model_.errors_.insert(this);
-
-    auto idx=model_.indexOfPath(parameterPath_, 0);
-    model_.notifyElementChange(idx);
-
-    if (auto *mainWin = getMainWindow())
-    {
-        mainWin->statusBar()
-            ->showMessage(explanation_, 10000);
-    }
-}
-
-
-
-
-ParameterErrorState::~ParameterErrorState()
-{
-    model_.errors_.erase(this);
-    auto idx=model_.indexOfPath(parameterPath_, 0);
-    model_.notifyElementChange(idx);
-}
-
-
-
-
-
-
-QVariant ParameterErrorState::data(const QModelIndex &index, int role) const
-{
-    if (model_.indexOfPath(parameterPath_, index.column()) == index)
-    {
-        switch (role)
-        {
-        case Qt::BackgroundRole:
-            if (severity_ == Red)
-                return QBrush(Qt::red);
-            else if (severity_ == Yellow)
-                return QBrush(Qt::yellow);
-
-        case Qt::DecorationRole:
-            if (index.column() == IQHierarchicalDataModel::labelCol)
-            {
-                if (severity_ == Red)
-                    return QApplication::style()
-                        ->standardIcon(QStyle::SP_MessageBoxCritical);
-                else
-                    return QApplication::style()
-                        ->standardIcon(QStyle::SP_MessageBoxWarning);
-            }
-            break;
-
-        case Qt::ToolTipRole:
-            return explanation_;
-        }
-    }
-    return QVariant();
-}
-
-
 
 
 IQHierarchicalDataElement*
@@ -126,68 +56,120 @@ int IQHierarchicalDataModel::countDisplayedChildren(const QModelIndex &index) co
 
 
 
-void IQHierarchicalDataModel::editingOff()
-{
-    editingIsDisabled_=true;
-}
-
-
-
-
-void IQHierarchicalDataModel::editingOn()
-{
-    editingIsDisabled_=false;
-}
-
-
-
-
 bool IQHierarchicalDataModel::editingIsEnabled() const
 {
-    return !editingIsDisabled_;
+    return session_->editingIsEnabled();
 }
 
 
 
 
-IQHierarchicalDataModel::UndoState::UndoState(
-    const QString &description,
-    std::unique_ptr<insight::hierarchicalData::Element>&& sk)
-    : IQUndoRedoStackState(description),
-    std::unique_ptr<insight::hierarchicalData::Element>(std::move(sk))
-{}
-
-
-
-
-void IQHierarchicalDataModel::applyUndoState(
-    const IQUndoRedoStackState& state )
+insight::HierarchicalDataEditSession& IQHierarchicalDataModel::session()
 {
-    auto& s=dynamic_cast<const UndoState&>(state);
-    insight::CurrentExceptionContext ex(
-        "applying undo state %s", s.description().toStdString().c_str() );
+    return *session_;
+}
 
 
-    auto block = blockUndoRecording();
-
-    data_->assignFrom(*s);
-
-    dataBeforeLastChange_ =
-        data_->clone();
-
-    invalidateCachedStates();
+const insight::HierarchicalDataEditSession& IQHierarchicalDataModel::session() const
+{
+    return *session_;
 }
 
 
 
 
-IQUndoRedoStackStatePtr
-IQHierarchicalDataModel::createUndoState(
-    const QString& description ) const
+void IQHierarchicalDataModel::updateUndoRedoActions()
 {
-    return std::make_shared<UndoState>(
-        description,
-        std::move(dataBeforeLastChange_) );
+    if (undoAction_)
+    {
+        if (session_->canUndo())
+        {
+            auto d = QString::fromStdString(session_->undoDescription());
+            undoAction_->setText( initialUndoActionText_ + " (" + d + ")" );
+            undoAction_->setEnabled(true);
+            undoAction_->setToolTip(d);
+        }
+        else
+        {
+            undoAction_->setText(initialUndoActionText_);
+            undoAction_->setEnabled(false);
+            undoAction_->setToolTip(_("Nothing to be undone"));
+        }
+    }
+
+    if (redoAction_)
+    {
+        if (session_->canRedo())
+        {
+            auto d = QString::fromStdString(session_->redoDescription());
+            redoAction_->setText( initialRedoActionText_ + " (" + d + ")" );
+            redoAction_->setEnabled(true);
+            redoAction_->setToolTip(d);
+        }
+        else
+        {
+            redoAction_->setText(initialRedoActionText_);
+            redoAction_->setEnabled(false);
+            redoAction_->setToolTip(_("Nothing to be redone"));
+        }
+    }
+}
+
+
+
+
+void IQHierarchicalDataModel::addUndoAction(QAction* act)
+{
+    undoAction_=act;
+    initialUndoActionText_ = act ? act->text() : QString();
+    if (act)
+    {
+        connect(act, &QAction::triggered,
+                this, &IQHierarchicalDataModel::undo );
+    }
+    updateUndoRedoActions();
+}
+
+
+
+
+void IQHierarchicalDataModel::addRedoAction(QAction* act)
+{
+    redoAction_=act;
+    initialRedoActionText_ = act ? act->text() : QString();
+    if (act)
+    {
+        connect(act, &QAction::triggered,
+                this, &IQHierarchicalDataModel::redo );
+    }
+    updateUndoRedoActions();
+}
+
+
+
+
+void IQHierarchicalDataModel::undo()
+{
+    insight::CurrentExceptionContext ex(_("perform undo step"));
+    session_->undo();
+}
+
+
+
+
+void IQHierarchicalDataModel::redo()
+{
+    insight::CurrentExceptionContext ex(_("perform redo step"));
+    session_->redo();
+}
+
+
+
+
+std::shared_ptr<IQHierarchicalDataModel::UndoRecordingBlocker>
+IQHierarchicalDataModel::blockUndoRecording()
+{
+    return session_->blockUndoRecording();
 }
 
 
@@ -195,77 +177,10 @@ IQHierarchicalDataModel::createUndoState(
 
 void IQHierarchicalDataModel::setCheckState(const QModelIndex &idx, bool checked)
 {
-    if (auto *e = dynamic_cast<IQHierarchicalDataElement*>(
-            iqElementOfIndex(idx)))
+    if (auto *e = elementOfIndex(idx))
     {
-        e->setChecked( checked?Qt::Checked:Qt::Unchecked );
-        emit dataChanged(idx, idx);
-        setChildrenCheckstate( idx, checked );
-        updateParentCheckState( idx );
-    }
-}
-
-
-
-
-void IQHierarchicalDataModel::updateParentCheckState(const QModelIndex &idx)
-{
-    auto pidx=parent(idx);
-    if (pidx.isValid())
-    {
-        if (auto *e = dynamic_cast<IQHierarchicalDataElement*>(
-                iqElementOfIndex(pidx) ))
-        {
-            int nChecked=0, nUnchecked=0, nPartChecked=0;
-            for (int row=0; row<rowCount(pidx); ++row)
-            {
-                auto cidx=index(row, 0, pidx);
-                if (auto *c = dynamic_cast<IQHierarchicalDataElement*>(
-                        iqElementOfIndex(cidx)))
-                {
-                    switch(c->isChecked())
-                    {
-                    case Qt::Checked: nChecked++; break;
-                    case Qt::Unchecked: nUnchecked++; break;
-                    case Qt::PartiallyChecked: nPartChecked++; break;
-                    }
-                }
-            }
-
-            auto oldcs=e->isChecked();
-            Qt::CheckState newcs=oldcs;
-            if (nChecked>0 && nUnchecked==0 && nPartChecked==0)
-                newcs=Qt::Checked;
-            else if (nUnchecked>0 && nChecked==0 && nPartChecked==0)
-                newcs=Qt::Unchecked;
-            else
-                newcs=Qt::PartiallyChecked;
-            insight::dbg()<<oldcs<<" "<<nChecked<<" "<<nUnchecked<<" "<<nPartChecked<<" "<<newcs<<std::endl;
-            if (newcs!=oldcs)
-            {
-                e->setChecked(newcs);
-                emit dataChanged(pidx, pidx);
-                updateParentCheckState(pidx);
-            }
-        }
-    }
-}
-
-
-
-
-void IQHierarchicalDataModel::setChildrenCheckstate(const QModelIndex& idx, bool checked)
-{
-    for (int row=0; row<rowCount(idx); ++row)
-    {
-        auto cidx=index(row, 0, idx);
-        if (auto *c = dynamic_cast<IQHierarchicalDataElement*>(
-                iqElementOfIndex(cidx)) )
-        {
-            c->setChecked( checked?Qt::Checked:Qt::Unchecked );
-            emit dataChanged(cidx, cidx);
-            setChildrenCheckstate(cidx, checked);
-        }
+        // views are updated through session's checkStateChanged
+        session_->setChecked(*e, checked);
     }
 }
 
@@ -277,17 +192,12 @@ void IQHierarchicalDataModel::handleDataChangeForUndo(
     const QModelIndex &bottomRight,
     const QVector<int> &roles)
 {
-    if (bulkUpdateInProgress_)
+    // pure appearance updates (see notifyElementAppearanceChange,
+    // check states, error marks) do not modify data
+    if ( !roles.isEmpty()
+        && !roles.contains(Qt::DisplayRole)
+        && !roles.contains(Qt::EditRole) )
         return;
-
-    // pure appearance updates (see notifyElementAppearanceChange)
-    // do not modify data
-    if (roles.size()==1 && roles.first()==Qt::FontRole)
-        return;
-
-    // qDebug() << "store undo "<<topLeft<<bottomRight<<roles;
-    // qDebug()<<data(topLeft.siblingAtColumn(labelCol), Qt::DisplayRole);
-    // qDebug()<<data(bottomRight.siblingAtColumn(labelCol), Qt::DisplayRole);
 
     QString description  =
         "modification of "+
@@ -295,17 +205,12 @@ void IQHierarchicalDataModel::handleDataChangeForUndo(
             .toString()
         ;
 
-    if (topLeft.row()==bottomRight.row())
+    if (topLeft.row()!=bottomRight.row())
     {
-        storeUndoState(description);
-    }
-    else
-    {
-        storeUndoState(description+" and more");
+        description += " and more";
     }
 
-    dataBeforeLastChange_ =
-        data_->clone();
+    session_->recordUndoState(description.toStdString());
 }
 
 
@@ -435,7 +340,7 @@ QModelIndex IQHierarchicalDataModel::indexOfElement(
 
     auto *element = const_cast<insight::hierarchicalData::Element*>(&p);
 
-    if (&p == data_.get())
+    if (&p == &session_->data())
         return QModelIndex();
 
 
@@ -457,7 +362,7 @@ QModelIndex IQHierarchicalDataModel::indexOfPath(
     const std::string &pp, int col ) const
 {
     return indexOfElement(
-        data_->get<insight::hierarchicalData::Element>(pp), col );
+        session_->data().get<insight::hierarchicalData::Element>(pp), col );
 }
 
 
@@ -467,17 +372,14 @@ void IQHierarchicalDataModel::resetData(
     std::unique_ptr<insight::hierarchicalData::Element> &&data )
 {
     beginResetModel();
-    data_.reset();
+    session_->resetData(nullptr);
     endResetModel();
 
     // create decorators that store parent relationship
 
     beginInsertRows(QModelIndex(), 0, data->nChildren()-1);
-    data_ = std::move(data);
+    session_->resetData(std::move(data));
     endInsertRows();
-
-    dataBeforeLastChange_ =
-        data_->clone();
 }
 
 
@@ -486,7 +388,7 @@ void IQHierarchicalDataModel::resetData(
 void IQHierarchicalDataModel::resetValue(
     const insight::hierarchicalData::Element &data)
 {
-    data_->assignFrom(data);
+    session_->resetValue(data);
 }
 
 
@@ -498,15 +400,82 @@ IQHierarchicalDataModel::IQHierarchicalDataModel(
     bool selectableElements,
     bool editingIsDisabled )
 : QAbstractItemModel(parent),
-  editingIsDisabled_(editingIsDisabled),
-  selectableElements_(selectableElements)
+  session_(std::make_unique<insight::HierarchicalDataEditSession>(
+        nullptr, selectableElements, editingIsDisabled ))
 {
     resetData( std::move(data) );
+    connectSession();
+}
+
+
+
+
+IQHierarchicalDataModel::IQHierarchicalDataModel(
+    std::unique_ptr<insight::HierarchicalDataEditSession> &&session,
+    QObject *parent )
+: QAbstractItemModel(parent),
+  session_(std::move(session))
+{
+    insight::assertion(bool(session_), "no edit session provided");
+    // no views are attached yet: no model reset notification required
+    connectSession();
+}
+
+
+
+
+void IQHierarchicalDataModel::connectSession()
+{
+    sessionConnections_.emplace_back(
+        session_->undoStackChanged.connect(
+            [this]() { updateUndoRedoActions(); } ) );
+
+    sessionConnections_.emplace_back(
+        session_->dataRestored.connect(
+            [this]() { invalidateCachedStates(); } ) );
+
+    sessionConnections_.emplace_back(
+        session_->bulkUpdateFinished.connect(
+            [this]() { Q_EMIT bulkUpdateFinished(); } ) );
+
+    sessionConnections_.emplace_back(
+        session_->checkStateChanged.connect(
+            [this](const insight::hierarchicalData::Element& e)
+            {
+                if (&e == &session_->data() || !e.hasParent())
+                    return;
+                auto idx=indexOfElement(e, labelCol);
+                if (idx.isValid())
+                    Q_EMIT dataChanged(idx, idx, { Qt::CheckStateRole });
+            } ) );
+
+    sessionConnections_.emplace_back(
+        session_->errorMarksChanged.connect(
+            [this](const std::string& path)
+            { notifyErrorMarkChange(path); } ) );
 
     connect(
         this, &IQHierarchicalDataModel::dataChanged,
         this, &IQHierarchicalDataModel::handleDataChangeForUndo
         );
+}
+
+
+
+
+void IQHierarchicalDataModel::notifyErrorMarkChange(const std::string& path)
+{
+    if (!session_->hasData() || !session_->data().hasPath(path))
+        return;
+
+    auto idx=indexOfPath(path, 0);
+    if (idx.isValid())
+    {
+        Q_EMIT dataChanged(
+            idx.siblingAtColumn(0),
+            idx.siblingAtColumn(columnCount(idx)-1),
+            { Qt::BackgroundRole, Qt::DecorationRole, Qt::ToolTipRole } );
+    }
 }
 
 
@@ -546,11 +515,11 @@ int	IQHierarchicalDataModel::rowCount(const QModelIndex &parent) const
 {
     int s=0;
 
-    if (data_)
+    if (session_->hasData())
     {
         if (!parent.isValid())
         {
-            s=data_->nChildren();
+            s=session_->data().nChildren();
         }
         else if (auto* p = elementOfIndex(parent))
         {
@@ -573,10 +542,10 @@ QModelIndex	IQHierarchicalDataModel::index(int row, int column, const QModelInde
 
     if (!parent.isValid()) // in root dict
     {
-        if (row>=0 && row<data_->nChildren())
+        if (row>=0 && row<session_->data().nChildren())
         {
             i=indexOfElement(
-                data_->childElement(row), column );
+                session_->data().childElement(row), column );
         }
     }
     else if (auto* p=elementOfIndex(parent)) // down in tree
@@ -650,7 +619,7 @@ Qt::ItemFlags IQHierarchicalDataModel::flags(const QModelIndex &index) const
         }
     }
 
-    if ( index.column() == 0 && selectableElements_ )
+    if ( index.column() == 0 && session_->hasSelectableElements() )
         flags |= Qt::ItemIsUserCheckable;
 
     return flags;
@@ -661,16 +630,36 @@ Qt::ItemFlags IQHierarchicalDataModel::flags(const QModelIndex &index) const
 
 QVariant IQHierarchicalDataModel::data(const QModelIndex &index, int role) const
 {
-    for (auto*e: errors_)
-    {
-        auto r=e->data(index, role);
-        if (!r.isNull())
-            return r;
-    }
-
     if (auto *iqp = iqElementOfIndex(index))
     {
         auto *p=iqp->get();
+
+        if (session_->hasErrorMarks())
+        {
+            if (auto *em = session_->errorMark(p->path()))
+            {
+                bool isError =
+                    em->severity()==insight::HierarchicalDataEditSession::Severity::Error;
+                switch (role)
+                {
+                case Qt::BackgroundRole:
+                    return QBrush( isError ? Qt::red : Qt::yellow );
+
+                case Qt::DecorationRole:
+                    if (index.column() == labelCol)
+                    {
+                        return QApplication::style()->standardIcon(
+                            isError ?
+                                QStyle::SP_MessageBoxCritical
+                                : QStyle::SP_MessageBoxWarning );
+                    }
+                    break;
+
+                case Qt::ToolTipRole:
+                    return QString::fromStdString(em->explanation());
+                }
+            }
+        }
 
 
         switch (role)
@@ -698,7 +687,7 @@ QVariant IQHierarchicalDataModel::data(const QModelIndex &index, int role) const
             break;
 
         case Qt::CheckStateRole:
-            if ( index.column()==0 && selectableElements_)
+            if ( index.column()==0 && session_->hasSelectableElements() )
             {
                 return QVariant( iqp->isChecked() );
             }
@@ -712,12 +701,9 @@ QVariant IQHierarchicalDataModel::data(const QModelIndex &index, int role) const
         case Qt::DecorationRole:
             if (index.column()==valueCol)
             {
-                if (auto *sp = dynamic_cast<const insight::SelectionParameterInterface*>(p) )
-                {
-                    auto ip = sp->iconPathForKey(sp->selection());
-                    if (!ip.empty())
-                        return QIcon(QString::fromStdString(ip));
-                }
+                auto ip = session_->displayHints(*p).iconPath;
+                if (!ip.empty())
+                    return QIcon(QString::fromStdString(ip));
             }
             break;
 
@@ -760,7 +746,7 @@ bool IQHierarchicalDataModel::setData(const QModelIndex &index, const QVariant &
                 break;
 
             case Qt::CheckStateRole:
-                if ( (index.column()==0) && selectableElements_)
+                if ( (index.column()==0) && session_->hasSelectableElements() )
                 {
                     setCheckState(index, value.toBool()?Qt::Checked:Qt::Unchecked);
                     return true;
@@ -778,7 +764,7 @@ bool IQHierarchicalDataModel::setData(const QModelIndex &index, const QVariant &
         }
     }
 
-    if (selectableElements_)
+    if (session_->hasSelectableElements())
     {
         if ( (role==Qt::CheckStateRole) && (index.column()==0) )
         {
@@ -793,55 +779,23 @@ bool IQHierarchicalDataModel::setData(const QModelIndex &index, const QVariant &
 
 
 
-IQHierarchicalDataModel::EditingDisabler::EditingDisabler(IQHierarchicalDataModel &psm)
-    : psm_(psm)
-{
-    insight::dbg(insight::DetailedBusiness)<<"hierarchical data model: editing disabled";
-    psm_.editingOff();
-}
-
-
-
-IQHierarchicalDataModel::EditingDisabler::~EditingDisabler()
-{
-    insight::dbg(insight::DetailedBusiness)<<"hierarchical data model: editing enabled";
-    psm_.editingOn();
-    if (additionalCleanup) additionalCleanup();
-}
-
-
-
 std::shared_ptr<IQHierarchicalDataModel::EditingDisabler>
 IQHierarchicalDataModel::disableEditing()
 {
-    return std::make_shared<EditingDisabler>(*this);
+    return session_->disableEditing();
 }
 
 
-
-IQHierarchicalDataModel::BulkUpdateGuard::BulkUpdateGuard(IQHierarchicalDataModel& m)
-    : m_(m)
-{
-    m_.bulkUpdateInProgress_ = true;
-}
-
-IQHierarchicalDataModel::BulkUpdateGuard::~BulkUpdateGuard()
-{
-    m_.bulkUpdateInProgress_ = false;
-    m_.storeUndoState("sketch update");
-    m_.dataBeforeLastChange_ = m_.data_->clone();
-    Q_EMIT m_.bulkUpdateFinished();
-}
 
 std::shared_ptr<IQHierarchicalDataModel::BulkUpdateGuard>
 IQHierarchicalDataModel::beginBulkUpdate()
 {
-    return std::make_shared<BulkUpdateGuard>(*this);
+    return session_->beginBulkUpdate();
 }
 
 bool IQHierarchicalDataModel::isBulkUpdateInProgress() const
 {
-    return bulkUpdateInProgress_;
+    return session_->isBulkUpdateInProgress();
 }
 
 
@@ -852,7 +806,7 @@ void IQHierarchicalDataModel::notifyElementChange(const insight::hierarchicalDat
     // Elements not yet inserted into the hierarchy (between newItemAdded and
     // setParent in insertValueImpl) have no parent pointer. There is no view
     // row for them yet; childInsertionDone will refresh the view correctly.
-    if (&p != data_.get() && !p.hasParent())
+    if (&p != &session_->data() && !p.hasParent())
         return;
 
     auto idx=indexOfElement(p, 0);
@@ -881,7 +835,7 @@ void IQHierarchicalDataModel::notifyElementChange(const QModelIndex &index)
 void IQHierarchicalDataModel::notifyElementAppearanceChange(
     const insight::hierarchicalData::Element& p )
 {
-    if (&p == data_.get() || !p.hasParent())
+    if (&p == &session_->data() || !p.hasParent())
         return;
 
     auto idx=indexOfElement(p, 0);
@@ -900,6 +854,8 @@ void IQHierarchicalDataModel::notifyElementAppearanceChange(
 
 void IQHierarchicalDataModel::invalidateCachedStates()
 {
+    session_->invalidateCachedStates();
+
     // collect first: repainting might create new wrappers
     std::vector<IQHierarchicalDataElement*> ws;
     for (auto v: wrappers_)
@@ -920,7 +876,15 @@ void IQHierarchicalDataModel::invalidateCachedStates()
 
 const insight::hierarchicalData::Element &IQHierarchicalDataModel::getHierarchicalData() const
 {
-    return *data_;
+    return session_->data();
+}
+
+
+
+
+bool IQHierarchicalDataModel::hasData() const
+{
+    return session_->hasData();
 }
 
 
@@ -931,12 +895,22 @@ void IQHierarchicalDataModel::issueEphemeralError(
     const QString &explanation,
     ParameterErrorState::Severity s)
 {
-    auto err=std::make_shared<ParameterErrorState>(
-        *this, parameterPath, explanation, s);
+    auto err=session_->markError(
+        parameterPath,
+        explanation.toStdString(),
+        s==ParameterErrorState::Red ?
+            insight::HierarchicalDataEditSession::Severity::Error
+            : insight::HierarchicalDataEditSession::Severity::Warning );
 
+    if (auto *mainWin = getMainWindow())
+    {
+        mainWin->statusBar()
+            ->showMessage(explanation, 10000);
+    }
+
+    // the mark detaches itself, if the model is deleted before the timer fires
     QTimer::singleShot(
         10000,
         [err]() mutable { err.reset(); }
     );
 }
-

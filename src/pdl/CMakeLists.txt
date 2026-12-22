@@ -19,6 +19,7 @@ set(pdl_SOURCES
     dynamicclassparametersselectablesubsetgenerator.cpp dynamicclassparametersselectablesubsetgenerator.h
     includedsubsetparameterparser.cpp includedsubsetparameterparser.h
     subsetgenerator.cpp subsetgenerator.h
+    inheritedparametergenerator.cpp inheritedparametergenerator.h
     matrixparameterparser.cpp matrixparameterparser.h
     arraygenerator.cpp arraygenerator.h
     selectablesubsetgenerator.cpp selectablesubsetgenerator.h

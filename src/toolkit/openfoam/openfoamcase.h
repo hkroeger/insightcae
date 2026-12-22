@@ -65,7 +65,20 @@ protected:
 public:
     OpenFOAMCase ( const std::string& OFELabel = OFEs::currentOrPreferredOFE() );
     OpenFOAMCase ( const OFEnvironment& env );
-    OpenFOAMCase ( const OpenFOAMCase& other );
+
+    /**
+     * copying is not supported (see Case)
+     */
+    OpenFOAMCase ( const OpenFOAMCase& other ) =delete;
+    OpenFOAMCase& operator= ( const OpenFOAMCase& other ) =delete;
+
+    /**
+     * transfers all elements and regions.
+     * The elements and the region cases are rebound to the new object.
+     */
+    OpenFOAMCase ( OpenFOAMCase&& other );
+    OpenFOAMCase& operator= ( OpenFOAMCase&& other );
+
     virtual ~OpenFOAMCase();
 
     inline void setParentRegion(OpenFOAMCase* pr)
@@ -150,6 +163,16 @@ public:
     ) const;
 
     virtual bool meshPresentOnDisk ( const boost::filesystem::path& location ) const;
+
+    /**
+     * check, if the "libs" entry in location/system/controlDict contains the
+     * given library (e.g. "libpatchRegionToCell.so").
+     * Returns false, if there is no controlDict.
+     */
+    static bool controlDictLoadsLibrary (
+        const boost::filesystem::path& location,
+        const std::string& libName );
+
     virtual bool outputTimesPresentOnDisk ( const boost::filesystem::path& location, bool checkpar=false ) const;
     virtual void removeProcessorDirectories ( const boost::filesystem::path& location ) const;
 

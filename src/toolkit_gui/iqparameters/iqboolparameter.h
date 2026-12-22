@@ -21,7 +21,6 @@ public:
       insight::hierarchicalData::Element* element
   );
 
-  QVariant value() const override;
   bool setValue(QVariant value) override;
 
   QVBoxLayout* populateEditControls(

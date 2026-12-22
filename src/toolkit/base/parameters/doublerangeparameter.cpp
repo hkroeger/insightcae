@@ -86,6 +86,11 @@ std::string DoubleRangeParameter::latexRepresentation(
   return toStringList(values_, "; ");
 }
 
+std::string DoubleRangeParameter::summaryText() const
+{
+  return std::to_string(values().size())+" values";
+}
+
 std::string DoubleRangeParameter::plainTextRepresentation(int indent) const
 {
   return std::string(indent, ' ') + toStringList(values_, "; ")  + '\n';
@@ -131,7 +136,7 @@ DoubleRangeParameter::readFromNode
 
       triggerValueChanged();
   }
-  else
+  else if (insight::Parameter::warnAboutMissingNodes())
   {
     insight::Warning(
           boost::str(

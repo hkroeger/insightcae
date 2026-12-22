@@ -261,6 +261,31 @@ int main(int argc, char*argv[])
       }
       assertion(readPatchSurface(caseDir, ".*").nFaces()==nTotal, "inconsistent face number");
 
+      // patch face ranges and sub surfaces
+      {
+        auto bnd = readPolyMeshBoundary(pmd);
+        auto both = readPolyMeshPatchSurface(pmd, {"rotor", "stator"});
+        assertion(both.patchFaces.size()==2, "expected 2 patch face ranges");
+        size_t nf=0;
+        for (const auto& pf: both.patchFaces)
+        {
+          assertion(int64_t(pf.second.second-pf.second.first)==bnd.at(pf.first).nFaces,
+                    "wrong face range size of patch "+pf.first);
+          nf+=pf.second.second-pf.second.first;
+
+          auto sub = subSurface(both, pf.second.first, pf.second.second);
+          auto ref = readPolyMeshPatchSurface(pmd, {pf.first});
+          assertion(sub.faceOffsets==ref.faceOffsets && sub.faceVerts==ref.faceVerts,
+                    "sub surface of patch "+pf.first+": faces differ from separately read patch");
+          assertion(sub.points.size()==ref.points.size(),
+                    "sub surface of patch "+pf.first+": wrong number of points");
+          for (size_t i=0; i<sub.points.size(); ++i)
+            assertion(sub.points[i]==ref.points[i],
+                      "sub surface of patch "+pf.first+": points differ");
+        }
+        assertion(nf==both.nFaces(), "patch face ranges do not cover the surface");
+      }
+
       auto pd = readPatchAsVTKPolyData(caseDir, "rotor");
       assertion(pd->GetNumberOfCells()==192, "VTK: wrong number of cells");
 

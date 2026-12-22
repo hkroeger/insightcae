@@ -12,6 +12,8 @@
 #include <QDoubleValidator>
 #include <QSignalBlocker>
 
+#include <memory>
+
 #include <iqparameter.h>
 #include "qtextensions.h"
 #include "base/parameters/simpledimensionedparameter.h"
@@ -29,10 +31,6 @@ template<class P>
 class IQSimpleDimensionedParameter
     : public IQSpecializedParameter<P>
 {
-    // index of the currently selected display unit
-    // (GUI state only, the value is always stored in the parameter's unit)
-    int selectedUnit_ = 0;
-
 public:
     declareType(P::typeName_());
 
@@ -54,8 +52,17 @@ public:
         auto layout = IQParameter::populateEditControls(editControlsContainer, viewer);
 
         auto units = insight::alternativeUnits<typename P::unit_type>();
-        if (selectedUnit_<0 || selectedUnit_>=int(units.size()))
-            selectedUnit_=0;
+
+        // index of the parameter's preferred unit in the list of alternatives
+        auto preferredUnitIndex = [this, units]()
+        {
+            const auto& pu = this->parameter().preferredUnit();
+            for (int i=0; i<int(units.size()); ++i)
+            {
+                if (units[i].label==pu) return i;
+            }
+            return 0;
+        };
 
         QHBoxLayout *layout2=new QHBoxLayout;
         QLabel *promptLabel = new QLabel("Value:", editControlsContainer);
@@ -70,7 +77,7 @@ public:
         {
             unitSelector->addItem(QString::fromStdString(u.label), u.factor);
         }
-        unitSelector->setCurrentIndex(selectedUnit_);
+        unitSelector->setCurrentIndex(preferredUnitIndex());
         layout2->addWidget(unitSelector);
 
         layout->addLayout(layout2);
@@ -92,14 +99,25 @@ public:
 
         displayValue();
 
+        // shared editor state
+        struct State
+        {
+            int lastUnitIndex = 0; // unit, in which the line edit content is given
+            bool changingUnit = false; // suppress refresh while storing the unit
+        };
+        auto state = std::make_shared<State>();
+        state->lastUnitIndex = unitSelector->currentIndex();
+
         // convert the currently entered (possibly not yet applied)
-        // number into the newly selected unit
+        // number into the newly selected unit and store the
+        // selection as preferred unit in the parameter
         QObject::connect(
             unitSelector, QOverload<int>::of(&QComboBox::currentIndexChanged),
             lineEdit,
-            [this, lineEdit, unitSelector](int newIndex)
+            [this, lineEdit, unitSelector, units, state](int newIndex)
             {
-                double oldFactor = unitSelector->itemData(selectedUnit_).toDouble();
+                if (newIndex<0) return;
+                double oldFactor = unitSelector->itemData(state->lastUnitIndex).toDouble();
                 double newFactor = unitSelector->itemData(newIndex).toDouble();
                 bool ok=false;
                 double v = lineEdit->text().toDouble(&ok);
@@ -107,7 +125,11 @@ public:
                 {
                     lineEdit->setText(QString::number(v*oldFactor/newFactor));
                 }
-                selectedUnit_ = newIndex;
+                state->lastUnitIndex = newIndex;
+
+                state->changingUnit=true;
+                this->parameterRef().setPreferredUnit(units[newIndex].label);
+                state->changingUnit=false;
             }
             );
 
@@ -124,9 +146,19 @@ public:
         ::disconnectAtEOL(
             layout,
             p.valueChanged.connect(
-                [displayValue]()
+                [displayValue, unitSelector, preferredUnitIndex, state]()
                 {
                     DBG_SLOT(valueChanged);
+                    if (state->changingUnit) return;
+
+                    // preferred unit may have been changed externally
+                    int pui = preferredUnitIndex();
+                    if (pui!=unitSelector->currentIndex())
+                    {
+                        QSignalBlocker sb(unitSelector);
+                        unitSelector->setCurrentIndex(pui);
+                        state->lastUnitIndex = pui;
+                    }
                     displayValue();
                 }
                 )

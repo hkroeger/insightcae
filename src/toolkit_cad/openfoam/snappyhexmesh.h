@@ -23,6 +23,7 @@
 
 #include <string>
 #include <vector>
+#include <set>
 
 #include "base/boost_include.h"
 
@@ -254,6 +255,12 @@ public:
   virtual bool producesPrismLayers() const;
 
   virtual std::string name() const;
+
+  /**
+   * names of the boundary patches, which snappyHexMesh will create from this feature
+   * (empty for pure refinement features)
+   */
+  virtual std::set<std::string> createdPatches() const;
 };
 
 
@@ -311,6 +318,7 @@ public:
   void modifyFiles(const OpenFOAMCase& ofc,
                    const boost::filesystem::path& location) const override;
   bool producesPrismLayers() const override;
+  std::set<std::string> createdPatches() const override;
 
 };
 
@@ -637,6 +645,16 @@ public:
   static std::string category() { return "Meshing"; }
 
 };
+
+
+
+
+/**
+ * names of all boundary patches, which snappyHexMesh will create from the features
+ * in the given configuration. The patches already present in the
+ * background mesh are not included.
+ */
+std::set<std::string> createdPatches(const snappyHexMeshConfiguration::Parameters& cfg);
 
 
 

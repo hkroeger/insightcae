@@ -110,9 +110,11 @@ const rapidxml::xml_node<>* ResultElement::readFromNode
         )
 {
     auto *node=hierarchicalData::Element::readFromNode(name, parentNode);
-    shortDescription_=SimpleLatex(getMandatoryAttribute(*node, "shortDescription"));
-    longDescription_=SimpleLatex(getMandatoryAttribute(*node, "longDescription"));
-    unit_=SimpleLatex(getMandatoryAttribute(*node, "unit"));
+    // optional: the <results> root node of result sets written
+    // by older versions has no description attributes
+    shortDescription_=SimpleLatex(getOptionalAttributeOrDefault<std::string>(*node, "shortDescription", std::string()));
+    longDescription_=SimpleLatex(getOptionalAttributeOrDefault<std::string>(*node, "longDescription", std::string()));
+    unit_=SimpleLatex(getOptionalAttributeOrDefault<std::string>(*node, "unit", std::string()));
     return node;
 }
 

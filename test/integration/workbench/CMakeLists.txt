@@ -1,5 +1,5 @@
 # RemoteRun of the workbench, driven through an offscreen AnalysisForm
 remote_backend_test(remote_workbench_remoterun
-    LIBS workbench_core dummiesgui
+    LIBS workbench_core dummies
     LABELS integration workbench
     TIMEOUT 1800)

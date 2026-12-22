@@ -554,19 +554,33 @@ OFPatchSurface readPolyMeshPatchSurface(
   for (const auto& pat: patchNamePatterns)
     res.push_back(boost::regex(pat));
 
-  FaceRanges ranges;
+  // selected patches, ordered by start face
+  std::vector<std::pair<FaceRanges::value_type, std::string> > selected;
   for (const auto& p: patches)
   {
     if (std::any_of(res.begin(), res.end(),
                     [&](const boost::regex& re) { return boost::regex_match(p.first, re); } ))
     {
       if (p.second.nFaces>0)
-        ranges.push_back({p.second.startFace, p.second.startFace+p.second.nFaces});
+        selected.push_back({
+            {p.second.startFace, p.second.startFace+p.second.nFaces},
+            p.first });
     }
   }
-  std::sort(ranges.begin(), ranges.end());
+  std::sort(selected.begin(), selected.end());
 
   OFPatchSurface surf;
+
+  FaceRanges ranges;
+  size_t nf=0;
+  for (const auto& s: selected)
+  {
+    ranges.push_back(s.first);
+    size_t n=s.first.second-s.first.first;
+    surf.patchFaces[s.second]={nf, nf+n};
+    nf+=n;
+  }
+
   readFaces(polyMeshDir, ranges, surf.faceOffsets, surf.faceVerts);
 
   // collect used points and renumber
@@ -594,6 +608,43 @@ OFPatchSurface readPatchSurface(
   return readPolyMeshPatchSurface(
       polyMeshDirectory(caseDir, regionName, time),
       std::vector<std::string>{patchNamePattern} );
+}
+
+
+
+
+OFPatchSurface subSurface(
+    const OFPatchSurface& surf,
+    size_t faceBegin, size_t faceEnd )
+{
+  insight::assertion(
+      faceBegin<=faceEnd && faceEnd<=surf.nFaces(),
+      "invalid face range [%d, %d) (surface has %d faces)",
+      int(faceBegin), int(faceEnd), int(surf.nFaces()) );
+
+  OFPatchSurface sub;
+  sub.faceOffsets.reserve(faceEnd-faceBegin+1);
+  sub.faceOffsets.push_back(0);
+  sub.faceVerts.assign(
+      surf.faceVerts.begin()+surf.faceOffsets[faceBegin],
+      surf.faceVerts.begin()+surf.faceOffsets[faceEnd] );
+  for (size_t i=faceBegin; i<faceEnd; ++i)
+    sub.faceOffsets.push_back(surf.faceOffsets[i+1]-surf.faceOffsets[faceBegin]);
+
+  // collect used points and renumber
+  std::vector<int64_t> ids(sub.faceVerts);
+  std::sort(ids.begin(), ids.end());
+  ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+
+  for (auto& v: sub.faceVerts)
+    v = std::lower_bound(ids.begin(), ids.end(), v) - ids.begin();
+
+  sub.points.reserve(3*ids.size());
+  for (auto i: ids)
+    for (int j=0; j<3; ++j)
+      sub.points.push_back(surf.points[3*i+j]);
+
+  return sub;
 }
 
 

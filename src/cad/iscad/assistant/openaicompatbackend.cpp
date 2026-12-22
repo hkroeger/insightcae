@@ -118,11 +118,76 @@ QJsonValue unescapeTwiceEscaped(const QJsonValue& v)
  * [{"name": "...", "arguments": {...}}, ...] or a single object.
  * Only calls of known tools are accepted.
  */
+/**
+ * the only tool, whose schema fits the arguments (all keys known, all required present).
+ * Null, if none or several fit, or the arguments are empty.
+ */
+const ToolDefinition* toolMatchingArguments(const QJsonObject& args, const QList<ToolDefinition>& tools)
+{
+    if (args.isEmpty())
+        return nullptr;
+    const ToolDefinition* match=nullptr;
+    for (const auto& t: tools)
+    {
+        auto props=t.inputSchema.value("properties").toObject();
+        bool ok=true;
+        for (auto it=args.begin(); it!=args.end() && ok; ++it)
+            ok=props.contains(it.key());
+        for (const auto& r: t.inputSchema.value("required").toArray())
+            ok = ok && args.contains(r.toString());
+        if (ok)
+        {
+            if (match)
+                return nullptr; // ambiguous
+            match=&t;
+        }
+    }
+    return match;
+}
+
+
+/**
+ * a response, which consists only of the arguments of a tool call (without tool name,
+ * e.g. {"from_line": 1, "to_line": 20}): the call of the only tool, whose schema fits
+ */
+QList<TextToolCall> extractNamelessToolCall(QString& text, const QList<ToolDefinition>& tools)
+{
+    static const QRegularExpression reFence("^```[a-zA-Z]*\\s*(.*?)\\s*```$",
+                                            QRegularExpression::DotMatchesEverythingOption);
+    QString t=text.trimmed();
+    auto fm=reFence.match(t);
+    if (fm.hasMatch())
+        t=fm.captured(1).trimmed();
+    if (!t.startsWith('{') || jsonValueEnd(t, 0)!=t.size())
+        return {};
+    auto doc=QJsonDocument::fromJson(t.toUtf8());
+    if (!doc.isObject())
+        return {};
+    const QJsonObject args=doc.object();
+    const auto* def=toolMatchingArguments(args, tools);
+    if (!def)
+        return {};
+
+    TextToolCall tc;
+    tc.name=def->name;
+    auto props=def->inputSchema.value("properties").toObject();
+    for (auto it=args.begin(); it!=args.end(); ++it)
+    {
+        QJsonValue v=it.value();
+        if (props.value(it.key()).toObject().value("type").toString()=="string")
+            v=unescapeTwiceEscaped(v);
+        tc.input[it.key()]=v;
+    }
+    text.clear();
+    return {tc};
+}
+
+
 QList<TextToolCall> extractJsonTextToolCalls(QString& text, const QList<ToolDefinition>& tools)
 {
     QList<TextToolCall> calls;
     if (!text.contains("\"name\""))
-        return calls;
+        return extractNamelessToolCall(text, tools);
 
     static const QRegularExpression
         reStart("(\\[TOOL_CALLS\\]\\s*)?(?:\\[\\s*)?\\{\\s*\"name\"\\s*:"),
@@ -197,8 +262,9 @@ QList<TextToolCall> extractJsonTextToolCalls(QString& text, const QList<ToolDefi
         remaining+=text.mid(last);
         remaining.remove(reEmptyFence);
         text=remaining.trimmed();
+        return calls;
     }
-    return calls;
+    return extractNamelessToolCall(text, tools);
 }
 
 
@@ -293,22 +359,7 @@ bool recoverToolCallFromError(const QByteArray& errorBody, const QList<ToolDefin
     if (!found || args.isEmpty())
         return false;
 
-    const ToolDefinition* match=nullptr;
-    for (const auto& t: tools)
-    {
-        auto props=t.inputSchema.value("properties").toObject();
-        bool ok=true;
-        for (auto it=args.begin(); it!=args.end() && ok; ++it)
-            ok=props.contains(it.key());
-        for (const auto& r: t.inputSchema.value("required").toArray())
-            ok = ok && args.contains(r.toString());
-        if (ok)
-        {
-            if (match)
-                return false; // ambiguous
-            match=&t;
-        }
-    }
+    const ToolDefinition* match=toolMatchingArguments(args, tools);
     if (!match)
         return false;
 
@@ -657,6 +708,14 @@ bool OpenAICompatBackend::alternativeRequest(int httpStatus, const QByteArray& e
 }
 
 
+bool OpenAICompatBackend::isRestartableStreamError(const QString& errorType, const QString& message) const
+{
+    // llama.cpp server: the model output (e.g. gpt-oss in the harmony format) could not be parsed.
+    // The output is sampled, a repeated request usually succeeds.
+    return errorType=="server_error" && message.contains("Failed to parse input");
+}
+
+
 bool OpenAICompatBackend::isRetryableStreamError(const QString& errorType) const
 {
     return errorType=="server_error" || errorType=="rate_limit_exceeded"
@@ -777,6 +836,9 @@ QJsonObject OpenAICompatBackend::buildRequest(
     }
     req["messages"]=messages;
 
+    for (auto i=cfg.extraRequest.begin(); i!=cfg.extraRequest.end(); ++i)
+        req[i.key()]=i.value();
+
     return req;
 }
 
@@ -793,6 +855,29 @@ QStringList OpenAICompatBackend::parseModelList(const QByteArray& response)
     }
     ids.sort(Qt::CaseInsensitive);
     return ids;
+}
+
+
+int OpenAICompatBackend::parseServerContextLength(const QByteArray& response)
+{
+    auto o=QJsonDocument::fromJson(response).object();
+    int n=o.value("default_generation_settings").toObject().value("n_ctx").toInt(0);
+    if (n<=0)
+        n=o.value("n_ctx").toInt(0);
+    return std::max(0, n);
+}
+
+
+QUrl OpenAICompatBackend::propsUrl(const QUrl& baseUrl)
+{
+    QUrl u(baseUrl);
+    QString p=u.path();
+    while (p.endsWith('/'))
+        p.chop(1);
+    if (p.endsWith("/v1"))
+        p.chop(3);
+    u.setPath(p+"/props");
+    return u;
 }
 
 

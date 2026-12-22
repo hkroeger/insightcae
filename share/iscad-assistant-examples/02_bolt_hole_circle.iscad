@@ -1,0 +1,18 @@
+# Example: round disc with a central bore and a bolt hole circle
+# Keywords: disc, flange, bolt circle, hole circle, pitch circle, circular pattern, holes, Lochkreis, Scheibe
+D = 160;   # outer diameter
+t = 12;    # thickness
+dc = 50;   # central bore diameter
+Dk = 120;  # pitch circle diameter of the bolt holes
+db = 11;   # bolt hole diameter
+n = 6;     # number of bolt holes
+
+disc = Cylinder(O, ax t*EZ, D);            # "ax": second argument is a length vector
+bore = Cylinder(-EZ, ax (t+2)*EZ, dc);
+
+# one hole on the pitch circle, then copied around the z axis.
+# CircularPattern(feature, point on axis, axis vector with length = angle step, number of copies)
+hole1 = Cylinder([Dk/2, 0, -1], ax (t+2)*EZ, db);
+holes = CircularPattern(hole1, O, 2*M_PI/n*EZ, n);
+
+flange: disc - bore - holes;

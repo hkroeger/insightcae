@@ -6,6 +6,14 @@
 namespace insight {
 
 /**
+ * @brief sharedObjectContaining
+ * The shared library (or executable), whose mapped segments contain
+ * the given address (code or static data).
+ * Returns an empty path, if it cannot be determined.
+ */
+boost::filesystem::path sharedObjectContaining(const void* addr);
+
+/**
  * @brief installationPrefix
  * Root of the InsightCAE tree (build directory, installation or
  * unpacked archive) from which the toolkit library was loaded.

@@ -222,6 +222,7 @@ public:
       const FileStorageInfo& fsi ) const override;
 
   std::string plainTextRepresentation(int indent) const override;
+  std::string summaryText() const override;
 
   bool isPacked() const override;
   void pack() override;
@@ -307,7 +308,7 @@ protected:
 
 public:
   void assignFrom( const Element& rhs ) override;
-  void copyMatching( const Element& o ) override;
+  void copyMatching( const Element& rhs, IgnoredPaths* ignored = nullptr ) override;
   void extend ( const Element& op ) override;
   bool isEqual(const insight::hierarchicalData::Element& op) const override;
 

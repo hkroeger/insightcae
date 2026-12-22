@@ -67,6 +67,8 @@
 #include <QListWidget>
 #include <QVBoxLayout>
 #include <QDialogButtonBox>
+#include <QPlainTextEdit>
+#include <QLabel>
 
 #include "email.h"
 
@@ -129,6 +131,7 @@ void AnalysisForm::saveState(
 
         insight::hierarchicalData::Element::OutputProperties op;
         op.skipParameterDescription=true;
+        op.onlyModifiedParameters=save_only_modified_;
         p->saveToNode(doc, rootNode, op);
     }
 
@@ -187,6 +190,7 @@ AnalysisForm::AnalysisForm(
   analysisName_(analysisName),
   isOpenFOAMAnalysis_(false),
   pack_parameterset_(true),
+  save_only_modified_(false),
   actionProgress_(actionProgress)
 {
     autosaveLastWriteTimer_.setSingleShot(true);
@@ -303,9 +307,7 @@ AnalysisForm::AnalysisForm(
     connect(ui->btnKill, &QPushButton::clicked, this, &AnalysisForm::onKillAnalysis);
 
 
-    insight::CADParameterSetModelVisualizer::VisualizerFunctions::Function vizb =
-        []( QObject*, IQParameterSetModel *, const boost::filesystem::path&, insight::ProgressDisplayer&)
-        { return nullptr; };
+    insight::CADParameterSetModelVisualizer::VisualizerFunctions::Function vizb;
 
     insight::ParameterSet_ValidatorPtr vali;
 
@@ -332,10 +334,10 @@ AnalysisForm::AnalysisForm(
         peditor_=new ParameterEditorWidget(
             ui->inputTab,
             [this,vizb](QObject* _1,
-               IQParameterSetModel *_2)
+               IQParameterSetModel *_2) -> insight::CADParameterSetVisualizerGenerator*
             {
-                return vizb(
-                        _1, _2,
+                return insight::CADParameterSetModelVisualizer::createVisualizer(
+                        vizb, _1, _2,
                         localCaseDirectory(),
                         progressDisplayer_ );
             },
@@ -385,6 +387,7 @@ AnalysisForm::AnalysisForm(
     QSettings settings("silentdynamics", "workbench");
 
     pack_parameterset_ = settings.value("pack_parameterset", QVariant(true)).toBool();
+    save_only_modified_ = settings.value("save_only_modified", QVariant(false)).toBool();
 
     connectLocalActions();
     connectRemoteActions();
@@ -617,6 +620,19 @@ WidgetWithDynamicMenuEntries* AnalysisForm::createMenus(WorkbenchMainWindow* mw)
              }
     );
 
+    act_only_modified_=new QAction(_("Save only &modified parameters (differing from defaults)"), this);
+    act_only_modified_->setCheckable(true);
+
+    menu_parameters->addAction( act_only_modified_ );
+    connect( act_only_modified_, &QAction::triggered, act_only_modified_,
+             [&]()
+             {
+                DBG_SLOT(QAction::triggered);
+               save_only_modified_ = act_only_modified_->isChecked();
+               updateSaveMenuLabel();
+             }
+    );
+
     updateSaveMenuLabel();
 
     auto act_merge_=new QAction(_("&Merge other parameter set into current..."), this);
@@ -752,6 +768,7 @@ void AnalysisForm::closeEvent(QCloseEvent * event)
           settings.setValue(parameterEditorStateKey(), peditor_->saveState());
 
           settings.setValue("pack_parameterset", QVariant(pack_parameterset_) );
+          settings.setValue("save_only_modified", QVariant(save_only_modified_) );
 
           doCleanupOnRegularExit();
 
@@ -807,6 +824,20 @@ void AnalysisForm::onSaveParametersAs()
 
                   pack_parameterset_=cb->isChecked();
               } );
+
+              auto *cbm = new QCheckBox;
+              cbm->setText(_("Only modified: write only parameters which differ from their default values"));
+              fdl->addWidget(cbm, last_row+1, 0, 1, -1);
+
+              cbm->setChecked(save_only_modified_);
+
+              QObject::connect(cbm, &QCheckBox::toggled, cbm,
+                               [this](bool checked)
+                               {
+                  DBG_SLOT(QCheckBox::toggled);
+
+                  save_only_modified_=checked;
+              } );
           }
           ))
   {
@@ -852,6 +883,49 @@ bool AnalysisForm::checkForSaveIfModified()
     return true;
 }
 
+namespace {
+
+/**
+ * list the parameters of a merged parameter set,
+ * which had no counterpart in the current parameter set
+ */
+void showIgnoredMergeParameters(
+    QWidget* parent,
+    const boost::filesystem::path& file,
+    const insight::hierarchicalData::Element::IgnoredPaths& ignored )
+{
+    QDialog dlg(parent);
+    dlg.setWindowTitle(_("Merge parameter set: ignored parameters"));
+    auto *l = new QVBoxLayout;
+    dlg.setLayout(l);
+
+    auto *lbl = new QLabel(
+        QString::fromStdString(str(boost::format(
+            _("%d parameter(s) from %s had no counterpart"
+              " in the current parameter set and were ignored:") )
+            % ignored.size() % file.filename().string() )) );
+    lbl->setWordWrap(true);
+    l->addWidget(lbl);
+
+    auto *te = new QPlainTextEdit;
+    te->setReadOnly(true);
+    te->setLineWrapMode(QPlainTextEdit::NoWrap);
+    QStringList lines;
+    for (const auto& p: ignored)
+        lines.append(QString::fromStdString(p));
+    te->setPlainText(lines.join("\n"));
+    l->addWidget(te);
+
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok);
+    QObject::connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    l->addWidget(bb);
+
+    dlg.resize(700, 400);
+    dlg.exec();
+}
+
+}
+
 void AnalysisForm::onMergeParameters()
 {
     if (!checkForSaveIfModified()) return;
@@ -861,6 +935,7 @@ void AnalysisForm::onMergeParameters()
             GetFileMode::Open,
             {{ "ist", _("Insight parameter sets (*.ist)") }} ) )
     {
+        insight::hierarchicalData::Element::IgnoredPaths ignored;
         {
             std::shared_ptr<IQHierarchicalDataModel::UndoRecordingBlocker> blocker;
             if (auto *m = dynamic_cast<IQHierarchicalDataModel*>(peditor_->model()))
@@ -874,12 +949,18 @@ void AnalysisForm::onMergeParameters()
             auto importedPS =
                 insight::ParameterSet::create(*doc.rootNode);
             importedPS->resolveRelativePaths(fn.asFilesystemPath().parent_path());
-            ps->copyMatching(*importedPS);
+            ps->copyMatching(*importedPS, &ignored);
 
             // re-sync dependent data (e.g. keys of labeled arrays with key source)
             auto fps = insight::ParameterSet::finalize(std::move(ps));
 
             psmodel_->assignParameterValues(*fps);
+        }
+
+        if (!ignored.empty())
+        {
+            showIgnoredMergeParameters(
+                this, fn.asFilesystemPath(), ignored );
         }
     }
 }

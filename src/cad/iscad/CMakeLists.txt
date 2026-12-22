@@ -18,6 +18,7 @@ add_library(iscadassistant STATIC
     assistant/openaicompatbackend.h assistant/openaicompatbackend.cpp
     assistant/iscadassistanthost.h
     assistant/referencedocs.h assistant/referencedocs.cpp
+    assistant/exampleindex.h assistant/exampleindex.cpp
     assistant/iscadassistantagent.h assistant/iscadassistantagent.cpp
     assistant/evaluation.h assistant/evaluation.cpp
 )
@@ -29,17 +30,30 @@ target_include_directories(iscadassistant PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # the ISCAD language documentation is compiled in as reference for the assistant
 set(ISCAD_ASSISTANT_DOC_DIR ${CMAKE_SOURCE_DIR}/doc/docs/cad)
 set(ISCAD_ASSISTANT_QRC ${CMAKE_CURRENT_BINARY_DIR}/iscad_assistant_doc.qrc)
-if (EXISTS ${ISCAD_ASSISTANT_DOC_DIR}/insightcad.md)
-    file(WRITE ${ISCAD_ASSISTANT_QRC}.tmp
-"<RCC><qresource prefix=\"/iscad_assistant\">
-<file alias=\"insightcad.md\">${ISCAD_ASSISTANT_DOC_DIR}/insightcad.md</file>
-<file alias=\"iscad-reference.md\">${ISCAD_ASSISTANT_DOC_DIR}/iscad-reference.md</file>
-</qresource></RCC>
-")
+# (all pages are embedded under their relative path; iscadmodelinspection.cpp
+#  assembles the language guide and the command reference from them)
+if (EXISTS ${ISCAD_ASSISTANT_DOC_DIR}/index.md AND EXISTS ${ISCAD_ASSISTANT_DOC_DIR}/reference/index.md)
+    file(GLOB_RECURSE ISCAD_ASSISTANT_DOC_PAGES CONFIGURE_DEPENDS
+         RELATIVE ${ISCAD_ASSISTANT_DOC_DIR} ${ISCAD_ASSISTANT_DOC_DIR}/*.md)
+    list(SORT ISCAD_ASSISTANT_DOC_PAGES)
+    set(_qrc "<RCC><qresource prefix=\"/iscad_assistant\">\n")
+    foreach(_p ${ISCAD_ASSISTANT_DOC_PAGES})
+        string(APPEND _qrc "<file alias=\"${_p}\">${ISCAD_ASSISTANT_DOC_DIR}/${_p}</file>\n")
+    endforeach()
 else()
     message(WARNING "ISCAD documentation not found in ${ISCAD_ASSISTANT_DOC_DIR}: the chat assistant will work without language reference")
-    file(WRITE ${ISCAD_ASSISTANT_QRC}.tmp "<RCC><qresource prefix=\"/iscad_assistant\"></qresource></RCC>\n")
+    set(_qrc "<RCC><qresource prefix=\"/iscad_assistant\">\n")
 endif()
+# the example library: similar examples are added to the first request
+set(ISCAD_ASSISTANT_EXAMPLE_DIR ${CMAKE_SOURCE_DIR}/share/iscad-assistant-examples)
+file(GLOB ISCAD_ASSISTANT_EXAMPLES CONFIGURE_DEPENDS
+     RELATIVE ${ISCAD_ASSISTANT_EXAMPLE_DIR} ${ISCAD_ASSISTANT_EXAMPLE_DIR}/*.iscad)
+list(SORT ISCAD_ASSISTANT_EXAMPLES)
+foreach(_p ${ISCAD_ASSISTANT_EXAMPLES})
+    string(APPEND _qrc "<file alias=\"examples/${_p}\">${ISCAD_ASSISTANT_EXAMPLE_DIR}/${_p}</file>\n")
+endforeach()
+string(APPEND _qrc "</qresource></RCC>\n")
+file(WRITE ${ISCAD_ASSISTANT_QRC}.tmp "${_qrc}")
 # only touch the resource file on changes (avoids recompilation on each configure)
 configure_file(${ISCAD_ASSISTANT_QRC}.tmp ${ISCAD_ASSISTANT_QRC} COPYONLY)
 

@@ -23,22 +23,11 @@ public:
             insight::hierarchicalData::Element* element
             );
 
-    QVariant value() const override;
 
-
-    QVBoxLayout* populateEditControls(
-        QWidget* editControlsContainer,
-        IQCADModel3DViewer *viewer ) override;
-
-    void populateContextMenu(QMenu* m, IQCADModel3DViewer *viewer) override;
 
     IQHierarchicalDataElement *createForChild(
         IQHierarchicalDataModel *model,
         insight::hierarchicalData::Element *ce ) override;
-
-private Q_SLOTS:
-    void appendEmpty();
-    void clearAll();
 };
 
 #endif // IQARRAYPARAMETER_H

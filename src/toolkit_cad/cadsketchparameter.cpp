@@ -370,6 +370,11 @@ std::string CADSketchParameter::latexRepresentation(
 
 
 
+std::string CADSketchParameter::summaryText() const
+{
+    return "(sketch with "+std::to_string(sketch().size())+" entities)";
+}
+
 std::string CADSketchParameter::plainTextRepresentation(int indent) const
 {
     return "(sketched)";
@@ -452,7 +457,7 @@ void CADSketchParameter::assignFrom(const Element& oe)
 
 
 
-void CADSketchParameter::copyMatching( const Element& rhs )
+void CADSketchParameter::copyMatching( const Element& rhs, IgnoredPaths* )
 {
     CADSketchParameter::assignFrom(rhs);
 }

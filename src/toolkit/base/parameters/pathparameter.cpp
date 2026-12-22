@@ -201,7 +201,7 @@ PathParameter::readFromNode
     FileContainer::readFromNode(*child);
     triggerValueChanged();
   }
-  else
+  else if (insight::Parameter::warnAboutMissingNodes())
   {
     insight::Warning(
           boost::str(
@@ -406,7 +406,7 @@ const rapidxml::xml_node<>* DirectoryParameter::readFromNode
     FileContainer::readFromNode(*child);
     triggerValueChanged();
   }
-  else
+  else if (insight::Parameter::warnAboutMissingNodes())
   {
     insight::Warning(
              "No xml node found with type '%s' and name '%s', default value '%s' is used.",

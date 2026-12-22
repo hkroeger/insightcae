@@ -12,7 +12,8 @@ namespace insight {
 
 
 class MassflowBC
-    : public BoundaryCondition
+    : public BoundaryCondition,
+      public turbulenceBC::TurbulentInletState
 {
 public:
 #include "massflowbc__MassflowBC__Parameters.h"
@@ -58,6 +59,8 @@ public:
         ParameterSetInput ip = Parameters()
     );
     void addIntoFieldDictionaries ( OFdicts& dictionaries ) const override;
+
+    std::optional<turbulenceBC::TurbulenceState> inletTurbulenceState() const override;
 
 };
 

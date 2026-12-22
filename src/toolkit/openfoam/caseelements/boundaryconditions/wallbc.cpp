@@ -5,6 +5,7 @@
 #include "openfoam/openfoamcase.h"
 
 #include "openfoam/caseelements/turbulencemodel.h"
+#include "openfoam/caseelements/basic/mrfzone.h"
 
 namespace insight {
 
@@ -26,10 +27,40 @@ WallBC::WallBC(
 }
 
 
+const std::string& WallBC::rotatingWithMRFZone() const
+{
+  return p().rotatingWithMRFZone;
+}
+
+
 void WallBC::addIntoDictionaries(OFdicts& dictionaries) const
 {
   p().meshmotion->addIntoDictionaries(dictionaries);
   BoundaryCondition::addIntoDictionaries(dictionaries);
+
+  if (!p().rotatingWithMRFZone.empty())
+  {
+    insight::assertion(
+        OFversion()>=655,
+        "wall patch %s: rotation with an MRF zone"
+        " is only supported for OpenFOAM v2112 and newer!",
+        patchName_.c_str() );
+
+    bool zoneFound=false;
+    for (const auto* mrf: OFcase().findElements<MRFZone>())
+    {
+      zoneFound = zoneFound || (mrf->p().name == p().rotatingWithMRFZone);
+    }
+    insight::assertion(
+        zoneFound,
+        "wall patch %s shall rotate with MRF zone %s,"
+        " but there is no MRF zone of that name in the case!",
+        patchName_.c_str(), p().rotatingWithMRFZone.c_str() );
+
+    // movingRotatingWallVelocity is defined in this library
+    OFDictData::dict& controlDict=dictionaries.lookupDict("system/controlDict");
+    controlDict.getList("libs").insertNoDuplicate( "\"libextendedRigidBodyMotion.so\"" );
+  }
 }
 
 void WallBC::addIntoFieldDictionaries(OFdicts& dictionaries) const
@@ -53,7 +84,15 @@ void WallBC::addIntoFieldDictionaries(OFdicts& dictionaries) const
         // velocity
         if ( (field.first=="U") && (boost::fusion::get<0>(field.second)==vectorField) )
         {
-            if (p().rotating)
+            if (!p().rotatingWithMRFZone.empty())
+            {
+                // mesh motion velocity + current rotation of the MRF zone;
+                // the MRFZone element lists this patch in its nonRotatingPatches
+                BC["type"]=OFDictData::data("movingRotatingWallVelocity");
+                BC["MRFZone"]=OFDictData::data(p().rotatingWithMRFZone);
+                BC["value"]=OFDictData::toUniformField(vec3Zero());
+            }
+            else if (p().rotating)
             {
                 BC["type"]=OFDictData::data("rotatingWallVelocity");
                 BC["origin"]=OFDictData::vector3(p().CofR);

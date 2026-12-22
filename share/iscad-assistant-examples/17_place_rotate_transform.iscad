@@ -1,0 +1,15 @@
+# Example: position and orient features: translate (<<), Rotate around an axis, Transform
+# Keywords: move, translate, rotate, position, orientation, transform, tilt, angle, place, Verschieben, Drehen
+pin = Cylinder(O, ax 40*EZ, 10);
+
+# translation by a vector
+pin_moved = pin << [50, 0, 0];
+
+# Rotate(feature, rotation vector (direction = axis, length = angle), point on the axis):
+# tilt by 30 degrees around an axis parallel to y through the foot point of the moved pin
+pin_tilted = Rotate(pin << [100, 0, 0], 30*deg*EY, [100, 0, 0]);
+
+# Transform(feature, translation, rotation vector around the global origin)
+pin_lying = Transform(pin, [0, 50, 5], 90*deg*EX);
+
+assembly: Compound(pin_moved, pin_tilted, pin_lying);

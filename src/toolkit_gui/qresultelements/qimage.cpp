@@ -50,7 +50,7 @@ void QImage::setImage(std::unique_ptr<QPixmap> pm)
 
 QVariant QImage::previewInformation(int role) const
 {
-  if (role==Qt::DecorationRole)
+  if (role==Qt::DecorationRole && pm_ && !pm_->isNull())
   {
     QFontMetrics fm(QApplication::font());
     int h = fm.height();
@@ -67,7 +67,8 @@ void QImage::createFullDisplay(QVBoxLayout *layout)
   IQResultElement::createFullDisplay(layout);
 
   id_=new IQZoomableImageView;
-  id_->setPixmap(*pm_);
+  if (pm_)
+    id_->setPixmap(*pm_);
 
   layout->addWidget(id_);
 }

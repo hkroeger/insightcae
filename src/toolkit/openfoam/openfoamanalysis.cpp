@@ -32,6 +32,34 @@ addToAnalysisTypeHierarchy(OpenFOAMAnalysis, "OpenFOAMAnalysis");
 
 
 
+void limitNumberOfTimeSteps(OFdicts& dicts, int nTimeSteps)
+{
+  auto& cd = dicts.lookupDict("system/controlDict");
+  if (cd.find("deltaT")==cd.end())
+      throw insight::Exception("controlDict has no deltaT: cannot limit the number of time steps");
+
+  double dt = cd.getDoubleOrInt("deltaT");
+  double t0 = cd.find("startTime")!=cd.end() ? cd.getDoubleOrInt("startTime") : 0.;
+  double te = t0 + nTimeSteps*dt;
+  if (cd.find("endTime")!=cd.end() && cd.getDoubleOrInt("endTime")<=te)
+      return; // already shorter
+
+  cd["endTime"] = te;
+
+  std::string wc = cd.find("writeControl")!=cd.end() ? cd.getString("writeControl") : "timeStep";
+  if (wc=="runTime" || wc=="adjustableRunTime" || wc=="adjustable")
+  {
+      cd["writeInterval"] = te-t0;
+  }
+  else
+  {
+      cd["writeControl"] = "timeStep";
+      cd["writeInterval"] = nTimeSteps;
+  }
+}
+
+
+
 turbulenceModel* insertTurbulenceModel(OpenFOAMCase& cm, const SelectableSubsetParameter& ps)
 {
   CurrentExceptionContext ex("inserting turbulence model configuration into OpenFOAM case");

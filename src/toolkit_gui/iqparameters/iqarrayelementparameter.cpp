@@ -110,36 +110,3 @@ IQHierarchicalDataElement *IQArrayParameter::createForChild(
 
 
 
-template<class IQBaseParameter, const char *N>
-void IQArrayElementParameter<IQBaseParameter, N>::deleteFromArray()
-{
-    auto *containingArray =
-        dynamic_cast<IQArrayParameter*>(
-            this->parentElement());
-
-    auto& array_param =
-        containingArray->parameterRef(); // array element must have a parent (the actual array)
-
-    auto *m=this->model();
-    auto myIndex = m->indexOfElement(**this, 0);
-    int row = myIndex.row();
-
-    // this->removeFromViews(false);
-
-    array_param.eraseValue(row);
-    // this->deleteLater();
-}
-
-
-
-
-template<class IQBaseParameter, const char *N>
-void IQArrayElementParameter<IQBaseParameter, N>
-    ::populateContextMenu(QMenu *cm, IQCADModel3DViewer *)
-{
-  auto *removeAction = new QAction("Remove this array element");
-  cm->addAction(removeAction);
-
-  QObject::connect(removeAction, &QAction::triggered,
-                   this, &IQArrayElementParameter::deleteFromArray);
-}

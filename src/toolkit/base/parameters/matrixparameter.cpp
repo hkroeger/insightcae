@@ -76,6 +76,13 @@ std::string MatrixParameter::latexRepresentation(
 }
 
 
+std::string MatrixParameter::summaryText() const
+{
+  return "matrix "
+         +std::to_string(operator()().n_rows)+"x"
+         +std::to_string(operator()().n_cols);
+}
+
 std::string MatrixParameter::plainTextRepresentation(int indent) const
 {
   std::ostringstream oss;
@@ -126,7 +133,7 @@ const rapidxml::xml_node<>* MatrixParameter::readFromNode
     value_.load(iss, arma::raw_ascii);
     triggerValueChanged();
   }
-  else
+  else if (insight::Parameter::warnAboutMissingNodes())
   {
     insight::Warning(
           boost::str(

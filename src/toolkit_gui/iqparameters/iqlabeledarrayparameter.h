@@ -18,12 +18,7 @@ public:
             insight::hierarchicalData::Element* element
             );
 
-    QVariant value() const override;
 
-
-    QVBoxLayout* populateEditControls(
-        QWidget* editControlsContainer,
-        IQCADModel3DViewer *viewer ) override;
 
     IQHierarchicalDataElement *createForChild(
         IQHierarchicalDataModel *model,

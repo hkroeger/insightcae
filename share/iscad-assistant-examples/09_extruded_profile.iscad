@@ -1,0 +1,16 @@
+# Example: angle bracket from an extruded L-shaped profile, with mounting holes in both legs
+# Keywords: L bracket, angle, bracket, extrusion, extrude, profile, polygon, sheet, Winkel, Halter, Extrusion
+a = 60;  b = 40;   # leg lengths (x and z)
+t = 6;             # thickness
+w = 50;            # width (extrusion length in y)
+d = 7;             # hole diameter
+
+# L-shaped cross section in the x-z plane
+lprof = BoundedFlatFace(Polygon([0,0,0], [a,0,0], [a,0,t], [t,0,t], [t,0,b], [0,0,b]));
+angle = Extrusion(lprof, w*EY);   # Extrusion(planar face, extrusion vector)
+
+# hole in the horizontal leg (along z) and in the vertical leg (along x)
+h1 = Cylinder([a/2+t/2, w/2, -1], ax (t+2)*EZ, d);
+h2 = Cylinder([-1, w/2, b/2+t/2], ax (t+2)*EX, d);
+
+bracket: angle - h1 - h2;

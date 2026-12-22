@@ -11,6 +11,7 @@
 #include "llmbackend.h"
 #include "iscadassistanthost.h"
 #include "referencedocs.h"
+#include "exampleindex.h"
 
 namespace insight {
 namespace assistant {
@@ -33,6 +34,13 @@ class ISCADAssistantAgent
     QList<ToolDefinition> tools_;
     QStringList disabledTools_;
     std::shared_ptr<const ReferenceIndex> referenceIndex_;
+
+    /**
+     * examples, of which the best fitting ones are added to the first request
+     */
+    std::shared_ptr<const ExampleIndex> exampleIndex_;
+    int nExamples_ = 0;
+    double exampleMinScore_ = 5.0;
     QList<ChatMessage> history_;
 
     /**
@@ -87,6 +95,14 @@ class ISCADAssistantAgent
         bool lastRebuildFailed = false;
         bool rebuilt = false;
         bool inspected = false;
+        /**
+         * inspect_feature was called with expected values (expected_*) since the last edit
+         */
+        bool inspectedWithExpectations = false;
+        /**
+         * the last inspect_feature found values, which differ from the expected ones
+         */
+        bool lastInspectDiffered = false;
         int autoRebuilds = 0;
         QSet<QString> remindersSent;
     } progress_;
@@ -97,6 +113,20 @@ class ISCADAssistantAgent
     static const int maxAutoRebuilds = 2;
 
     void trackToolResult(const ToolCall& call, const ToolResult& result);
+
+    /**
+     * cache of the last syntax check (scripts are checked before and after an edit)
+     */
+    mutable QString syntaxCheckedText_;
+    mutable std::optional<ISCADAssistantHost::SyntaxCheck> syntaxCheckResult_;
+    std::optional<ISCADAssistantHost::SyntaxCheck> syntaxOf(const QString& text) const;
+
+    /**
+     * decides about an edit, which changes oldText into newText:
+     * returns an error message, if it is rejected (the old script parsed, the new one does not).
+     * Otherwise, note receives a remark for the tool result about the syntax of the new script.
+     */
+    QString checkEdit(const QString& oldText, const QString& newText, QString& note) const;
 
     bool toolOffered(const QString& name) const;
 
@@ -172,6 +202,13 @@ public:
      */
     void setReferenceIndex(std::shared_ptr<const ReferenceIndex> index);
     inline std::shared_ptr<const ReferenceIndex> referenceIndex() const { return referenceIndex_; }
+
+    /**
+     * add up to n fitting examples of the library to the first request of a conversation
+     * (null or n=0: none). Only examples with a score of at least minScore are used
+     * (the default suits the example library of about 25 scripts).
+     */
+    void setExampleIndex(std::shared_ptr<const ExampleIndex> index, int n, double minScore=5.0);
 
     /**
      * the default system prompt
@@ -258,6 +295,12 @@ Q_SIGNALS:
     void statusMessage(const QString& message);
 
     /**
+     * the current model response was streamed partly and is requested again
+     * (the text and thinking streamed since the last completed message are void)
+     */
+    void responseRestarted(const QString& reason);
+
+    /**
      * the input was probably cut off by the server (context window too small)
      * or is close to the context limit. At most once per request.
      */
@@ -267,6 +310,11 @@ Q_SIGNALS:
      * an automatic reminder was sent to the model (see setRemindersEnabled)
      */
     void reminderSent(const QString& kind, const QString& message);
+
+    /**
+     * examples of the library were added to the first request
+     */
+    void examplesAdded(const QStringList& names);
     void usageUpdated(const insight::assistant::Usage& sessionUsage);
 };
 

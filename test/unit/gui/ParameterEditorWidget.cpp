@@ -15,10 +15,10 @@
 using namespace insight;
 
 class TestPDL_ParameterSet_Visualizer
-    : public CADParameterSetModelVisualizer
+    : public ParameterSetVisualizer
 {
 public:
-    using CADParameterSetModelVisualizer::CADParameterSetModelVisualizer;
+    using ParameterSetVisualizer::ParameterSetVisualizer;
 
     std::shared_ptr<supplementedInputDataBase> computeSupplementedInput() override
     {
@@ -80,8 +80,10 @@ int main(int argc, char*argv[])
             auto peditor_=new ParameterEditorWidget(
                 &dlg,
                 [](QObject* _1, IQParameterSetModel *_2)
+                    -> insight::CADParameterSetVisualizerGenerator*
                 {
-                    return new TestPDL_ParameterSet_Visualizer(
+                    return insight::CADParameterSetModelVisualizer::createVisualizer(
+                        &newVisualizer<TestPDL_ParameterSet_Visualizer>,
                         _1, _2, "", insight::consoleProgressDisplayer);
                 },
                 [](

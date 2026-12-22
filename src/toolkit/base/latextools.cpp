@@ -240,7 +240,7 @@ struct LaTeXReplacements
   }
   void appendFormattedText(const std::string& text, Format) override
   {
-    reformatted_ += "{\bf "+text+"}";
+    reformatted_ += "{\\bf "+text+"}";
   }
   void appendFootnote(const std::string& footnotetext) override
   {
@@ -503,7 +503,9 @@ struct StringParser
 //            [ phx::bind(&Replacements::appendFormattedText, &rep, qi::_1, Replacements::BOLD) ]
         )
         |
-          qi::as_string[ +(~qi::char_(rep.specialchars_)) - qi::char_(rep.specialchars_) ]
+          // plain text; stops at '{' as well, so that a {\bf ...} inside the
+          // text is recognized by the alternative above
+          qi::as_string[ +(~qi::char_(rep.specialchars_+"{")) ]
                 [ phx::bind(&Replacements::appendText, &rep, qi::_1) ]
         |
         image
@@ -517,6 +519,10 @@ struct StringParser
           [ phx::bind(&Replacements::appendInlineFormula, &rep, qi::_1) ]
             |
             rep.simple_replacements_ [ phx::bind(&Replacements::appendText, &rep, qi::_1) ]
+        |
+          // a '{' which does not start {\bf ...}
+          qi::as_string[ qi::char_('{') ]
+                [ phx::bind(&Replacements::appendText, &rep, qi::_1) ]
           )
       ; 
       

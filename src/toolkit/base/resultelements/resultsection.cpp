@@ -117,7 +117,7 @@ xml_node< char >* ResultSection::appendToNode (
 
 std::unique_ptr<hierarchicalData::Element> ResultSection::cloneUninitialized() const
 {
-    auto res = std::make_unique<ResultSection>( sectionName_ );
+    auto res = std::make_unique<ResultSection>( sectionName_, introduction_ );
     for ( auto& re: static_cast<const ResultElement&>(*this) ) {
         res->insert(re.name(), re.cloneAs<ResultElement>() );
     }

@@ -1,0 +1,20 @@
+{
+  "id": "holdout_fix_symbol",
+  "category": "fix",
+  "description": "undefined symbol",
+  "prompt": "The model does not build. Fix it.",
+  "script": "L = 80;\nW = 40;\nH = 20;\nD_hole = 10;\n\nbody: Box(O, L*EX, W*EY, H*EZ)\n - Cylinder(0.5*L*EX + 0.5*W*EY - EZ, ax (H+2)*EZ, Dhole);\n",
+  "start_builds": false,
+  "solution": "L = 80;\nW = 40;\nH = 20;\nD_hole = 10;\n\nbody: Box(O, L*EX, W*EY, H*EZ)\n - Cylinder(0.5*L*EX + 0.5*W*EY - EZ, ax (H+2)*EZ, D_hole);\n",
+  "checks": [
+    {
+      "type": "builds"
+    },
+    {
+      "type": "feature",
+      "feature": "body",
+      "volume": 62429.203673,
+      "n_faces": 7
+    }
+  ]
+}

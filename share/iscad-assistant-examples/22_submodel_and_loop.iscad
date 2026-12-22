@@ -1,0 +1,18 @@
+# Example: in-situ submodel and a for loop creating several instances
+# Keywords: submodel, in-situ submodel, for loop, loop, repeat, instances, subassembly, Schleife, Untermodell
+n = 4;
+pitch = 30;
+
+# in-situ submodel: symbols of the enclosing model are visible, ":" marks the components
+washer: {
+  d ?= 20;
+  w: Cylinder(O, ax 2*EZ, d, 10);
+};
+
+# for(variable, start, end (exclusive), submodel): instances i = 0 .. n-1
+stack = for(i, 0, n, {
+  p: Cylinder(i*pitch*EX, ax 10*EZ, 12+2*i);
+});
+
+# access: subfeature of the submodel and the last instance of the loop
+last_pin = stack.instanceFinal.p;

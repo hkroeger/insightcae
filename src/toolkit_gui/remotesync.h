@@ -20,8 +20,7 @@ class TOOLKIT_GUI_EXPORT RunSyncToRemote
   insight::RemoteExecutionConfig& rec_;
   bool includeProcDirs_;
   std::vector<boost::filesystem::path> selection_;
-
-//  void run() override;
+  std::exception_ptr failure_;
 
 public:
   /**
@@ -34,12 +33,30 @@ public:
       const std::vector<boost::filesystem::path>& selection = {} );
 
   void start();
+
+  /**
+   * join the transfer thread and rethrow the transfer error, if any
+   */
   void wait();
 
 Q_SIGNALS:
   void progressValueChanged(int progress);
   void progressTextChanged(const QString& text);
+
+  /**
+   * emitted after successful completion only
+   */
   void transferFinished();
+
+  /**
+   * emitted, if the transfer was stopped by interrupt()
+   */
+  void transferInterrupted();
+
+  /**
+   * emitted, if the transfer failed with an error
+   */
+  void transferFailed(const QString& errorMessage);
 };
 
 
@@ -53,8 +70,7 @@ class TOOLKIT_GUI_EXPORT RunSyncToLocal
   insight::RemoteExecutionConfig& rec_;
   bool includeProcDirs_;
   std::vector<boost::filesystem::path> selection_;
-
-//  void run() override;
+  std::exception_ptr failure_;
 
 public:
   /**
@@ -67,12 +83,30 @@ public:
       const std::vector<boost::filesystem::path>& selection = {} );
 
   void start();
+
+  /**
+   * join the transfer thread and rethrow the transfer error, if any
+   */
   void wait();
 
 Q_SIGNALS:
   void progressValueChanged(int progress);
   void progressTextChanged(const QString& text);
+
+  /**
+   * emitted after successful completion only
+   */
   void transferFinished();
+
+  /**
+   * emitted, if the transfer was stopped by interrupt()
+   */
+  void transferInterrupted();
+
+  /**
+   * emitted, if the transfer failed with an error
+   */
+  void transferFailed(const QString& errorMessage);
 };
 
 

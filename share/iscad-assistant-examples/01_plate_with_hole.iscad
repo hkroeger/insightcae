@@ -1,0 +1,15 @@
+# Example: rectangular plate with a centred through hole
+# Keywords: plate, hole, bore, drill, through hole, box, cylinder, subtract, Platte, Bohrung, Loch
+L = 120;   # length in x
+W = 80;    # width in y
+t = 10;    # thickness in z
+d = 20;    # hole diameter
+
+# Box(corner, edge vector 1, edge vector 2, edge vector 3): corner at the origin
+blank = Box(O, L*EX, W*EY, t*EZ);
+
+# the tool cylinder starts below and ends above the plate, so that the cut goes cleanly through.
+# Cylinder(start point, end point, DIAMETER)
+hole = Cylinder([L/2, W/2, -1], [L/2, W/2, t+1], d);
+
+plate: blank - hole;

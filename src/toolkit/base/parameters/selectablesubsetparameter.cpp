@@ -319,6 +319,11 @@ std::string SelectableSubsetParameter::latexRepresentation(
 
 
 
+std::string SelectableSubsetParameter::summaryText() const
+{
+  return selection();
+}
+
 std::string SelectableSubsetParameter::plainTextRepresentation(int indent) const
 {
   std::ostringstream os;
@@ -425,7 +430,7 @@ SelectableSubsetParameter::readFromNode
 
     triggerValueChanged();
   }
-  else
+  else if (insight::Parameter::warnAboutMissingNodes())
   {
     insight::Warning(
           boost::str(
@@ -542,14 +547,26 @@ void SelectableSubsetParameter::assignFrom(const Element &p)
 
 
 void SelectableSubsetParameter::copyMatching(
-    const Element& p)
+    const Element& p, IgnoredPaths* ignored)
 {
     auto& ossp =dynamic_cast<const SelectableSubsetParameter&>(p);
+
+    if (!ossp.selection().empty() && !value_.count(ossp.selection()))
+    {
+        // selection not available here: keep current selection
+        if (ignored)
+        {
+            ignored->push_back(
+                str(boost::format("%s (selection \"%s\" not available)")
+                    % ossp.path() % ossp.selection() ) );
+        }
+        return;
+    }
 
     setSelection( ossp.selection() );
     if (!ossp.selection().empty())
     {
-        operator()().copyMatching(ossp());
+        operator()().copyMatching(ossp(), ignored);
     }
 
     Parameter::assignFrom(ossp);

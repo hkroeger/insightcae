@@ -101,6 +101,43 @@ AnalysisParameterSet::analysisTypeName() const
 
 
 
+namespace {
+
+void collectUnmodifiedParameters(
+    const ParameterSet& ps,
+    const ParameterSet& defaults,
+    hierarchicalData::Filter& filter )
+{
+    for (int i=0; i<ps.nChildren(); ++i)
+    {
+        auto& p = dynamic_cast<const Parameter&>(ps.childElement(i));
+        if (!p.isModified(defaults))
+        {
+            filter.insert(p.path());
+        }
+        else if (auto *sps = dynamic_cast<const ParameterSet*>(&p))
+        {
+            collectUnmodifiedParameters(*sps, defaults, filter);
+        }
+        // else: write completely
+    }
+}
+
+}
+
+
+
+hierarchicalData::Filter unmodifiedParametersFilter(
+    const ParameterSet& ps,
+    const ParameterSet& defaults )
+{
+    hierarchicalData::Filter filter;
+    collectUnmodifiedParameters(ps, defaults, filter);
+    return filter;
+}
+
+
+
 void AnalysisParameterSet::readFromRootNode(
     const rapidxml::xml_node<>& rootNode,
     const std::string& startAtSubnode )
@@ -113,6 +150,17 @@ void AnalysisParameterSet::readFromRootNode(
         assignFrom(
             *Analysis::defaultParameters()
                  .lookup(analysisTypeName_)() );
+    }
+
+    // files saved with only the modified parameters lack the others:
+    // they keep their default values silently
+    std::unique_ptr<MissingNodesExpected> mne;
+    if (auto *an = rootNode.first_node("analysis"))
+    {
+        if (getOptionalAttributeOrDefault<int>(*an, "onlyModified", 0))
+        {
+            mne = std::make_unique<MissingNodesExpected>();
+        }
     }
 
     ParameterSet::readFromRootNode(rootNode, startAtSubnode);
@@ -155,14 +203,32 @@ rapidxml::xml_node<> *AnalysisParameterSet::appendToNode(
     rapidxml::xml_node<> &node,
     const OutputProperties& outProps) const
 {
-    auto rootNode = ParameterSet::appendToNode(
-        name, doc, node, outProps );
+    rapidxml::xml_node<>* rootNode;
+    if (outProps.onlyModifiedParameters)
+    {
+        auto defaults =
+            Analysis::defaultParameters()
+                .lookup(analysisTypeName_)();
 
-    appendAttribute(
-        doc,
-        appendNode(doc, *rootNode, "analysis"),
-        "name", analysisTypeName_
-        );
+        auto op = outProps;
+        auto f = unmodifiedParametersFilter(*this, *defaults);
+        op.filter.insert(f.begin(), f.end());
+
+        rootNode = ParameterSet::appendToNode(
+            name, doc, node, op );
+    }
+    else
+    {
+        rootNode = ParameterSet::appendToNode(
+            name, doc, node, outProps );
+    }
+
+    auto& an = appendNode(doc, *rootNode, "analysis").get();
+    appendAttribute(doc, an, "name", analysisTypeName_);
+    if (outProps.onlyModifiedParameters)
+    {
+        appendAttribute(doc, an, "onlyModified", std::string("1"));
+    }
 
     return rootNode;
 }

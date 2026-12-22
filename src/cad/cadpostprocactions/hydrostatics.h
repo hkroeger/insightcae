@@ -34,51 +34,108 @@ class Hydrostatics
 {
 
   FeaturePtr hullvolume_;
+
+  /**
+   * ship assembly, from which mass and CoG are taken.
+   * Null, if CoG_ (and optionally mass_) are given directly.
+   */
   FeaturePtr shipmodel_;
+
+  /**
+   * mass, if given directly. If null (and no shipmodel given),
+   * the mass equals the displacement times the water density
+   * (floating equilibrium).
+   */
+  ScalarPtr mass_;
+  VectorPtr CoG_;
+
+  /**
+   * water density, used for the mass, if no mass is given.
+   * If null, defaultWaterDensity is used.
+   */
+  ScalarPtr waterDensity_;
 
   VectorPtr psurf_;
   VectorPtr nsurf_;
   VectorPtr elong_;
   VectorPtr evert_;
-    
-public:
-  /**
-   * lateral direction
-   */
-  arma::mat elat_;
-  
-  /**
-   * mass of ship assembly
-   */
-  double m_;
-  
-  /**
-   * displaced volume
-   */
-  double V_;
-  
-  /**
-   * centre of buoyancy
-   */
-  arma::mat B_;
-  
-  /**
-   * centre of gravity
-   */
-  arma::mat G_;
-  
-  /**
-   * metacentre
-   */
-  arma::mat M_;
 
   /**
-   * principal moments of inertia of the waterplane area
+   * true, if the hull is only available as triangulation (e.g. STL).
+   * Then the properties are computed from surface integrals
+   * over the triangulation instead of from the BRep.
    */
-  arma::mat I_;
-  
-  virtual size_t calcHash() const;
-  virtual void build();
+  bool isDiscreteHull() const;
+
+public:
+  /**
+   * water density [kg/m^3], if not specified otherwise
+   */
+  static constexpr double defaultWaterDensity = 1000.;
+
+  /**
+   * results of the hydrostatic evaluation
+   */
+  struct Result
+  {
+    /**
+     * lateral direction
+     */
+    arma::mat elat;
+
+    /**
+     * mass of ship assembly
+     */
+    double m = 0.;
+
+    /**
+     * displaced volume
+     */
+    double V = 0.;
+
+    /**
+     * centre of buoyancy
+     */
+    arma::mat B;
+
+    /**
+     * centre of gravity
+     */
+    arma::mat G;
+
+    /**
+     * metacentre
+     */
+    arma::mat M;
+
+    /**
+     * principal moments of inertia of the waterplane area
+     */
+    arma::mat I;
+
+    /**
+     * metacentric radius (distance B-M)
+     */
+    double BM() const;
+
+    /**
+     * metacentric height (distance G-M)
+     */
+    double GM() const;
+  };
+
+private:
+  Result result_;
+
+public:
+  virtual size_t calcHash() const override;
+  virtual void build() override;
+
+  /**
+   * access the hydrostatic results.
+   * Triggers a build, if required.
+   */
+  const Result& result() const;
 
   Hydrostatics
       (
@@ -90,13 +147,51 @@ public:
           VectorPtr evert
           );
 
+  /**
+   * alternative: centre of gravity is specified directly.
+   * The mass is specified directly, or, if mass is null,
+   * computed from the displacement and the water density
+   * (waterDensity, or defaultWaterDensity, if null).
+   */
+  Hydrostatics
+      (
+          FeaturePtr hullvolume,
+          ScalarPtr mass,
+          VectorPtr CoG,
+          VectorPtr psurf,
+          VectorPtr nsurf,
+          VectorPtr elong,
+          VectorPtr evert,
+          ScalarPtr waterDensity
+          );
+
+  /**
+   * parser helper: either shipmodel or CoG (and optionally mass
+   * or water density) need to be given
+   */
+  static PostprocActionPtr createFromParser
+      (
+          const std::vector<VectorPtr>& psurf_nsurf_elong_evert,
+          FeaturePtr hullvolume,
+          const boost::optional<ScalarPtr>& mass,
+          const boost::optional<VectorPtr>& CoG,
+          const boost::optional<FeaturePtr>& shipmodel,
+          const boost::optional<ScalarPtr>& waterDensity
+          );
+
 public:
   declareType("Hydrostatics");
 
   CREATE_FUNCTION(Hydrostatics);
   
 //  virtual Handle(AIS_InteractiveObject) createAISRepr() const;
-  virtual void write(std::ostream& ) const;
+  virtual void write(std::ostream& ) const override;
+
+  /**
+   * markers at G, B and M with labels
+   * (displacement, mass, BM, GM)
+   */
+  std::vector<vtkSmartPointer<vtkProp> > createVTKRepr() const override;
 
   static void insertrule(parser::ISCADParser& ruleset);
 };

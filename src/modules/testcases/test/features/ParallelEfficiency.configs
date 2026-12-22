@@ -1,0 +1,18 @@
+# Test configurations of analysis "Parallel Efficiency"
+# generated from ParallelEfficiency.features by "isAnalysisFeatureManifest configs --write". Do not edit.
+# factors: 5, required tuples: 40, configurations: 12
+analysis "Parallel Efficiency"
+openfoam yes
+modules testcases
+config cfg01 positive "" benchmark/npSpacing=geometric benchmark/solver=simpleFoam fluid/turbulenceModel=laminar run/np=2 run/potentialinit=false
+config cfg02 positive "" benchmark/npSpacing=geometric benchmark/solver=interFoam fluid/turbulenceModel=kOmegaSST run/np=1 run/potentialinit=true
+config cfg03 positive "" benchmark/npSpacing=linear benchmark/solver=simpleFoam fluid/turbulenceModel=kOmegaSST run/np=1 run/potentialinit=false
+config cfg04 positive "" benchmark/npSpacing=linear benchmark/solver=interFoam fluid/turbulenceModel=laminar run/np=2 run/potentialinit=true
+config cfg05 positive "" benchmark/npSpacing=geometric benchmark/solver=simpleFoam fluid/turbulenceModel=kOmegaSST run/np=2 run/potentialinit=true
+config cfg06 positive "" benchmark/npSpacing=linear benchmark/solver=interFoam fluid/turbulenceModel=laminar run/np=1 run/potentialinit=false
+config smk01 smoke default
+config smk02 smoke "all on" run/potentialinit=true
+config evl01 eval "" eval/reportdicts=false eval/skipmeshquality=false
+config evl02 eval "" eval/reportdicts=false eval/skipmeshquality=true
+config evl03 eval "" eval/reportdicts=true eval/skipmeshquality=false
+config evl04 eval "" eval/reportdicts=true eval/skipmeshquality=true

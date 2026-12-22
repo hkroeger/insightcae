@@ -34,6 +34,17 @@ void potentialFreeSurfaceFoamNumerics::addIntoDictionaries(OFdicts& dictionaries
   else
    setApplicationName(dictionaries, "potentialFreeSurfaceFoam");
 
+  // the DyM solver corrects the flux (pcorr) before the time loop, i.e.
+  // before the faceQualityMarker function object has created the
+  // UBlendingFactor field, which the default schemes need
+  OFDictData::dict& fvSchemes=dictionaries.lookupDict("system/fvSchemes");
+  OFDictData::dict& laplacian=fvSchemes.subDict("laplacianSchemes");
+  laplacian["laplacian(rAUf,pcorr)"]="Gauss linear limited 0.66";
+  laplacian["laplacian((1|A(U)),pcorr)"]="Gauss linear limited 0.66";
+  laplacian["laplacian(pcorr)"]="Gauss linear limited 0.66";
+  OFDictData::dict& snGrad=fvSchemes.subDict("snGradSchemes");
+  snGrad["snGrad(pcorr)"]="limited 0.66";
+
 }
 
 

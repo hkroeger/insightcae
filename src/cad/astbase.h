@@ -54,6 +54,14 @@ protected:
   void setValid();
 
   mutable size_t hash_;
+
+  /**
+   * wall time in seconds, which the last call of build() took,
+   * excluding the time spent in building (or waiting for) inputs
+   * from within build(). Zero, if the result was restored from cache.
+   */
+  double buildTime_;
+
   virtual size_t calcHash() const =0;
   virtual void build() =0;
 
@@ -93,6 +101,8 @@ public:
    * returns the hash, if it already computed. Triggers computation otherwise
    */
   size_t hash() const;
+
+  inline double buildTime() const { return buildTime_; }
 
   ASTBase& operator=(const ASTBase& o);
 

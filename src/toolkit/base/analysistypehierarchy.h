@@ -23,6 +23,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <typeinfo>
 
 namespace insight {
 
@@ -32,10 +33,14 @@ namespace insight {
  * Provides a runtime check, whether an analysis type (identified by its type name)
  * is derived from some other analysis type, without creating an instance.
  *
- * Each registered type provides a function, which throws a null pointer of its type,
+ * The check answers the question, whether a pointer to the analysis type could be
+ * caught by a handler for a pointer to the base type (C++ exception handling matches
+ * pointers to derived classes against handlers for pointers to public, unambiguous bases).
+ *
+ * With libstdc++, the runtime's matching function (std::type_info::__do_catch) is called
+ * directly, so that no exception is thrown (no stops in debuggers with break-on-throw).
+ * Otherwise, each registered type provides a function, which throws a null pointer of its type,
  * and a function, which checks, whether a thrown pointer can be caught as a pointer of its type.
- * The C++ exception handling will match pointers to derived classes against handlers
- * for pointers to (public, unambiguous) base classes.
  */
 class AnalysisTypeHierarchy
 {
@@ -46,6 +51,7 @@ public:
 private:
     std::map<std::string, Thrower> throwers_;
     std::map<std::string, Catcher> catchers_;
+    std::map<std::string, const std::type_info*> pointerTypes_; // typeid(T*)
 
     AnalysisTypeHierarchy();
 
@@ -54,6 +60,7 @@ public:
 
     void registerType(
         const std::string& typeName,
+        const std::type_info& pointerType,
         Thrower thrower,
         Catcher catcher );
 
@@ -62,6 +69,7 @@ public:
     {
         registerType(
             typeName,
+            typeid(T*),
             []() { throw static_cast<T*>(nullptr); },
             [](const Thrower& t) -> bool
             {

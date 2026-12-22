@@ -1,0 +1,29 @@
+{
+  "id": "holdout_open_box",
+  "category": "create",
+  "description": "box open at the top",
+  "prompt": "Create a box named `container` with outer dimensions 60 mm (X) x 40 mm (Y) x 30 mm (Z), a corner at the origin, and a wall thickness of 3 mm (walls and bottom). The box is open at the top.",
+  "script": "",
+  "solution": "container: Box(O, 60*EX, 40*EY, 30*EZ) - Box(3*EX+3*EY+3*EZ, 54*EX, 34*EY, 30*EZ);\n",
+  "checks": [
+    {
+      "type": "builds"
+    },
+    {
+      "type": "feature",
+      "feature": "container",
+      "volume": 22428,
+      "bbox_size": [
+        60,
+        40,
+        30
+      ],
+      "bbox_min": [
+        0,
+        0,
+        0
+      ],
+      "n_solids": 1
+    }
+  ]
+}

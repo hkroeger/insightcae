@@ -49,6 +49,7 @@ SourceFiles
 #include "directforce.h"
 #include "patchmomentumforce.h"
 #include "relativemovingbody.h"
+#include "followingmrfzone.h"
 
 #include "extendedForcesFunctionObject.H"
 #include "forcesourcecombination.h"
@@ -208,6 +209,12 @@ public:
 
         PtrList<relativeMovingBody> relativeMovingBodies_;
 
+        //- MRF zones whose origin and axis follow a body
+        PtrList<followingMRFZone> followingMRFZones_;
+
+        //- whether the location check of the following MRF zones was done
+        bool followingMRFZonesChecked_;
+
     // Private Member Functions
 
         //- Disallow default bitwise copy construct
@@ -220,6 +227,12 @@ public:
         void operator=(const extendedRigidBodyMeshMotion&);
 
         void updateBodyMeshCoordinateSystems();
+
+        void updateFollowingMRFZones();
+
+        //- warn, if the cell zone of a following MRF zone
+        //  is not entirely in the rigid region of its body
+        void checkFollowingMRFZone(const followingMRFZone& fmz) const;
 
 public:
 

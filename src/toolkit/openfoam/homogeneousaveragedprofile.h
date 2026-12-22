@@ -38,7 +38,7 @@ public:
 PARAMETERSET>>> HomogeneousAveragedProfile Parameters
 inherits AnalysisWithParameters::Parameters
 
-OFEname = string "OF23x" "Name of OpenFOAM installation"
+OFEname = string "" "Name of OpenFOAM installation"
 casepath = path "." "Path to OpenFOAM case"
 profile_name= string "radial" "name of the profile (controls name of generated sample sets, please avoid interference with other profile names)"
 

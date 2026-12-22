@@ -72,7 +72,8 @@ OFDictData::dict OpenFOAMCase::diagonalSolverSetup() const
 
 
 
-OFDictData::dict OpenFOAMCase::stdAsymmSolverSetup(double tol, double reltol, int minIter, const std::string& preCon) const
+OFDictData::dict OpenFOAMCase::stdAsymmSolverSetup(
+    double tol, double reltol, int minIter, const std::string& preCon ) const
 {
   OFDictData::dict d;
   if (OFversion()<170)
@@ -89,10 +90,18 @@ OFDictData::dict OpenFOAMCase::stdAsymmSolverSetup(double tol, double reltol, in
 
 
 
-OFDictData::dict OpenFOAMCase::stdSymmSolverSetup(double tol, double reltol, int maxIter) const
+OFDictData::dict OpenFOAMCase::stdSymmSolverSetup(
+    double tol, double reltol, int maxIter ) const
 {
   OFDictData::dict d;
-  d["solver"]="PCG";
+  if (OFversion()>=400)
+  {
+      d["solver"]="PBiCGStab";
+  }
+  else
+  {
+      d["solver"]="PCG";
+  };
   d["preconditioner"]="DIC";
   d["tolerance"]=tol;
   d["relTol"]=reltol;
@@ -291,6 +300,14 @@ std::shared_ptr<OFdicts> OpenFOAMCase::createDictionaries() const
 	 }
        }  
 
+  for (const auto& i: elements_)
+  {
+    if (const auto *e = dynamic_cast<const OpenFOAMCaseElement*>(&i))
+    {
+      e->finalizeDictionaries(*dictionaries);
+    }
+  }
+
   // Include all dicts belonging to regions. Modify their path accordingly.
   for (const auto& region: regions_)
   {
@@ -414,6 +431,34 @@ void OpenFOAMCase::createOnDisk
   {
     af.first->copyTo( basepath / af.second );
   }
+}
+
+
+
+
+bool OpenFOAMCase::controlDictLoadsLibrary(
+    const boost::filesystem::path& location,
+    const std::string& libName )
+{
+  auto cdfn = location/"system"/"controlDict";
+  if (!boost::filesystem::exists(cdfn)) return false;
+
+  OFDictData::dict controlDict;
+  readOpenFOAMDict(cdfn, controlDict);
+
+  auto libs = controlDict.find("libs");
+  if (libs==controlDict.end()) return false;
+
+  if (auto *l = boost::get<OFDictData::list>(&libs->second))
+  {
+    for (const auto& e: *l)
+    {
+      auto n = OFDictData::toString(e);
+      boost::trim_if(n, boost::is_any_of("\" \t"));
+      if (n==libName) return true;
+    }
+  }
+  return false;
 }
 
 
@@ -685,7 +730,8 @@ OpenFOAMCase::OpenFOAMCase(const std::string& OFELabel)
 : Case(),
   env_(OFELabel),
   fieldListCompleted_(false),
-  requiredMapMethod_(directMapMethod)
+  requiredMapMethod_(directMapMethod),
+  parentRegion_(nullptr)
 {
 }
 
@@ -693,17 +739,50 @@ OpenFOAMCase::OpenFOAMCase ( const OFEnvironment& env )
 : Case(),
   env_(OFEnvironment(env)),
   fieldListCompleted_(false),
-  requiredMapMethod_(directMapMethod)
+  requiredMapMethod_(directMapMethod),
+  parentRegion_(nullptr)
 {
 }
 
 
-OpenFOAMCase::OpenFOAMCase(const OpenFOAMCase& other)
-: Case(other),
-  env_(other.env_),
-  fieldListCompleted_(false),
-  requiredMapMethod_(other.requiredMapMethod_)
+OpenFOAMCase::OpenFOAMCase(OpenFOAMCase&& other)
+: Case(std::move(other)),
+  env_(std::move(other.env_)),
+  fields_(std::move(other.fields_)),
+  fieldListCompleted_(other.fieldListCompleted_),
+  requiredMapMethod_(other.requiredMapMethod_),
+  parentRegion_(other.parentRegion_),
+  regions_(std::move(other.regions_))
 {
+    other.fields_.clear();
+    other.fieldListCompleted_=false;
+    other.parentRegion_=nullptr;
+    other.regions_.clear();
+    for (auto& r: regions_)
+        r.second->setParentRegion(this);
+}
+
+
+OpenFOAMCase& OpenFOAMCase::operator=(OpenFOAMCase&& other)
+{
+    if (this!=&other)
+    {
+        Case::operator=(std::move(other));
+        env_=std::move(other.env_);
+        fields_=std::move(other.fields_);
+        fieldListCompleted_=other.fieldListCompleted_;
+        requiredMapMethod_=other.requiredMapMethod_;
+        parentRegion_=other.parentRegion_;
+        regions_=std::move(other.regions_);
+
+        other.fields_.clear();
+        other.fieldListCompleted_=false;
+        other.parentRegion_=nullptr;
+        other.regions_.clear();
+        for (auto& r: regions_)
+            r.second->setParentRegion(this);
+    }
+    return *this;
 }
 
 
@@ -868,6 +947,10 @@ void OpenFOAMCase::runSolver
   const std::vector<std::string>& addopts
 ) const
 {
+  // some OF versions increase the time precision at runtime and fall back to the
+  // controlDict value when it is re-read => restart may look into wrong time directory
+  ensureTimePrecisionCoversTimeDirectories(location, np>1);
+
   string execmd=cmd;
   std::vector<std::string> argv;
   if (np>1)

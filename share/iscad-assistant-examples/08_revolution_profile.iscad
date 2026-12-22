@@ -1,0 +1,15 @@
+# Example: rotationally symmetric part from a closed 2D profile (revolution), e.g. a pulley with a groove
+# Keywords: revolution, revolve, lathe, turned part, profile, rotational symmetric, pulley, groove, Drehteil, Rotation
+R = 50;    # outer radius
+r = 10;    # bore radius
+B = 30;    # width (along z)
+g = 8;     # groove depth
+
+# profile in the x-z half plane (x = radius, z = axial position), corners counter-clockwise
+prof = Polygon(
+  [r, 0, 0], [R, 0, 0], [R, 0, B/2-g/2], [R-g, 0, B/2], [R, 0, B/2+g/2], [R, 0, B], [r, 0, B]
+);
+xsec = BoundedFlatFace(prof);   # Polygon only gives the closed wire, the face is needed for solids
+
+# Revolution(face, point on axis, axis direction, angle)
+pulley: Revolution(xsec, O, EZ, 2*M_PI);

@@ -21,6 +21,7 @@
 
 #include "ofpatchcadfeature.h"
 #include "cadfeatures/stl.h"
+#include "cadfeatures/openfoampatches.h"
 
 namespace insight {
 namespace cad {
@@ -39,8 +40,19 @@ FeaturePtr readOpenFOAMPatchAsFeature(
     const std::string& regionName,
     const std::string& time )
 {
-  return toFeature(
-      readPatchSurface(caseDir, patchNamePattern, regionName, time) );
+  return readOpenFOAMPatchesAsFeature(
+      caseDir, {patchNamePattern}, regionName, time );
+}
+
+
+FeaturePtr readOpenFOAMPatchesAsFeature(
+    const boost::filesystem::path& caseDir,
+    const std::vector<std::string>& patchNamePatterns,
+    const std::string& regionName,
+    const std::string& time )
+{
+  return OpenFOAMPatches::create(
+      caseDir, patchNamePatterns, regionName, time );
 }
 
 

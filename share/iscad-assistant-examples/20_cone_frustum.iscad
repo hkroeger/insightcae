@@ -1,0 +1,11 @@
+# Example: truncated cone (frustum) with an axial bore
+# Keywords: cone, frustum, truncated cone, taper, conical, funnel, Kegel, Kegelstumpf
+D0 = 80;   # diameter at the bottom
+D1 = 40;   # diameter at the top
+H = 60;
+d = 12;
+
+# Cone(p0, p1, diameter at p0, diameter at p1)
+frustum = Cone(O, H*EZ, D0, D1);
+
+part: frustum - Cylinder(-EZ, ax (H+2)*EZ, d);

@@ -26,6 +26,11 @@
 
 #include "iscadheadlesshost.h"
 #include "iscadmodelinspection.h"
+#include "assistant/httpstream.h"
+
+#include <QEventLoop>
+#include <QTimer>
+#include <QJsonObject>
 
 
 using namespace insight::assistant;
@@ -45,6 +50,28 @@ QString defaultTaskDirectory()
             return QString::fromStdString(d.string());
     }
     return QString();
+}
+
+
+/**
+ * asks a llama.cpp server for its context size (0: unknown, e.g. Ollama)
+ */
+int fetchServerContextLength(const QUrl& baseUrl)
+{
+    QNetworkRequest req(OpenAICompatBackend::propsUrl(baseUrl));
+    auto* s=HttpStream::start("GET", req, QByteArray());
+    QByteArray body;
+    int status=0;
+    QEventLoop loop;
+    QObject::connect(s, &HttpStream::responseStarted, [&status](int st, const QByteArray&) { status=st; });
+    QObject::connect(s, &HttpStream::dataReceived, [&body](const QByteArray& d) { body+=d; });
+    QObject::connect(s, &HttpStream::finished, &loop, &QEventLoop::quit);
+    QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+    loop.exec();
+    if (!s->isFinished())
+        s->abort();
+    s->deleteLater();
+    return status==200 ? OpenAICompatBackend::parseServerContextLength(body) : 0;
 }
 
 }
@@ -76,6 +103,8 @@ int main(int argc, char* argv[])
         oMaxTokens("max-tokens", "openai: maximum output tokens per response (0: server default)", "n", "0"),
         oContextLength("context-length", "openai: context window of the model on the server in tokens "
                                          "(warn when it is nearly full; 0: unknown)", "n", "0"),
+        oExtraRequest("extra-request", "openai: additional request parameters as JSON object, "
+                                       "e.g. '{\"reasoning_effort\":\"high\"}'", "json"),
         oPriceIn("price-input", "openai: USD per million input tokens", "usd", "0"),
         oPriceOut("price-output", "openai: USD per million output tokens", "usd", "0"),
         oPriceCached("price-cached", "openai: USD per million cached input tokens", "usd", "0"),
@@ -90,11 +119,15 @@ int main(int argc, char* argv[])
         oTimeout("timeout", "maximum time per task in seconds", "s", "900"),
         oBuildTimeout("build-timeout", "maximum time for one model build or inspection in seconds "
                                        "(degenerate geometry can hang OpenCASCADE)", "s", "120"),
+        oExamples("examples", "number of similar examples from the example library, which are added "
+                              "to the first request (0: none)", "n", "2"),
+        oCheckExamples("check-examples", "build all examples of the example library and exit"),
+        oShowExamples("show-examples", "print the examples selected for each task and exit"),
         oOut("out", "output file prefix (writes <prefix>.json and <prefix>.md)", "prefix");
 
-    p.addOptions({oNoReminders, oTasks, oList, oPrintPrompt, oValidate, oFilter, oExclude, oProvider, oModel, oBaseUrl, oApiKey, oEffort, oMaxTokens, oContextLength,
+    p.addOptions({oNoReminders, oTasks, oList, oPrintPrompt, oValidate, oFilter, oExclude, oProvider, oModel, oBaseUrl, oApiKey, oEffort, oMaxTokens, oContextLength, oExtraRequest,
                   oPriceIn, oPriceOut, oPriceCached, oReference, oTools, oRepeat, oMaxSteps,
-                  oTimeout, oBuildTimeout, oOut});
+                  oTimeout, oBuildTimeout, oExamples, oCheckExamples, oShowExamples, oOut});
     p.process(app);
 
     const int buildTimeout=p.value(oBuildTimeout).toInt();
@@ -111,6 +144,44 @@ int main(int argc, char* argv[])
         std::cout<<ISCADAssistantAgent::defaultSystemPrompt(
                        ISCADModelInspection::languageReference(level) ).toStdString()<<std::endl;
         return 0;
+    }
+
+    if (p.isSet(oCheckExamples))
+    {
+        auto ex=ISCADModelInspection::exampleIndex();
+        int nFailed=0;
+        for (const auto& e: ex->examples())
+        {
+            ISCADHeadlessHost host(e.script, e.name, buildTimeout);
+            bool ok=false;
+            QString msg;
+            host.rebuild(-1, [&ok, &msg](bool success, const QString& m, int) { ok=success; msg=m; });
+            std::cout<<(ok ? "ok    " : "FAILED")<<" "<<e.name.toStdString()<<std::endl;
+            if (!ok)
+            {
+                std::cout<<"       "<<msg.toStdString()<<std::endl;
+                ++nFailed;
+                continue;
+            }
+            for (const auto& f: host.symbols().features)
+            {
+                if (!f.isComponent)
+                    continue;
+                auto fp=host.featureProperties(f.name);
+                std::cout<<"       "<<f.name.toStdString()<<": "<<fp.nSolids<<" solid(s), "
+                         <<fp.nFaces<<" faces, "<<fp.nEdges<<" edges";
+                if (fp.volume)
+                    std::cout<<", volume "<<*fp.volume;
+                if (fp.bbMin && fp.bbMax)
+                    std::cout<<", bbox ["<<fp.bbMin->x<<" "<<fp.bbMin->y<<" "<<fp.bbMin->z<<"] - ["
+                             <<fp.bbMax->x<<" "<<fp.bbMax->y<<" "<<fp.bbMax->z<<"]";
+                std::cout<<std::endl;
+            }
+        }
+        std::cout<<nFailed<<" of "<<ex->examples().size()<<" examples failed."<<std::endl;
+        if (ISCADHeadlessHost::nAbandonedWorkers())
+            std::_Exit(nFailed>0 ? 1 : 0);
+        return nFailed>0 ? 1 : 0;
     }
 
     // ===== tasks
@@ -158,6 +229,20 @@ int main(int argc, char* argv[])
         return 2;
     }
 
+    if (p.isSet(oShowExamples))
+    {
+        auto ex=ISCADModelInspection::exampleIndex();
+        for (const auto& t: tasks)
+        {
+            std::cout<<t.id.toStdString()<<":";
+            for (const auto& m: ex->find(t.prompt, p.value(oExamples).toInt(), 5.0))
+                std::cout<<" "<<ex->examples()[m.index].name.toStdString()
+                         <<" ("<<QString::number(m.score, 'f', 1).toStdString()<<")";
+            std::cout<<std::endl;
+        }
+        return 0;
+    }
+
     if (p.isSet(oValidate))
     {
         EvalRunner::Config vc;
@@ -183,6 +268,8 @@ int main(int argc, char* argv[])
     QString provider=p.value(oProvider).toLower();
     EvalRunner::BackendFactory backendFactory;
     QString modelName;
+    int contextLength=0;
+    QJsonObject extraRequest;
     if (provider=="anthropic")
     {
         AnthropicConfig c;
@@ -209,6 +296,25 @@ int main(int argc, char* argv[])
         c.priceInput=p.value(oPriceIn).toDouble();
         c.priceOutput=p.value(oPriceOut).toDouble();
         c.priceCachedInput=p.value(oPriceCached).toDouble();
+        if (p.isSet(oExtraRequest))
+        {
+            QJsonParseError pe;
+            auto d=QJsonDocument::fromJson(p.value(oExtraRequest).toUtf8(), &pe);
+            if (!d.isObject())
+            {
+                std::cerr<<"--extra-request is no JSON object: "<<pe.errorString().toStdString()<<std::endl;
+                return 2;
+            }
+            c.extraRequest=d.object();
+        }
+        if (c.contextLength<=0)
+        {
+            c.contextLength=fetchServerContextLength(c.baseUrl);
+            if (c.contextLength>0)
+                std::cout<<"Context length reported by the server: "<<c.contextLength<<std::endl;
+        }
+        contextLength=c.contextLength;
+        extraRequest=c.extraRequest;
         if (c.model.isEmpty())
         {
             std::cerr<<"--model is required for provider openai."<<std::endl;
@@ -239,6 +345,9 @@ int main(int argc, char* argv[])
     cfg.reminders=!p.isSet(oNoReminders);
     cfg.timeoutSeconds=p.value(oTimeout).toInt();
     cfg.repeats=std::max(1, p.value(oRepeat).toInt());
+    cfg.examples=std::max(0, p.value(oExamples).toInt());
+    if (cfg.examples>0)
+        cfg.exampleIndex=ISCADModelInspection::exampleIndex();
 
     EvalRunner runner(
         [buildTimeout](const EvalTask& t) { return new ISCADHeadlessHost(t.script, t.fileName, buildTimeout); },
@@ -263,12 +372,18 @@ int main(int argc, char* argv[])
         {"tools", p.value(oTools)},
         {"reminders", cfg.reminders},
         {"tasks", taskDir},
-        {"repeats", cfg.repeats}
+        {"repeats", cfg.repeats},
+        {"examples", cfg.examples}
     };
     if (provider=="anthropic")
         meta["effort"]=p.value(oEffort);
-    else if (p.value(oContextLength).toInt()>0)
-        meta["context_length"]=p.value(oContextLength).toInt();
+    else
+    {
+        if (contextLength>0)
+            meta["context_length"]=contextLength;
+        if (!extraRequest.isEmpty())
+            meta["extra_request"]=QString::fromUtf8(QJsonDocument(extraRequest).toJson(QJsonDocument::Compact));
+    }
 
     QString prefix = p.isSet(oOut) ? p.value(oOut) :
         QString("iscad-assistant-eval-%1-%2")

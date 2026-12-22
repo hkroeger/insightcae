@@ -69,6 +69,12 @@ private:
 
     void addLibrary(const boost::filesystem::path& lib, LibraryLoadInfo info);
 
+    /**
+     * assign the registered analysis types to the loaded libraries
+     * by the shared object, which contains their registration
+     */
+    void updateLibraryAnalyses();
+
 protected:
     std::vector<void*> handles_;
     AnalysisLibraryLoader(LoadableItem it = AnalysisLibrary);

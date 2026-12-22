@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Reference case of "Numerical Wind Tunnel" (Layer 4): sphere, D = 1 m,
+  v = 1 m/s, nu = 1.5e-5 m^2/s (Re_D = 6.7e4), placed in the middle of
+  the domain. Only deviations from the defaults are given.
+-->
+<root>
+	<subset name="geometry">
+		<labeledarray name="objects" labelPattern="object%d">
+			<cadgeometry name="object0" fileName="sphere_fine.stl" source="file"/>
+		</labeledarray>
+	</subset>
+	<double name="geometryscale" value="1"/>
+	<subset name="mesh">
+		<int name="nx" value="8"/>
+		<int name="boxlevel" value="1"/>
+		<int name="rearlevel" value="2"/>
+		<int name="lmsurf" value="3"/>
+		<int name="lxsurf" value="4"/>
+		<int name="nlayer" value="0"/>
+	</subset>
+	<analysis name="Numerical Wind Tunnel"/>
+</root>

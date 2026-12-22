@@ -33,6 +33,15 @@ createGetter
 public:
     declareType ( "MRFZone" );
     MRFZone ( OpenFOAMCase& c, ParameterSetInput ip = Parameters() );
+
+    /**
+     * @brief movingRotatingPatches
+     * @return the wall patches (WallBC), which rotate with this zone
+     * on a moving mesh (WallBC parameter rotatingWithMRFZone).
+     * They are added to the nonRotatingPatches, the wall BC sets their velocity.
+     */
+    std::vector<std::string> movingRotatingPatches() const;
+
     void addIntoDictionaries ( OFdicts& dictionaries ) const override;
 
     static std::string category() { return "Rotation"; }

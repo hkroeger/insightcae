@@ -17,6 +17,7 @@
 #include "assistant/iscadassistantagent.h"
 #include "assistant/evaluation.h"
 #include "assistant/referencedocs.h"
+#include "assistant/exampleindex.h"
 #include "assistant/httpstream.h"
 
 using namespace insight::assistant;
@@ -117,6 +118,27 @@ public:
         };
     }
     QStringList librarySearchPaths() const override { return {}; }
+
+    /**
+     * if set: scripts containing "SYNTAXERR" do not parse
+     */
+    bool syntaxSupported=false;
+    mutable int syntaxChecks=0;
+    std::optional<SyntaxCheck> checkSyntax(const QString& script) const override
+    {
+        if (!syntaxSupported)
+            return std::nullopt;
+        ++syntaxChecks;
+        SyntaxCheck c;
+        int e=script.indexOf("SYNTAXERR");
+        c.ok = e<0;
+        if (!c.ok)
+        {
+            c.message="expected ';'";
+            c.errorPos=e;
+        }
+        return c;
+    }
 
     SymbolTable symbols() override
     {
@@ -1243,14 +1265,38 @@ private Q_SLOTS:
                 << toolTurn({{"edit_script", QJsonObject{{"old_string","Boxx"},{"new_string","Box"}}},
                              {"rebuild", QJsonObject()},
                              {"inspect_feature", QJsonObject{{"name","b"}}}})
-                << textTurn("Fixed.");
+                << textTurn("Fixed.")
+                // an inspection without expected values does not count as a check
+                << toolTurn({{"inspect_feature", QJsonObject{{"name","b"},{"expected_n_solids",1}}}})
+                << textTurn("Fixed and checked.");
             QSignalSpy finished(&agent, &ISCADAssistantAgent::requestFinished);
             QSignalSpy reminders(&agent, &ISCADAssistantAgent::reminderSent);
             agent.sendUserMessage("fix it");
             QVERIFY(finished.wait(2000));
-            QCOMPARE(reminders.size(), 1);
+            QCOMPARE(reminders.size(), 2);
             QCOMPARE(reminders[0][0].toString(), QString("rebuild"));
+            QCOMPARE(reminders[1][0].toString(), QString("verify"));
             QCOMPARE(host.script, QString("b: Box(O, EX, EY, EZ);\n"));
+            QVERIFY(be->responses.isEmpty());
+        }
+
+        // checked with expected values: no verify reminder
+        {
+            FakeHost host;
+            host.script="b: Box(O, EX, EY, EZ);\n";
+            ISCADAssistantAgent agent(&host);
+            auto* be=new FakeBackend;
+            agent.setBackend(be);
+            be->responses
+                << toolTurn({{"edit_script", QJsonObject{{"old_string","O, EX"},{"new_string","O, 2*EX"}}},
+                             {"rebuild", QJsonObject()},
+                             {"inspect_feature", QJsonObject{{"name","b"},{"expected_volume",10.0}}}})
+                << textTurn("Done.");
+            QSignalSpy finished(&agent, &ISCADAssistantAgent::requestFinished);
+            QSignalSpy reminders(&agent, &ISCADAssistantAgent::reminderSent);
+            agent.sendUserMessage("make b longer");
+            QVERIFY(finished.wait(2000));
+            QCOMPARE(reminders.size(), 0);
         }
 
         // questions without changes need no reminders; reminders can be disabled
@@ -1428,6 +1474,60 @@ private Q_SLOTS:
         QCOMPARE(failed.size(), 0);
         QCOMPARE(server.requests.size(), 2);
         QCOMPARE(done[0][0].value<TurnResult>().message.text, QString("complete"));
+    }
+
+
+    void parseErrorAfterContentRestarted()
+    {
+        // llama.cpp server could not parse the model output after streaming a part:
+        // the response is requested again, the partial output is void
+        FakeHttpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.responses
+            << sseResponse(sseData({
+                   "{\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"We need\"},\"finish_reason\":null}]}",
+                   "{\"error\":{\"code\":500,\"message\":\"Failed to parse input at pos 18: <|channel|>x\",\"type\":\"server_error\"}}" }))
+            << sseResponse(sseData({
+                   "{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"complete\"},\"finish_reason\":\"stop\"}]}",
+                   "[DONE]" }));
+        OpenAICompatConfig cfg;
+        cfg.baseUrl=QUrl(QString("http://127.0.0.1:%1/v1").arg(server.serverPort()));
+        cfg.model="m";
+        OpenAICompatBackend be(cfg);
+        QSignalSpy done(&be, &LLMBackend::turnFinished);
+        QSignalSpy failed(&be, &LLMBackend::turnFailed);
+        QSignalSpy restarted(&be, &LLMBackend::turnRestarted);
+        ChatMessage u; u.role=ChatMessage::User; u.text="hi";
+        be.sendTurn("SYS", {u}, {});
+        QVERIFY(done.wait(15000));
+        QCOMPARE(failed.size(), 0);
+        QCOMPARE(restarted.size(), 1);
+        QVERIFY(restarted[0][0].toString().contains("Failed to parse input"));
+        QCOMPARE(server.requests.size(), 2);
+        QCOMPARE(done[0][0].value<TurnResult>().message.text, QString("complete"));
+
+        // parse error before any content: repeated as well, nothing to void
+        server.responses
+            << sseResponse(sseData({
+                   "{\"error\":{\"code\":500,\"message\":\"Failed to parse input at pos 18: <|channel|>x\",\"type\":\"server_error\"}}" }))
+            << sseResponse(sseData({
+                   "{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"again\"},\"finish_reason\":\"stop\"}]}",
+                   "[DONE]" }));
+        be.sendTurn("SYS", {u}, {});
+        QVERIFY(done.wait(15000));
+        QCOMPARE(failed.size(), 0);
+        QCOMPARE(restarted.size(), 1);
+        QCOMPARE(server.requests.size(), 4);
+        QCOMPARE(done[1][0].value<TurnResult>().message.text, QString("again"));
+
+        // other errors after content still fail the turn
+        server.responses
+            << sseResponse(sseData({
+                   "{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"x\"},\"finish_reason\":null}]}",
+                   "{\"error\":{\"message\":\"out of memory\",\"type\":\"server_error\"}}" }));
+        be.sendTurn("SYS", {u}, {});
+        QVERIFY(failed.wait(15000));
+        QCOMPARE(restarted.size(), 1);
     }
 
 
@@ -2037,6 +2137,218 @@ private Q_SLOTS:
         auto r=runner.runTask(t);
         QCOMPARE(r.finishReason, QString("timeout"));
         QVERIFY(!r.passed || r.checks.size()==1);
+    }
+
+
+    void agentSyntaxCheckedEdits()
+    {
+        FakeHost host;
+        host.syntaxSupported=true;
+        host.script="L=1;\nb: Box(O, L*EX, EY, EZ);\n";
+        ISCADAssistantAgent agent(&host);
+        QList<ToolResult> res;
+        auto collect=[&](const ToolResult& r) { res<<r; };
+        host.beginAssistantTurn();
+
+        // an edit, which breaks a parsing script, is rejected
+        ToolCall tc; tc.id="1"; tc.name="edit_script";
+        tc.input={{"old_string","L*EX"},{"new_string","L*EX SYNTAXERR"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(res.last().isError);
+        QVERIFY(res.last().content.contains("Edit rejected, the script was not changed"));
+        QVERIFY(res.last().content.contains("line 2, column 16: expected ';'"));
+        QVERIFY(res.last().content.contains("     2\tb: Box(O, L*EX SYNTAXERR, EY, EZ);"));
+        QCOMPARE(host.script, QString("L=1;\nb: Box(O, L*EX, EY, EZ);\n"));
+        QCOMPARE(host.editCount, 0);
+
+        // the same for write_script
+        tc.name="write_script";
+        tc.input={{"content","SYNTAXERR"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(res.last().isError);
+        QVERIFY(res.last().content.contains("Edit rejected"));
+        QCOMPARE(host.editCount, 0);
+
+        // a valid edit is applied
+        tc.name="edit_script";
+        tc.input={{"old_string","L=1;"},{"new_string","L=2;"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(!res.last().isError);
+        QVERIFY(res.last().content.contains("(syntax OK)"));
+        QCOMPARE(host.script, QString("L=2;\nb: Box(O, L*EX, EY, EZ);\n"));
+
+        // a script, which did not parse before, is changed anyway
+        host.script="L=2 SYNTAXERR\nM=1;\n";
+        tc.input={{"old_string","M=1;"},{"new_string","M=3;"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(!res.last().isError);
+        QVERIFY(res.last().content.contains("still does not parse: line 1, column 5: expected ';'"));
+        QCOMPARE(host.script, QString("L=2 SYNTAXERR\nM=3;\n"));
+        tc.input={{"old_string","L=2 SYNTAXERR"},{"new_string","L=2;"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(!res.last().isError);
+        QVERIFY(res.last().content.contains("parses again"));
+
+        // without support by the host, edits are applied unchecked
+        host.syntaxSupported=false;
+        tc.input={{"old_string","M=3;"},{"new_string","M=3 SYNTAXERR"}};
+        agent.executeTool(tc, collect);
+        QVERIFY(!res.last().isError);
+        QVERIFY(!res.last().content.contains("syntax"));
+        QVERIFY(host.script.contains("SYNTAXERR"));
+    }
+
+
+    void agentDiffersReminder()
+    {
+        FakeHost host;
+        host.script="b: Box(O, EX, EY, EZ);\n";
+        ISCADAssistantAgent agent(&host);
+        auto* be=new FakeBackend;
+        agent.setBackend(be);
+
+        // the inspection finds a different volume (10 instead of 20), the model ends anyway
+        be->responses
+            << toolTurn({{"inspect_feature", QJsonObject{{"name","b"},{"expected_volume",20}}}})
+            << textTurn("The box is finished.")
+            << textTurn("The expected volume was wrong: the box is 1x2x5.");
+
+        QSignalSpy reminders(&agent, &ISCADAssistantAgent::reminderSent);
+        QSignalSpy finished(&agent, &ISCADAssistantAgent::requestFinished);
+        agent.sendUserMessage("check the box");
+        QVERIFY(finished.wait(2000));
+        QCOMPARE(reminders.size(), 1);
+        QCOMPARE(reminders[0][0].toString(), QString("differs"));
+        QVERIFY(be->requests.last().last().text.contains("differ from the expected ones"));
+        QCOMPARE(be->requests.size(), 3);
+
+        // matching values: no reminder
+        be->responses
+            << toolTurn({{"inspect_feature", QJsonObject{{"name","b"},{"expected_volume",10}}}})
+            << textTurn("Checked.");
+        agent.sendUserMessage("check again");
+        QVERIFY(finished.wait(2000));
+        QCOMPARE(reminders.size(), 1);
+    }
+
+
+    void namelessTextToolCalls()
+    {
+        QList<ToolDefinition> tools{
+            { "read_script", "read",
+              QJsonObject{ {"type", "object"}, {"properties", QJsonObject{
+                  {"from_line", QJsonObject{ {"type", "integer"} }},
+                  {"to_line", QJsonObject{ {"type", "integer"} }} }} } },
+            { "write_script", "write",
+              QJsonObject{ {"type", "object"}, {"properties", QJsonObject{
+                  {"content", QJsonObject{ {"type", "string"} }} }},
+                  {"required", QJsonArray{"content"}} } },
+            { "inspect_feature", "inspect",
+              QJsonObject{ {"type", "object"}, {"properties", QJsonObject{
+                  {"name", QJsonObject{ {"type", "string"} }},
+                  {"expected_volume", QJsonObject{ {"type", "number"} }} }},
+                  {"required", QJsonArray{"name"}} } }
+        };
+
+        QString t="{\"from_line\": 1, \"to_line\": 20}";
+        auto c=extractTextToolCalls(t, tools);
+        QCOMPARE(c.size(), 1);
+        QCOMPARE(c[0].name, QString("read_script"));
+        QCOMPARE(c[0].input.value("to_line").toInt(), 20);
+        QVERIFY(t.isEmpty());
+
+        // in a code fence; a "name" key that is no tool name
+        QString t2="```json\n{\"name\": \"flange\", \"expected_volume\": 1200}\n```";
+        auto c2=extractTextToolCalls(t2, tools);
+        QCOMPARE(c2.size(), 1);
+        QCOMPARE(c2[0].name, QString("inspect_feature"));
+        QCOMPARE(c2[0].input.value("name").toString(), QString("flange"));
+
+        // unknown keys, text around the JSON or an empty object: an answer, no tool call
+        for (QString a: {QString("{\"volume\": 1200}"), QString("The result: {\"from_line\": 1}"), QString("{}")})
+        {
+            QString orig=a;
+            QVERIFY(extractTextToolCalls(a, tools).isEmpty());
+            QCOMPARE(a, orig);
+        }
+    }
+
+
+    void exampleIndex()
+    {
+        ExampleIndex ex;
+        QVERIFY(!ex.addExample("no_header.iscad", "b: Box(O, EX, EY, EZ);\n"));
+        QVERIFY(ex.addExample("01_plate.iscad",
+            "# Example: rectangular plate with a centred through hole\n"
+            "# Keywords: plate, hole, bore, Bohrung\n"
+            "b: Box(O, 10*EX, 5*EY, EZ) - Cylinder(O, ax EZ, 2);\n"));
+        QVERIFY(ex.addExample("02_bolt_circle.iscad",
+            "# Example: disc with a bolt hole circle\n"
+            "# Keywords: disc, flange, bolt circle, circular pattern, holes, Lochkreis\n"
+            "d: Cylinder(O, ax EZ, 10) - CircularPattern(Cylinder(4*EX, ax EZ, 1), O, 1*EZ, 6);\n"));
+        QVERIFY(ex.addExample("03_shaft.iscad",
+            "# Example: stepped shaft\n"
+            "# Keywords: shaft, axle, Welle\n"
+            "s: Cylinder(O, ax 10*EX, 3) | Cylinder(10*EX, ax 5*EX, 2);\n"));
+        QCOMPARE(ex.examples().size(), 3);
+        QVERIFY(ex.examples()[1].commands.contains("CircularPattern"));
+
+        auto m=ex.find("Create a flange with 6 holes on a bolt circle of 120 mm", 2);
+        QVERIFY(!m.isEmpty());
+        QCOMPARE(ex.examples()[m[0].index].name, QString("02_bolt_circle.iscad"));
+        QVERIFY(m.size()<=2);
+
+        // German request
+        auto m2=ex.find("Erstelle eine Welle mit zwei Absätzen", 2);
+        QCOMPARE(m2.size(), 1);
+        QCOMPARE(ex.examples()[m2[0].index].name, QString("03_shaft.iscad"));
+
+        QVERIFY(ex.find("what is the weather", 2).isEmpty());
+        QVERIFY(ex.formatted(m).contains("--- 02_bolt_circle.iscad (disc with a bolt hole circle)"));
+
+        // added to the first request of a conversation only
+        FakeHost host;
+        ISCADAssistantAgent agent(&host);
+        auto* be=new FakeBackend;
+        agent.setBackend(be);
+        agent.setRemindersEnabled(false);
+        agent.setExampleIndex(std::make_shared<ExampleIndex>(ex), 2, 1.0); // small index: small scores
+        QSignalSpy added(&agent, &ISCADAssistantAgent::examplesAdded);
+        QSignalSpy finished(&agent, &ISCADAssistantAgent::requestFinished);
+        be->responses << textTurn("ok") << textTurn("ok");
+        agent.sendUserMessage("a shaft with two steps");
+        QVERIFY(finished.wait(2000));
+        QCOMPARE(added.size(), 1);
+        QCOMPARE(added[0][0].toStringList(), QStringList{"03_shaft.iscad"});
+        QVERIFY(be->requests[0][0].text.contains("--- 03_shaft.iscad"));
+        QVERIFY(be->requests[0][0].text.contains("[Request:]\na shaft with two steps"));
+        agent.sendUserMessage("another shaft");
+        QVERIFY(finished.wait(2000));
+        QCOMPARE(added.size(), 1);
+    }
+
+
+    void openaiExtraRequestAndProps()
+    {
+        OpenAICompatConfig cfg;
+        cfg.model="m";
+        cfg.extraRequest=QJsonObject{
+            {"temperature", 0.2},
+            {"chat_template_kwargs", QJsonObject{{"reasoning_effort", "high"}}} };
+        ChatMessage u; u.role=ChatMessage::User; u.text="x";
+        auto req=OpenAICompatBackend::buildRequest(cfg, "openai", "sys", {u}, {});
+        QCOMPARE(req.value("temperature").toDouble(), 0.2);
+        QCOMPARE(req.value("chat_template_kwargs").toObject().value("reasoning_effort").toString(), QString("high"));
+        QCOMPARE(req.value("model").toString(), QString("m"));
+
+        QCOMPARE(OpenAICompatBackend::propsUrl(QUrl("http://helios:8080/v1")).toString(),
+                 QString("http://helios:8080/props"));
+        QCOMPARE(OpenAICompatBackend::propsUrl(QUrl("http://h:8080/v1/")).toString(),
+                 QString("http://h:8080/props"));
+        QCOMPARE(OpenAICompatBackend::parseServerContextLength(
+                     "{\"default_generation_settings\":{\"n_ctx\":32768},\"total_slots\":1}"), 32768);
+        QCOMPARE(OpenAICompatBackend::parseServerContextLength("{\"error\":\"x\"}"), 0);
+        QCOMPARE(OpenAICompatBackend::parseServerContextLength("not json"), 0);
     }
 
 

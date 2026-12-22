@@ -24,11 +24,6 @@ IQDoubleRangeParameter::IQDoubleRangeParameter
 }
 
 
-QVariant IQDoubleRangeParameter::value() const
-{
-  return QString("%1 values")
-        .arg( parameter().values().size() );
-}
 
 
 

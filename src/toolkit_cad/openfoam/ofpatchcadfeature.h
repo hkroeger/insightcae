@@ -33,7 +33,8 @@ namespace cad {
  * @brief readOpenFOAMPatchAsFeature
  * reads the boundary patches matching the given regular expression
  * directly from the polyMesh files (no OpenFOAM installation required)
- * and returns them as a triangulated surface feature (cad::STL)
+ * and returns them as a triangulated surface feature (cad::OpenFOAMPatches, derived from cad::STL).
+ * The feature is cacheable.
  */
 FeaturePtr readOpenFOAMPatchAsFeature(
     const boost::filesystem::path& caseDir,
@@ -41,6 +42,21 @@ FeaturePtr readOpenFOAMPatchAsFeature(
     const std::string& regionName = std::string(),
     const std::string& time = "constant" );
 
+/**
+ * @brief readOpenFOAMPatchesAsFeature
+ * like readOpenFOAMPatchAsFeature, but reads all patches matching any of the given
+ * regular expressions. An empty list selects all patches.
+ */
+FeaturePtr readOpenFOAMPatchesAsFeature(
+    const boost::filesystem::path& caseDir,
+    const std::vector<std::string>& patchNamePatterns,
+    const std::string& regionName = std::string(),
+    const std::string& time = "constant" );
+
+/**
+ * @brief toFeature
+ * converts an in-memory surface into a plain STL feature
+ */
 FeaturePtr toFeature(const OFPatchSurface& surf);
 
 

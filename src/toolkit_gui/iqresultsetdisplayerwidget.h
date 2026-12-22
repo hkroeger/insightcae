@@ -18,6 +18,12 @@ class IQResultSetDisplayerWidget : public QWidget
     insight::IQResultSetModel *resultsModel_;
     insight::IQFilteredResultSetModel *filteredResultsModel_;
     IQResultSetFilterModel *filterModel_;
+    bool tocWidthAdjustPending_;
+
+    void adjustToCWidth();
+
+protected:
+    void showEvent(QShowEvent *event) override;
 
 public:
     explicit IQResultSetDisplayerWidget(QWidget *parent = nullptr);

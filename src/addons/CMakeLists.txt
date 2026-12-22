@@ -25,6 +25,8 @@ MACRO(INSIGHT_ADD_ADDONS_FROM addonParentDir)
 
       OPTION(INSIGHT_MODULE_${_addon_child} "Include module ${_addon_child}" ON)
       IF (INSIGHT_MODULE_${_addon_child})
+        # tells insight_register_analysis_manifests, which add-on registers
+        SET(INSIGHT_CURRENT_ADDON ${_addon_child})
         IF("${addonParentDir}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
           ADD_SUBDIRECTORY(${_addon_dir})
         ELSE()
@@ -32,6 +34,7 @@ MACRO(INSIGHT_ADD_ADDONS_FROM addonParentDir)
           MESSAGE(STATUS "Adding external addon ${_addon_child} from ${_addon_dir}")
           ADD_SUBDIRECTORY(${_addon_dir} ${CMAKE_CURRENT_BINARY_DIR}/${_addon_child})
         ENDIF()
+        UNSET(INSIGHT_CURRENT_ADDON)
       ENDIF()
 
     ENDIF()

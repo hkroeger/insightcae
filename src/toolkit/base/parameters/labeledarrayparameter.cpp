@@ -736,6 +736,11 @@ std::string LabeledArrayParameter::latexRepresentation(
 
 
 
+std::string LabeledArrayParameter::summaryText() const
+{
+  return "labeledarray["+std::to_string(size())+"]";
+}
+
 std::string LabeledArrayParameter::plainTextRepresentation(int indent) const
 {
     std::ostringstream os;
@@ -887,7 +892,7 @@ LabeledArrayParameter::readFromNode (
 
         finalizeRead();
     }
-    else
+    else if (insight::Parameter::warnAboutMissingNodes())
     {
         insight::Warning(
             boost::str(
@@ -996,7 +1001,7 @@ void LabeledArrayParameter::assignFrom(const Element& oe)
 
 
 
-void LabeledArrayParameter::copyMatching(const Element& oe)
+void LabeledArrayParameter::copyMatching(const Element& oe, IgnoredPaths* ignored)
 {
     auto &op = dynamic_cast<const LabeledArrayParameter&>(oe);
 
@@ -1022,7 +1027,7 @@ void LabeledArrayParameter::copyMatching(const Element& oe)
         auto myv=value_.find(ov.first);
         if (myv!=value_.end())
         {
-            myv->second->copyMatching( *ov.second );
+            myv->second->copyMatching( *ov.second, ignored );
         }
         else
         {

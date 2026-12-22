@@ -157,6 +157,158 @@ void testOptionalInputsAreDistinguished()
 }
 
 
+FeatureCache::Limits retainAll()
+{
+    auto l=FeatureCache::Limits::fromEnvironment();
+    l.minBuildTime=0.;
+    l.maxOrphanMemory=1024*1024*1024;
+    l.maxOrphans=1000;
+    l.maxOrphanAge=0.;
+    return l;
+}
+
+
+void testOrphansAreRetained()
+{
+    cache.clear();
+    cache.setLimits(retainAll());
+
+    auto a = unitBox();
+    a->checkForBuildDuringAccess();
+    auto ashape = a->shape();
+    a.reset();
+
+    auto s=cache.statistics();
+    insight::assertion(
+        s.nOrphans==1,
+        "expected one orphan, got %d", int(s.nOrphans) );
+
+    // the original feature is gone, but its result was retained
+    auto b = unitBox();
+    insight::assertion(
+        b->shape().IsSame(ashape),
+        "result was not retained after the feature was released" );
+
+    // b took over the entry: it is live now
+    s=cache.statistics();
+    insight::assertion(
+        s.nOrphans==0 && s.nRetained==1,
+        "expected one live retained entry, got %d retained, %d orphans",
+        int(s.nRetained), int(s.nOrphans) );
+}
+
+
+void testCheapFeaturesAreNotRetained()
+{
+    cache.clear();
+    auto l=retainAll();
+    l.minBuildTime=1e9;
+    cache.setLimits(l);
+
+    auto a = unitBox();
+    a->checkForBuildDuringAccess();
+    auto ashape = a->shape();
+
+    // while a is alive, it is reused
+    auto b = unitBox();
+    insight::assertion(
+        b->shape().IsSame(ashape),
+        "identical live feature was not restored from cache" );
+
+    a.reset();
+    b.reset();
+    insight::assertion(
+        cache.statistics().nRetained==0,
+        "cheap feature was retained" );
+
+    auto c = unitBox();
+    insight::assertion(
+        !c->shape().IsSame(ashape),
+        "cheap feature was restored after it was released" );
+}
+
+
+void testOrphanCountLimit()
+{
+    cache.clear();
+    auto l=retainAll();
+    l.maxOrphans=2;
+    cache.setLimits(l);
+
+    // live entries do not count and are never evicted
+    auto live = unitBox(10.);
+    live->checkForBuildDuringAccess();
+
+    for (int i=1; i<=5; ++i)
+    {
+        auto f = unitBox(double(i));
+        f->checkForBuildDuringAccess();
+    }
+    cache.trim();
+
+    auto s=cache.statistics();
+    insight::assertion(
+        s.nOrphans==2,
+        "expected two orphans, got %d", int(s.nOrphans) );
+    insight::assertion(
+        s.nRetained==3,
+        "expected three retained entries, got %d", int(s.nRetained) );
+
+    auto liveAgain = unitBox(10.);
+    insight::assertion(
+        liveAgain->shape().IsSame(live->shape()),
+        "live entry was evicted" );
+}
+
+
+void testOrphanMemoryLimit()
+{
+    cache.clear();
+    auto l=retainAll();
+    cache.setLimits(l);
+
+    auto a = unitBox();
+    a->checkForBuildDuringAccess();
+    a.reset();
+    cache.trim();
+
+    auto s=cache.statistics();
+    insight::assertion(
+        s.nOrphans==1 && s.orphanMemory>0,
+        "orphan memory was not estimated" );
+
+    // shrink the budget below the orphan's size
+    l.maxOrphanMemory=s.orphanMemory-1;
+    cache.setLimits(l);
+    s=cache.statistics();
+    insight::assertion(
+        s.nOrphans==0,
+        "orphan exceeding the memory budget was not evicted" );
+}
+
+
+void testDerivedResultsAreRetained()
+{
+    cache.clear();
+    cache.setLimits(retainAll());
+
+    // Transform has additional result members (copyResultsFrom override)
+    auto t = Transform::create(unitBox(), matconst(vec3(1,2,3)), matconst(vec3(0,0,0)), ScalarPtr());
+    t->checkForBuildDuringAccess();
+    auto tshape=t->shape();
+    double v=t->modelVolume();
+    t.reset();
+
+    auto t2 = Transform::create(unitBox(), matconst(vec3(1,2,3)), matconst(vec3(0,0,0)), ScalarPtr());
+    insight::assertion(
+        t2->shape().IsSame(tshape),
+        "transform was not restored from the retained entry" );
+    insight::assertion(
+        fabs(t2->modelVolume()-v)<1e-10,
+        "wrong volume of restored transform" );
+}
+
+
 int main(int argc, char* argv[])
 {
     try
@@ -166,6 +318,12 @@ int main(int argc, char* argv[])
         testInputsAreKeptOnRestore();
         testInvalidatedFeatureIsNotReused();
         testOptionalInputsAreDistinguished();
+        testOrphansAreRetained();
+        testCheapFeaturesAreNotRetained();
+        testOrphanCountLimit();
+        testOrphanMemoryLimit();
+        testDerivedResultsAreRetained();
+        cache.clear();
     }
     catch (const std::exception& e)
     {

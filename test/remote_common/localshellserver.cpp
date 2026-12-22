@@ -182,7 +182,7 @@ static void copyTree(
         if (!isSelected(rel) || isExcluded(rel, includeProcessorDirectories, exclude_pattern))
         {
             if (fs::is_directory(i->path()))
-                i.no_push();
+                i.disable_recursion_pending();
             continue;
         }
         if (fs::is_directory(i->path()))

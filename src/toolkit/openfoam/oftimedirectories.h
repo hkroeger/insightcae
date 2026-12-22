@@ -40,6 +40,47 @@ TimeDirectoryList listTimeDirectories(const boost::filesystem::path& dir, const 
 // std::string for compat with SWIG wrapper
 std::string getLatestTimeDirectory(const boost::filesystem::path& dir);
 
+/**
+ * @brief formatTimeName
+ * formats a time value like OpenFOAM's Time::timeName(t, precision) with timeFormat general
+ */
+std::string formatTimeName(double t, int precision);
+
+/**
+ * @brief timeNamePrecision
+ * the smallest precision (significant digits, "general" time format)
+ * under which OpenFOAM's Time::timeName() reproduces the given time directory name.
+ * @return 0, if the name cannot be reproduced at any precision up to 18
+ */
+int timeNamePrecision(const std::string& timeName);
+
+/**
+ * @brief requiredTimePrecision
+ * the timePrecision, under which OpenFOAM reproduces the name of the latest
+ * time directory (in processor0, if parallel): currentPrecision, if that works,
+ * else the smallest one that works.
+ * @return 0, if there is no time directory or its name cannot be reproduced
+ */
+int requiredTimePrecision(
+    const boost::filesystem::path& caseDir,
+    bool parallel,
+    int currentPrecision = 6 );
+
+/**
+ * @brief ensureTimePrecisionCoversTimeDirectories
+ * Sets timePrecision in system/controlDict such that OpenFOAM reproduces the name
+ * of the latest time directory (only for timeFormat general).
+ *
+ * ESI OpenFOAM (checked v2112 to v2606) increases the time precision at runtime when
+ * writing at non-round times > 1, but on restart, it doesn't find these directories:
+ * the search in Time::setControls only checks the 17/18-digit name (it stops as soon as
+ * two precisions give the same name). Also, a re-read of the controlDict resets the
+ * precision to the controlDict value.
+ *
+ * @return true, if the controlDict was modified
+ */
+bool ensureTimePrecisionCoversTimeDirectories(const boost::filesystem::path& caseDir, bool parallel);
+
 }
 
 #endif // INSIGHT_OFTIMEDIRECTORIES_H

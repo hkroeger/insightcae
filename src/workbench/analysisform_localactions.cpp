@@ -66,8 +66,11 @@ void AnalysisForm::startLocalRun()
 {
   if (isOpenFOAMAnalysis_)
   {
-    bool evalOnly = insight::OpenFOAMAnalysis::Parameters(
-                          parameters()).run.evaluateonly;
+    // read by path: analyses with only run/OFEname (e.g. python analyses)
+    // lack the full OpenFOAMAnalysis parameter structure
+    bool evalOnly =
+        parameters().contains("run/evaluateonly")
+        && parameters().getBool("run/evaluateonly");
 
     if ( boost::filesystem::exists(
             localCaseDirectory() / "constant" / "polyMesh" ) )

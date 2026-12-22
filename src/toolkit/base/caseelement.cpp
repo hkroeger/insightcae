@@ -35,7 +35,7 @@ defineStaticFunctionTableWithArgs(
     );
 
 CaseElement::CaseElement(Case& c, ParameterSetInput ip)
-: case_(c),
+: case_(&c),
     p_(ip.forward<Parameters>())
 {
 
@@ -66,13 +66,19 @@ CaseElement::~CaseElement()
 
 const Case& CaseElement::get_case() const
 {
-    return case_;
+    return *case_;
 }
 
 
 Case& CaseElement::caseRef()
 {
-    return case_;
+    return *case_;
+}
+
+
+void CaseElement::rebindCase(Case& c)
+{
+    case_=&c;
 }
 
 

@@ -1,0 +1,16 @@
+# Example: use script values inside a selection rule with the parameters %d0 (scalar) and %m0 (vector)
+# Keywords: selection, filter, parameter, %d0, %m0, distance, near point, CoG, faces near, Auswahl, Parameter
+L = 100;  W = 40;  H = 20;
+d = 10;
+
+part0 = Box(O, L*EX, W*EY, H*EZ) - Cylinder([L/2, W/2, -1], ax (H+2)*EZ, d);
+
+# Script symbols (like L or EZ) are NOT known inside the selection string.
+# Pass them as extra arguments: %d<i> is argument i as scalar, %m<i> as vector, %<i> as selection.
+# Here: the cylindrical face (the hole wall) whose centre is close to the given point.
+hole_wall = part0?faces('isCylinder && dist(CoG, %m0) < %d1', [L/2, W/2, H/2], 1);
+
+# the plane faces above half the height
+upper = part0?faces('isPlane && CoG.z > %d0', H/2);
+
+part: Fillet(part0?edges('isPartOfFace(%0) && isCircle', hole_wall), 1);

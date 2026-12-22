@@ -26,6 +26,8 @@
 
 #include "qimage.h"
 
+#include <QPixmap>
+
 namespace insight {
 
 class TOOLKIT_GUI_EXPORT QChart
@@ -33,14 +35,38 @@ class TOOLKIT_GUI_EXPORT QChart
 {
     Q_OBJECT
 
+    /**
+     * error message, if the chart could not be rendered.
+     * Empty, if rendering succeeded.
+     */
+    QString renderError_;
+
 public:
     declareType ( insight::Chart::typeName_() );
 
+    /**
+     * Renders the chart. Must not throw: the wrapper is created lazily
+     * while the views are painted. If the constructor threw, the wrapper
+     * would not be cached and every repaint (e.g. after dismissing the error
+     * dialog) would retry and fail again, endlessly.
+     */
     QChart(
         QObject* parent,
         IQHierarchicalDataModel* hdmodel,
         insight::hierarchicalData::Element* element );
+
+    QVariant previewInformation(int role) const override;
+    void createFullDisplay(QVBoxLayout *layout) override;
 };
+
+/**
+ * @brief renderChartPixmap
+ * renders the chart into a pixmap. Does not throw: if rendering fails,
+ * a placeholder image is returned and the error message is stored in errorMessage.
+ */
+TOOLKIT_GUI_EXPORT QPixmap renderChartPixmap(
+    const insight::Chart& chart,
+    QString* errorMessage = nullptr );
 
 } // namespace insight
 

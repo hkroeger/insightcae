@@ -1,0 +1,19 @@
+{
+  "id": "holdout_answer_cog",
+  "category": "inspect",
+  "description": "center of gravity height",
+  "prompt": "At which height (z coordinate in mm) is the center of gravity of `part`? Do not modify the script.",
+  "script": "base = Box(O, 100*EX, 100*EY, 10*EZ);\npost = Cylinder(50*EX+50*EY+10*EZ, ax 50*EZ, 20);\npart: base | post;\n",
+  "solution": "base = Box(O, 100*EX, 100*EY, 10*EZ);\npost = Cylinder(50*EX+50*EY+10*EZ, ax 50*EZ, 20);\npart: base | post;\n",
+  "solution_answer": "The center of gravity is at z = 9.07 mm.",
+  "checks": [
+    {
+      "type": "script_unchanged"
+    },
+    {
+      "type": "answer_number",
+      "value": 9.0727,
+      "rel_tol": 0.01
+    }
+  ]
+}

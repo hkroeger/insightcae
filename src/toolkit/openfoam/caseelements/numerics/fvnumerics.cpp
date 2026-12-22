@@ -3,6 +3,7 @@
 #include "openfoam/openfoamcase.h"
 #include "openfoam/ofdicts.h"
 #include "openfoam/openfoamdict.h"
+#include "openfoam/ofpatchutils.h"
 
 #include "openfoam/caseelements/turbulencemodel.h"
 #include "openfoam/caseelements/boundaryconditions/overlapggibc.h"
@@ -109,6 +110,7 @@ void FVNumerics::addIntoDictionaries(OFdicts& dictionaries) const
   controlDict.getList("libs").insertNoDuplicate( "\"libconsistentCurveSampleSet.so\"" );
   controlDict.getList("libs").insertNoDuplicate( "\"liblocalLimitedSnGrad.so\"" );
   controlDict.getList("libs").insertNoDuplicate( "\"libnumericsFunctionObjects.so\"" );
+  controlDict.getList("libs").insertNoDuplicate( "\""+std::string(patchRegionToCellLibrary)+"\"" );
 
   {
     OFDictData::dict wonow;

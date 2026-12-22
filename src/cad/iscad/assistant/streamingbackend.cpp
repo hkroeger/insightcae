@@ -109,6 +109,12 @@ bool StreamingHttpBackend::alternativeRequest(int, const QByteArray&, QByteArray
 }
 
 
+bool StreamingHttpBackend::isRestartableStreamError(const QString&, const QString&) const
+{
+    return false;
+}
+
+
 bool StreamingHttpBackend::isRetryableStreamError(const QString& errorType) const
 {
     static const QStringList retryable{"overloaded_error", "api_error", "rate_limit_error"};
@@ -207,6 +213,16 @@ void StreamingHttpBackend::onDataReceived(const QByteArray& data)
                 && attempt_<maxRetries_ )
             {
                 scheduleRetry(acc_->errorMessage(), std::min(30, 2<<attempt_));
+            }
+            else if (isRestartableStreamError(acc_->errorType(), acc_->errorMessage())
+                     && attempt_<maxRetries_ )
+            {
+                // (also without received content: llama.cpp may fail on the first
+                //  tokens of the output, before anything was streamed)
+                QString msg=acc_->errorMessage();
+                if (acc_->receivedContent())
+                    Q_EMIT turnRestarted(msg); // partial output is void
+                scheduleRetry(msg, 1);
             }
             else
             {

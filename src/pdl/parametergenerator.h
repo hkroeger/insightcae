@@ -236,8 +236,9 @@ struct PDLParserRuleset
     typedef std::shared_ptr<ParameterDataRule> ParameterDataRulePtr;
 
     qi::rule<Iterator, std::string(), Skipper>
-        r_identifier, r_string, r_path, r_description_string, r_up_to_semicolon, r_templateArg;
-    qi::rule<Iterator, ParameterSetEntry(), Skipper> r_parametersetentry;
+        r_identifier, r_string, r_path, r_description_string, r_up_to_semicolon, r_templateArg,
+        r_defaulttext;
+    qi::rule<Iterator, ParameterSetEntry(), Skipper> r_parametersetentry, r_deleteentry;
 
     qi::symbols<char, ParameterDataRulePtr> parameterDataRules;
     qi::rule<Iterator, ParameterGeneratorPtr(), Skipper, qi::locals<ParameterDataRulePtr> > r_parameterdata;

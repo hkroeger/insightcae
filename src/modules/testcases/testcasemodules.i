@@ -57,6 +57,7 @@
 #include "channel.h"
 #include "pipe.h"
 #include "flatplatebl.h"
+#include "parallelefficiency.h"
 
 using namespace insight;
 %}
@@ -64,4 +65,5 @@ using namespace insight;
 %include "channel.h"
 %include "pipe.h"
 %include "flatplatebl.h"
+%include "parallelefficiency.h"
 

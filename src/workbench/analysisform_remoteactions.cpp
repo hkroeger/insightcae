@@ -176,6 +176,29 @@ void AnalysisForm::upload()
   connect(rstr, &insight::RunSyncToRemote::transferFinished,
           rstr, &QObject::deleteLater);
 
+  // don't leave the progress bar behind, if the transfer did not complete
+  // (the error itself is rethrown by wait())
+  connect(rstr, &insight::RunSyncToRemote::transferInterrupted,
+          this,
+          [this]()
+          {
+            progressbar_->setHidden(true);
+            Q_EMIT statusMessage(_("Transfer to remote location stopped"));
+          }
+  );
+  connect(rstr, &insight::RunSyncToRemote::transferFailed,
+          this,
+          [this](const QString& msg)
+          {
+            progressbar_->setHidden(true);
+            Q_EMIT statusMessage(_("Transfer to remote location failed: ")+msg);
+          }
+  );
+  connect(rstr, &insight::RunSyncToRemote::transferInterrupted,
+          rstr, &QObject::deleteLater);
+  connect(rstr, &insight::RunSyncToRemote::transferFailed,
+          rstr, &QObject::deleteLater);
+
   progressbar_->setHidden(false);
   Q_EMIT statusMessage(_("Transfer to remote location started"));
 
@@ -340,6 +363,29 @@ void AnalysisForm::downloadFromRemote(std::function<void()> completionCallback)
             completionCallback();
           }
   );
+
+  // don't leave the progress bar behind, if the transfer did not complete
+  // (the error itself is rethrown by wait())
+  connect(rstl, &insight::RunSyncToLocal::transferInterrupted,
+          this,
+          [this]()
+          {
+            progressbar_->setHidden(true);
+            Q_EMIT statusMessage(_("Transfer from remote location to local directory stopped"));
+          }
+  );
+  connect(rstl, &insight::RunSyncToLocal::transferFailed,
+          this,
+          [this](const QString& msg)
+          {
+            progressbar_->setHidden(true);
+            Q_EMIT statusMessage(_("Transfer from remote location to local directory failed: ")+msg);
+          }
+  );
+  connect(rstl, &insight::RunSyncToLocal::transferInterrupted,
+          rstl, &QObject::deleteLater);
+  connect(rstl, &insight::RunSyncToLocal::transferFailed,
+          rstl, &QObject::deleteLater);
 
   progressbar_->setHidden(false);
   Q_EMIT statusMessage(_("Transfer from remote location to local directory started"));

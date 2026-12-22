@@ -46,36 +46,6 @@ namespace Foam
 {
 
 
-wordList filterPatchType(
-        const fvMesh& mesh,
-        const wordReList& patches,
-        word filterTypeName,
-        bool NOT=false )
-{
-    Foam::labelHashSet patchids =
-            mesh.boundaryMesh().patchSet(patches);
-
-    Foam::labelHashSet targ_patchids;
-
-    forAllConstIter(Foam::labelHashSet, patchids, it)
-    {
-        if (mesh.boundary()[it.key()].type() == filterTypeName)
-        {
-            if (!NOT) targ_patchids.insert( it.key() );
-        }
-        else if (NOT) targ_patchids.insert( it.key() );
-    }
-
-    wordList result(targ_patchids.size());
-    Foam::label i=0;
-    forAllConstIter(Foam::labelHashSet, targ_patchids, it)
-    {
-        result[i++] = mesh.boundaryMesh()[it.key()].name();
-    }
-
-//    Info<<"filter patchlist for "<<filterTypeName<<" : "<<result<<endl;
-    return result;
-}
 
 
 
@@ -155,8 +125,41 @@ addToRunTimeSelectionTable
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
+enum FilterType { Include, Exclude };
 
+template<class Base>
+wordReList filterPatchType(
+    const fvMesh& mesh,
+    const wordReList& patches,
+    bool NOT=false )
+{
+    Foam::labelHashSet patchids =
+        mesh.boundaryMesh().patchSet(patches);
 
+    Foam::labelHashSet targ_patchids;
+
+    forAllConstIter(Foam::labelHashSet, patchids, it)
+    {
+        if (isA<Base>(mesh.boundary()[it.key()]))
+        {
+            if (!NOT) targ_patchids.insert( it.key() );
+        }
+        else
+        {
+            if (NOT) targ_patchids.insert( it.key() );
+        }
+    }
+
+    wordReList result(targ_patchids.size());
+    Foam::label i=0;
+    forAllConstIter(Foam::labelHashSet, targ_patchids, it)
+    {
+        result[i++] = mesh.boundaryMesh()[it.key()].name();
+    }
+
+    Info<<"filtered patchlist (type "<<Base::typeName<<") : "<<result<<endl;
+    return result;
+}
 
 
 
@@ -206,9 +209,8 @@ extendedRigidBodyMeshMotion::bodyMesh::bodyMesh
     forcesDict.add("type",
                    extendedForces::typeName );
     forcesDict.add("patches",
-                   filterPatchType(
-                       fvmesh, patches_,
-                       wallFvPatch::typeName ) );
+                   filterPatchType<wallFvPatch>(
+                       fvmesh, patches_ ) );
     forcesDict.add("rhoInf", rhoInf);
     forcesDict.add("rho", rhoName);
     forcesDict.add("CofR", vector::zero);
@@ -228,11 +230,14 @@ extendedRigidBodyMeshMotion::bodyMesh::bodyMesh
         }
     }
 
-    auto pmfs=filterPatchType(
+    auto pmfs=
+        filterPatchType<coupledFvPatch>(
+            fvmesh,
+            filterPatchType<wallFvPatch>(
                 fvmesh,
                 patches_,
-                wallFvPatch::typeName,
-                true );
+            true ),
+        true );
 
     forAll(pmfs, j)
     {
@@ -388,7 +393,8 @@ extendedRigidBodyMeshMotion::extendedRigidBodyMeshMotion
     rampDuration_(readScalar(coeffDict().lookup("rampDuration"))),
     relativeMovingBodies_(
           coeffDict().lookup("relativeMovingBodies"),
-          relativeMovingBody::INew<relativeMovingBody>(mesh) )
+          relativeMovingBody::INew<relativeMovingBody>(mesh) ),
+    followingMRFZonesChecked_(false)
 {
     if (rhoName_ == "rhoInf")
     {
@@ -467,6 +473,15 @@ extendedRigidBodyMeshMotion::extendedRigidBodyMeshMotion
         pointConstraints::New(pMesh).constrain(scale);
     }
 
+
+    if (coeffDict().found("MRFZones"))
+    {
+        PtrList<followingMRFZone> fmzs(
+            coeffDict().lookup("MRFZones"),
+            followingMRFZone::INew(
+                bodyMeshes_.size()==1 ? bodyMeshes_[0].name_ : word() ) );
+        followingMRFZones_.transfer(fmzs);
+    }
 
     updateBodyMeshCoordinateSystems();
 }
@@ -719,6 +734,8 @@ void extendedRigidBodyMeshMotion::solve()
 
     updateBodyMeshCoordinateSystems();
 
+    updateFollowingMRFZones();
+
     resetPointsFromCurMotionState();
 
     if (curTimeIndex_ != this->db().time().timeIndex())
@@ -743,6 +760,65 @@ void extendedRigidBodyMeshMotion::updateBodyMeshCoordinateSystems()
                     (X&spatialVector(vector::zero, vector(0,0,1))).l(),
                     (X&spatialVector(vector::zero, vector(1,0,0))).l()
                     );
+    }
+}
+
+
+void extendedRigidBodyMeshMotion::updateFollowingMRFZones()
+{
+    for (const auto& fmz: followingMRFZones_)
+    {
+        if (!fmz.update(mesh()))
+        {
+            FatalErrorInFunction
+                << "MRF zone "<<fmz.zoneName()<<" shall follow the body motion"
+                   " but there are no MRF zones (MRFProperties) defined"
+                   " or the solver does not support MRF."
+                << exit(FatalError);
+        }
+
+        if (!followingMRFZonesChecked_)
+        {
+            checkFollowingMRFZone(fmz);
+        }
+    }
+    followingMRFZonesChecked_ = true;
+}
+
+
+void extendedRigidBodyMeshMotion::checkFollowingMRFZone(
+    const followingMRFZone& fmz ) const
+{
+    const bodyMesh* bm = nullptr;
+    forAll(bodyMeshes_, bi)
+    {
+        if (bodyMeshes_[bi].name_ == fmz.coordinateSystemName())
+        {
+            bm = &bodyMeshes_[bi];
+        }
+    }
+    if (!bm) return; // not attached to a body: nothing to check
+
+    scalar minWeight = 1.;
+    const labelList cells = fmz.cellIDs(mesh());
+    for (const label celli: cells)
+    {
+        for (const label pointi: mesh().cellPoints()[celli])
+        {
+            minWeight = min(minWeight, bm->weight_[pointi]);
+        }
+    }
+    reduce(minWeight, minOp<scalar>());
+
+    if (minWeight < 1.-SMALL)
+    {
+        WarningInFunction
+            << "The cell zone of MRF zone "<<fmz.zoneName()
+            << " is not entirely inside the inner distance of body "
+            << bm->name_ << " (minimum motion weight is "<<minWeight<<")."
+            << " The MRF zone will be deformed by the mesh motion"
+               " and its rotation will not be consistent!"
+            << endl;
     }
 }
 

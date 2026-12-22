@@ -172,6 +172,22 @@ public:
     };
 
     /**
+     * result of parsing a script without building it
+     */
+    struct SyntaxCheck
+    {
+        bool ok = false;
+        QString message;
+        int errorPos = -1; ///< character position of the error, -1: unknown
+    };
+
+    /**
+     * parse a script (not necessarily the current one) without building anything.
+     * std::nullopt: not supported by this host (edits are applied without check).
+     */
+    virtual std::optional<SyntaxCheck> checkSyntax(const QString& script) const;
+
+    /**
      * the symbols of the model as parsed/built by the last rebuild
      */
     virtual SymbolTable symbols();

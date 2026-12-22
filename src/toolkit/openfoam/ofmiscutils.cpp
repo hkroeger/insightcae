@@ -379,9 +379,15 @@ void runPotentialFoam
   controlDict["timeFormat"]="general";
   controlDict["timePrecision"]=6;
   controlDict["runTimeModifiable"]=true;
-//  OFDictData::list l;
-//  l.push_back("\"libextendedFixedValueBC.so\"");
-//  controlDict.getList("libs")=l;
+  // the fields may use boundary conditions from additional libraries
+  // (e.g. extendedFixedValue): keep the libs of the case
+  if (exists(controlBackup))
+  {
+    OFDictData::dict caseControlDict;
+    readOpenFOAMDict(controlBackup, caseControlDict);
+    if (caseControlDict.find("libs")!=caseControlDict.end())
+      controlDict["libs"]=caseControlDict["libs"];
+  }
   //controlDict.subDict("functions");
   
   OFDictData::dictFile fvSolution;
@@ -466,7 +472,9 @@ void runPotentialFoam
   if (exists(fvSolBackup)) copy_file(fvSolBackup, fvSol, copy_options::overwrite_existing);
   if (exists(fvSchBackup)) copy_file(fvSchBackup, fvSch, copy_options::overwrite_existing);
   if (exists(fvOptBackup)) copy_file(fvOptBackup, fvOpt, copy_options::overwrite_existing);
-  
+
+  // turbulence quantities consistent with the potential flow velocity field
+  initializeTurbulenceFields(cm, location, 0.05, 10., np);
 }
 
 boost::mutex runPvPython_mtx;
@@ -952,22 +960,37 @@ void BoundingBox::operator=(const arma::mat& bb)
 }
 
 void initializeTurbulenceFields(
-    OpenFOAMCase &cm,
-    const boost::filesystem::path& dir )
+    const OpenFOAMCase &cm,
+    const boost::filesystem::path& dir,
+    double I,
+    double nutByNu,
+    int np,
+    const std::vector<std::string>& exclude,
+    double wallCellsYPlus,
+    int nSmooth )
 {
-    std::vector<std::string> opts;
-    for (auto fld: {"k", "epsilon", "omega"})
+    std::vector<std::string> opts = {
+        "-I", toString(I),
+        "-nutByNu", toString(nutByNu)
+    };
+    for (const auto& fld: exclude)
+        opts.push_back("-"+fld);
+    if (wallCellsYPlus>0.)
     {
-        if (cm.hasField(fld))
-            opts.push_back(std::string("-")+fld);
+        opts.push_back("-wallCells");
+        opts.push_back("-yPlus");
+        opts.push_back(toString(wallCellsYPlus));
     }
-    if (opts.size())
+    if (nSmooth>0)
     {
-        opts.insert(opts.begin(), {"0.05", "0.1"});
-        cm.executeCommand(
-            dir,
-            "initializeTurbulenceFields", opts);
+        opts.push_back("-smooth");
+        opts.push_back(toString(nSmooth));
     }
+
+    cm.executeCommand(
+        dir,
+        "initializeTurbulenceFields", opts,
+        nullptr, np );
 }
 
 

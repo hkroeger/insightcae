@@ -54,6 +54,25 @@ namespace insight {
 
 
 
+/**
+ * @brief unmodifiedParametersFilter
+ * creates an output filter, which excludes all parameters of ps,
+ * which do not differ from their counterparts in defaults.
+ * Plain sub dictionaries are descended,
+ * all other modified parameters (arrays, selectable subsets etc.)
+ * are written completely.
+ * @param ps
+ * the parameter set to save
+ * @param defaults
+ * the default values
+ */
+hierarchicalData::Filter unmodifiedParametersFilter(
+    const ParameterSet& ps,
+    const ParameterSet& defaults );
+
+
+
+
 class AnalysisParameterSet
 : public ParameterSet
 {

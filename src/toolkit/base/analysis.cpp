@@ -86,12 +86,30 @@ defineStaticFunctionTable2(
     Analysis, DescriptionFunctions, descriptions );
 
 
+std::map<std::string, boost::filesystem::path>& Analysis::definingLibraries()
+{
+    // function-local: may be used during static initialization of module libraries
+    static std::map<std::string, boost::filesystem::path> libs;
+    return libs;
+}
+
+
+
+void Analysis::checkInputData(supplementedInputDataBase& sid)
+{
+    // the constraints first: their violations explain errors of dependent quantities
+    if (!inputValidationBypassed())
+        sid.throwIfConstraintsViolated();
+    sid.throwIfIncomplete();
+}
+
+
 
 void Analysis::resetParameters(
     std::shared_ptr<supplementedInputDataBase> sid )
 {
     if (sid)
-        sid->throwIfIncomplete();
+        checkInputData(*sid);
     sp_ = sid;
 }
 
@@ -147,7 +165,7 @@ Analysis::Analysis(
     // never run on incomplete input data:
     // compute all deferred quantities (in parallel) and report all errors at once
     if (sp_)
-        sp_->throwIfIncomplete();
+        checkInputData(*sp_);
 }
 
 

@@ -8,6 +8,37 @@ namespace insight {
 namespace assistant {
 
 
+QString shiftMarkdownHeadings(const QString& markdown, int offset)
+{
+    static const QRegularExpression
+        reHeading("^(#{1,6})(\\s+.*)$"),
+        reFence("^\\s*(```|~~~)");
+
+    if (offset<=0)
+        return markdown;
+
+    QStringList lines=markdown.split('\n');
+    bool inFence=false;
+    for (auto& l: lines)
+    {
+        if (reFence.match(l).hasMatch())
+        {
+            inFence=!inFence;
+            continue;
+        }
+        if (inFence)
+            continue;
+        auto m=reHeading.match(l);
+        if (m.hasMatch())
+        {
+            int level=std::min(6, int(m.captured(1).size())+offset);
+            l=QString(level, '#')+m.captured(2);
+        }
+    }
+    return lines.join('\n');
+}
+
+
 QList<ReferenceSection> splitMarkdownSections(const QString& markdown, int minLevel, int maxLevel)
 {
     static const QRegularExpression

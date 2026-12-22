@@ -244,11 +244,6 @@ void AnalysisLibraryLoader::addLibrary(const boost::filesystem::path& location, 
 
   info.library=libFile;
 
-  // analysis types are registered by static initialization during loading:
-  // the difference of the tables tells, what the library provides
-  auto tocBefore = Analysis::analyses().ToC();
-  std::set<std::string> before(tocBefore.begin(), tocBefore.end());
-
 #ifdef WIN32
   HMODULE lib = LoadLibraryA(libFile.string().c_str());
   if (!lib)
@@ -260,6 +255,11 @@ void AnalysisLibraryLoader::addLibrary(const boost::filesystem::path& location, 
   else
   {
     info.status=LibraryLoadInfo::Loaded;
+
+    // the file, which was actually loaded (relative names are searched by the loader)
+    char buf[MAX_PATH];
+    if (GetModuleFileNameA(lib, buf, MAX_PATH)>0)
+      info.library = boost::filesystem::path(buf);
   }
 #else
     void *handle = dlopen ( libFile.c_str(), RTLD_LAZY|RTLD_GLOBAL|RTLD_NODELETE );
@@ -284,12 +284,43 @@ void AnalysisLibraryLoader::addLibrary(const boost::filesystem::path& location, 
     }
 #endif
 
-  for (const auto& a: Analysis::analyses().ToC())
-  {
-    if (!before.count(a)) info.analyses.push_back(a);
-  }
-
   libraryLoadInfo_.push_back(info);
+
+  // loading may have pulled in other module libraries as dependencies,
+  // or the library may have been loaded before as a dependency:
+  // reassign all analyses
+  updateLibraryAnalyses();
+}
+
+
+
+
+void AnalysisLibraryLoader::updateLibraryAnalyses()
+{
+  // Analysis types are registered by static initialization. The registration
+  // records the shared object, which contains the analysis
+  // (Analysis::definingLibraries()). A difference of the factory tables
+  // before and after loading would be wrong, if a library depends on another
+  // module library: the analyses of the latter are registered as well.
+
+  auto sameFile = [](const boost::filesystem::path& a, const boost::filesystem::path& b)
+  {
+    boost::system::error_code ec;
+    bool eq = boost::filesystem::equivalent(a, b, ec);
+    return !ec && eq;
+  };
+
+  for (auto& info: libraryLoadInfo_)
+  {
+    info.analyses.clear();
+    if (info.status!=LibraryLoadInfo::Loaded) continue;
+
+    for (const auto& dl: Analysis::definingLibraries())
+    {
+      if (!dl.second.empty() && sameFile(dl.second, info.library))
+        info.analyses.push_back(dl.first);
+    }
+  }
 }
 
 

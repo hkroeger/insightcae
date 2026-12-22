@@ -12,7 +12,7 @@
 
 #include "base/exception.h"
 #include "base/analysis.h"
-#include "base/analysisparameterpropositions.h"
+#include "base/parametereditsession.h"
 
 #include "cadparametersetvisualizer.h"
 #include "iqparametersetmodel.h"
@@ -57,86 +57,29 @@ IQParameter::IQParameter(
 
 void IQParameter::connectSignals()
 {
-    // connect before base class signals: the cached state has to be
-    // discarded before the view is notified about the change
-    disconnectAtEOL(
-        (*this)->valueChanged.connect(
-            [this]() { resetModificationState(); }
-            )
-        );
-
     IQHierarchicalDataElement::connectSignals();
 
     // the modification state of a parent depends on its children:
-    // update, if any child has changed
+    // repaint, if any child has changed
+    // (the cached state was already discarded by the session)
     disconnectAtEOL(
         (*this)->childValueChanged.connect(
             [this]()
             {
-                resetModificationState();
                 model()->notifyElementAppearanceChange( *get() );
             }
             )
         );
 }
 
-void IQParameter::resetModificationState()
-{
-  markedAsModified_.reset();
-}
-
-void IQParameter::resetCachedState()
-{
-  IQHierarchicalDataElement::resetCachedState();
-  resetModificationState();
-}
 
 bool IQParameter::isModified() const
 {
-    if (!markedAsModified_)
+    if (auto *s = parameterSession())
     {
-        if (auto *defl=defaultParameterSet())
-        {
-            markedAsModified_ =
-                elementAs<insight::Parameter>()
-                    .isModified(*defl);
-        }
-        else
-        {
-            markedAsModified_=false;
-        }
+        return s->isModified(*get());
     }
-
-    return *markedAsModified_;
-}
-
-QVariant IQParameter::backgroundColor() const
-{
-    if (elementAs<insight::Parameter>().isNecessary())
-    return QColor(Qt::yellow);
-
-  return QVariant();
-}
-
-QVariant IQParameter::textColor() const
-{
-  if (elementAs<insight::Parameter>().isHidden())
-    return QColor(Qt::gray);
-  if (elementAs<insight::Parameter>().isExpert())
-    return QColor(Qt::lightGray);
-
-  return QVariant();
-}
-
-QVariant IQParameter::textFont() const
-{
-  if (isModified())
-  {
-    QFont f;
-    f.setBold(true);
-    return f;
-  }
-  return QVariant();
+    return false;
 }
 
 
@@ -176,17 +119,12 @@ QVBoxLayout* IQParameter::populateEditControls(
           }
       });
 
-  if (auto *psmodel = dynamic_cast<IQParameterSetModel*>(model()))
+  if (auto *session = parameterSession())
   {
-      auto analysisName = psmodel->getAnalysisName();
-      if (!analysisName.empty())
+      if (!session->analysisName().empty())
       {
         std::shared_ptr<insight::ParameterSet> propositions =
-            insight::AnalysisParameterPropositions::getCombinedPropositionsForParameter(
-                analysisName,
-                (*this)->path(),
-              psmodel->getParameterSet()
-        );
+            session->propositions( (*this)->path() );
 
         if (propositions->size()>0)
         {
@@ -211,6 +149,8 @@ QVBoxLayout* IQParameter::populateEditControls(
   }
 
 
+  addActionButtons(layout, editControlsContainer);
+
   editControlsContainer->setLayout(layout);
 
   return layout;
@@ -223,14 +163,27 @@ void IQParameter::applyProposition(
     const insight::ParameterSet &propositions,
     const std::string &selectProposition )
 {
-#warning does nothing yet, should be abstract
+    if (auto *session = parameterSession())
+    {
+        session->applyProposition(
+            (*this)->path(), propositions, selectProposition );
+    }
 }
 
 const insight::ParameterSet *IQParameter::defaultParameterSet() const
 {
-    if (auto *m = dynamic_cast<const IQParameterSetModel*>(model()))
+    if (auto *session = parameterSession())
     {
-        return m->defaultParameterSet();
+        return session->defaultParameterSet();
+    }
+    return nullptr;
+}
+
+insight::ParameterEditSession* IQParameter::parameterSession() const
+{
+    if (auto *m = psModel())
+    {
+        return &m->parameterSession();
     }
     return nullptr;
 }

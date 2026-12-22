@@ -46,41 +46,42 @@ class GnuplotPolarChartRenderer
 
    //gp<<"set xlabel '"<<xlabel_<<"'; set ylabel '"<<ylabel_<<"'; ";
 
-   if ( this->chartData_->plc_.size() >0 )
+   // only curves with a plot command are drawn; their data blocks are sent
+   // in the same order as they appear in the plot command
+   std::vector<const PlotCurve*> plotted;
+   for ( const PlotCurve& pc: this->chartData_->plc_ )
+   {
+     if ( !pc.plotcmd_.empty() )
+       plotted.push_back(&pc);
+   }
+
+   if ( plotted.size()>0 )
    {
     gp<<"plot ";
     bool is_first=true;
 
-    for ( const PlotCurve& pc: this->chartData_->plc_ )
+    for ( const PlotCurve* pc: plotted )
     {
-     if ( !pc.plotcmd_.empty() )
+     if (!is_first) gp << ",";
+     is_first=false;
+
+     if ( pc->xy_.n_rows>0 )
      {
-
-      if (!is_first)
-      {
-       gp << ",";
-      }
-      else is_first=false;
-
-      if ( pc.xy_.n_rows>0 )
-      {
-       gp<<"'-' "<<pc.plotcmd_;
-      }
-      else
-      {
-       gp<<pc.plotcmd_;
-      }
-
+      gp<<"'-' "<<pc->plotcmd_;
+     }
+     else
+     {
+      gp<<pc->plotcmd_;
      }
     }
 
     gp<<endl;
 
-    for ( const PlotCurve& pc: this->chartData_->plc_ )
+    for ( const PlotCurve* pc: plotted )
     {
-     if ( pc.xy_.n_rows>0 )
+     if ( pc->xy_.n_rows>0 )
      {
-      arma::mat xy = pc.xy_;
+      arma::mat xy = pc->xy_;
       xy.col(0) *= this->phi_unit_;
       gp.send1d ( xy );
      }

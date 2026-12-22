@@ -27,6 +27,9 @@ if (INSIGHT_BUILD_OPENFOAM)
 ENDIF()
 
 IF(INSIGHT_BUILD_TOOLKIT)
+  add_subdirectory(CGALBOP)
+  LIST(APPEND TARGETS_TO_INSTALL "InsightCAECGALBOPTarget.cmake")
+
   add_subdirectory(toolkit_remote)
   LIST(APPEND TARGETS_TO_INSTALL "InsightCAEToolkitRemoteTarget.cmake")
   add_subdirectory(analyze)
@@ -42,10 +45,6 @@ IF(INSIGHT_BUILD_TOOLKIT)
      add_subdirectory(workbench)
     endif (INSIGHT_BUILD_WORKBENCH)
   endif (INSIGHT_BUILD_GUICOMPONENTS)
-
-  IF(INSIGHT_BUILD_WEBWORKBENCH)
-    add_subdirectory(webworkbench)
-  ENDIF()
 
   if (INSIGHT_BUILD_CAD)
     add_subdirectory(cad)

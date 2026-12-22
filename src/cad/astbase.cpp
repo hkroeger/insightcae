@@ -18,6 +18,7 @@
  */
 
 #include "boost/thread.hpp"
+#include <chrono>
 #include "astbase.h"
 #include "base/exception.h"
 
@@ -28,6 +29,50 @@ namespace cad
 
 std::mutex ASTBase::cancel_mtx_;
 std::set<std::thread::id> ASTBase::cancel_requests_;
+
+
+namespace
+{
+
+// time spent in nested checkForBuildDuringAccess calls of the current thread
+thread_local double nestedAccessTime_ = 0.;
+
+/**
+ * measures the wall time of a checkForBuildDuringAccess call.
+ * The time of nested calls (inputs, which are built from within build())
+ * is collected separately, so that the exclusive build time can be determined.
+ */
+struct AccessTimer
+{
+  std::chrono::steady_clock::time_point start_;
+  double outerNested_;
+
+  AccessTimer()
+    : start_(std::chrono::steady_clock::now()),
+      outerNested_(nestedAccessTime_)
+  {
+    nestedAccessTime_=0.;
+  }
+
+  double elapsed() const
+  {
+    return std::chrono::duration<double>(
+          std::chrono::steady_clock::now()-start_ ).count();
+  }
+
+  double exclusive() const
+  {
+    return std::max(0., elapsed()-nestedAccessTime_);
+  }
+
+  ~AccessTimer()
+  {
+    nestedAccessTime_ = outerNested_ + elapsed();
+  }
+};
+
+}
+
 
 void ASTBase::cancelRebuild(std::thread::id thread_id)
 {
@@ -45,13 +90,15 @@ void ASTBase::clearCancelRequest(std::thread::id thread_id)
 ASTBase::ASTBase()
 : valid_(false),
   building_(false),
-  hash_(0)
+  hash_(0),
+  buildTime_(0.)
 {}
 
 ASTBase::ASTBase(const ASTBase& o)
 : valid_(bool(o.valid_)),
   building_(false),
-  hash_(o.hash_)
+  hash_(o.hash_),
+  buildTime_(o.buildTime_)
 {
 }
 
@@ -104,6 +151,10 @@ void ASTBase::checkForBuildDuringAccess() const
   }
 
   {
+      // includes the time waiting for a concurrent build of this entity,
+      // which is thus not attributed to the build time of the caller
+      AccessTimer timer;
+
       std::lock_guard<std::mutex> l(build_mtx_);
       if (!valid())
       {
@@ -112,7 +163,9 @@ void ASTBase::checkForBuildDuringAccess() const
           building_=true;
           if (!nct->restoreFromCache())
           {
+            AccessTimer buildTimer;
             nct->build();
+            nct->buildTime_=buildTimer.exclusive();
             nct->storeInCache();
           }
           building_=false;
@@ -138,6 +191,7 @@ ASTBase &ASTBase::operator=(const ASTBase &o)
   valid_=bool(o.valid_);
   building_=false;
   hash_=o.hash_;
+  buildTime_=o.buildTime_;
   return *this;
 }
 

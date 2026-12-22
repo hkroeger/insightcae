@@ -31,6 +31,7 @@
 #include "base/analysistypehierarchy.h"
 #include "base/analysisstepcontrol.h"
 #include "base/operatingsystem.h"
+#include "base/installationenvironment.h"
 #include "boost/chrono/duration.hpp"
 #include "boost/range/algorithm/transform.hpp"
 
@@ -163,8 +164,22 @@ public:
                 AnalysisInstance,  &AnalysisInstance::description);
 
             AnalysisTypeHierarchy::global().registerType<AnalysisInstance>();
+
+            // this registration object is a static variable in the library,
+            // which defines the analysis. Its address tells, where the analysis
+            // comes from, even if the library was pulled in as a dependency
+            // of another library.
+            definingLibraries()[AnalysisInstance::typeName_()] =
+                sharedObjectContaining(this);
         }
     };
+
+    /**
+     * @brief definingLibraries
+     * analysis type name => shared object (library or executable),
+     * which contains the registration of the analysis
+     */
+    static std::map<std::string, boost::filesystem::path>& definingLibraries();
 
     /**
      * @brief analyses
@@ -179,6 +194,12 @@ private:
     std::shared_ptr<supplementedInputDataBase> sp_;
 
 protected:
+    /**
+     * stops on violated constraints (unless bypassed, see inputValidationBypassed)
+     * and on failed deferred quantities
+     */
+    static void checkInputData(supplementedInputDataBase& sid);
+
     void resetParameters(
         std::shared_ptr<supplementedInputDataBase> sid );
 

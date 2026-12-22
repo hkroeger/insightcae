@@ -3,6 +3,7 @@
 
 
 #include <string>
+#include <vector>
 
 #include "base/cppextensions.h"
 #include <boost/filesystem.hpp>
@@ -106,6 +107,8 @@ public:
     typedef const Element& const_reference;
     typedef Element* pointer;
     typedef const Element* const_pointer;
+
+    typedef std::vector<std::string> IgnoredPaths;
     typedef size_t size_type;
     typedef int difference_type;
 
@@ -242,6 +245,14 @@ public:
 
     std::string plainTextRepresentation(int indent=0) const override;
 
+    /**
+     * @brief summaryText
+     * short one-line text, which summarizes the value
+     * (e.g. in the value column of tree views).
+     * Default: plain text representation
+     */
+    virtual std::string summaryText() const;
+
     bool hasParent() const;
     Element& parent();
     const Element& parent() const;
@@ -258,6 +269,12 @@ public:
     {
         Filter filter;
         bool skipParameterDescription;
+
+        /**
+         * write only values, which differ from the default values.
+         * Currently evaluated by AnalysisParameterSet (which knows its defaults).
+         */
+        bool onlyModifiedParameters;
 
         OutputProperties();
         OutputProperties(const Filter& f);
@@ -368,8 +385,11 @@ public:
      * Ignore all non-matching.
      *
      * @param rhs
+     * @param ignored
+     * if not null, the paths (in rhs) of all elements, which had no
+     * counterpart in this element and were thus ignored, are appended.
      */
-    virtual void copyMatching( const Element& rhs );
+    virtual void copyMatching( const Element& rhs, IgnoredPaths* ignored = nullptr );
 
     /**
      * @brief extend

@@ -63,7 +63,7 @@ createGetter
 <<<PARAMETERSET
 */
 private:
-  Case& case_;
+  Case* case_;
 
 public:
     CaseElement(Case& c, ParameterSetInput ip = Parameters() );
@@ -83,6 +83,15 @@ public:
 
     const Case& get_case() const;
     Case& caseRef();
+
+    /**
+     * @brief rebindCase
+     * make this element refer to another case object.
+     * Called by Case on move construction/assignment.
+     * Derived elements, which store further references to the case,
+     * have to override this.
+     */
+    virtual void rebindCase(Case& c);
 
     static bool isInConflict(const CaseElement& other);
 

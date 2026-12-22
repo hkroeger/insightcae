@@ -76,6 +76,7 @@ add_library(insightcad SHARED
   cadfeature.cpp
   featurecache.cpp
   cadmodel.cpp
+  batchscreenshot.h batchscreenshot.cpp
   meshing.h
   meshing/gmshcase.h meshing/gmshcase.cpp
   meshing/surfacegmshcase.h meshing/surfacegmshcase.cpp
@@ -95,6 +96,8 @@ add_library(insightcad SHARED
   subshapenumbering.cpp subshapenumbering.h
   polytriangulationelementiterator.h polytriangulationelementiterator.cpp
   polytriangulationnodeiterator.h polytriangulationnodeiterator.cpp
+  discretehydrostatics.h discretehydrostatics.cpp
+  discretegeometry.h discretegeometry.cpp
   cademesh.h cademesh.cpp
   ivtkoccshape.h ivtkoccshape.cpp
 
@@ -362,6 +365,8 @@ add_library(insightcad SHARED
   cadfeatures/sailboathull.h
   cadfeatures/stl.cpp
   cadfeatures/stl.h
+  cadfeatures/openfoampatches.cpp
+  cadfeatures/openfoampatches.h
   cadfeatures/structuredsurfacemesh.cpp
   cadfeatures/structuredsurfacemesh.h
   cadfeatures/stringer.cpp
@@ -443,6 +448,8 @@ add_library(insightcad SHARED
   cadpostprocactions/pointdistance.cpp
   cadpostprocactions/pointdistance.h
   cadpostprocactions/diameter.cpp
+  cadpostprocactions/surfacequeries.cpp
+  cadpostprocactions/surfacequeries.h
   cadpostprocactions/diameter.h
   cadpostprocactions/solidproperties.cpp
   cadpostprocactions/solidproperties.h
@@ -462,6 +469,8 @@ add_library(insightcad SHARED
   featurefilter_solid.cpp
 )
 target_link_libraries(insightcad
+ PRIVATE CGALBOP # boolean operations on discrete geometry (CGAL is not exposed)
+ PUBLIC
  toolkit
  ${OCC_LIBRARIES} # TKXSDRAW # don't include: leads to segfault on program exit!
  ${DXFLIB_LIBRARY}

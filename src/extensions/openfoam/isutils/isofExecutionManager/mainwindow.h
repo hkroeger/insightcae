@@ -195,6 +195,12 @@ public:
         const std::vector<boost::filesystem::path>& selection = {} );
     void setBWLimit(int bwlimit);
 
+    /**
+     * ask the user for the periodic transfer interval
+     * @return interval in seconds or -1, if cancelled
+     */
+    int askAutoRestartInterval();
+
 public Q_SLOTS:
     void onStartParaview();
     void onStartRemoteParaview();

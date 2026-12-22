@@ -19,6 +19,7 @@
 #include <memory>
 
 #include "base/parameterset.h"
+#include "base/parametereditsession.h"
 #include "iqparameter.h"
 #include "iqhierarchicaldatamodel.h"
 #include "cadtypes.h"
@@ -64,8 +65,6 @@ private:
   template<class IQBaseParameter, const char* N>
   friend class IQArrayElementParameter;
 
-
-  std::unique_ptr<insight::ParameterSet> defaultParameterSet_;
 
   std::pair<QString, const insight::Parameter*> getParameterAndName(const QModelIndex& index) const;
 
@@ -140,6 +139,13 @@ public:
 
 
   const insight::ParameterSet& getParameterSet() const;
+
+  /**
+   * @brief parameterSession
+   * the GUI-independent edit session (defaults, display hints, undo, ...)
+   */
+  insight::ParameterEditSession& parameterSession();
+  const insight::ParameterEditSession& parameterSession() const;
 
   bool hasDefaultParameterSet() const;
   const insight::ParameterSet* defaultParameterSet() const;

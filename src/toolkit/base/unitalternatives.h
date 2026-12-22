@@ -41,6 +41,12 @@
 #include <boost/units/base_units/imperial/foot.hpp>
 #include <boost/units/base_units/imperial/pound.hpp>
 
+#ifdef WIN32
+// <windows.h> (minwindef.h) defines "pascal" as a calling convention macro,
+// which breaks boost::units::si::pascal below
+#undef pascal
+#endif
+
 namespace insight {
 
 

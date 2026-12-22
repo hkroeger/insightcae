@@ -1,0 +1,4 @@
+# Analyses of this module without a feature manifest yet: <analysis> <reason>
+"FileTemplate"                                  needs a template case; manifest pending
+"Internal Pressure Loss"                        needs a base with inlet/outlet geometry pieces; manifest pending
+"Internal Pressure Loss Characteristic Map"     parameter study over "Internal Pressure Loss": manifest pending

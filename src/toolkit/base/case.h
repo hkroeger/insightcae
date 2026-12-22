@@ -43,7 +43,19 @@ protected:
 
 public:
     Case();
-    Case(const Case& other);
+
+    /**
+     * copying is not supported: the elements are not clonable polymorphically
+     */
+    Case(const Case& other) =delete;
+    Case& operator=(const Case& other) =delete;
+
+    /**
+     * the elements are transferred and rebound to the new case object
+     */
+    Case(Case&& other);
+    Case& operator=(Case&& other);
+
     virtual ~Case();
     
     //CaseElement const* insert(CaseElement* elem);

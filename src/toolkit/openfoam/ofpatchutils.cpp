@@ -70,6 +70,29 @@ void setSet(
 
   std::vector<std::string> opts;
   if ((ofc.OFversion()>=220) && (listTimeDirectories(location).size()==0)) opts.push_back("-constant");
+
+  if (!OpenFOAMCase::controlDictLoadsLibrary(location, patchRegionToCellLibrary))
+  {
+    if (ofc.OFversion()>=655) // "-lib" option verified in ESI v2112 and newer
+    {
+      opts.insert(opts.end(), { "-lib", patchRegionToCellLibrary });
+    }
+    else
+    {
+      bool used = std::any_of(
+          cmds.begin(), cmds.end(),
+          [](const std::string& c) { return c.find("patchRegionToCell")!=std::string::npos; } );
+
+      insight::assertion(
+          !used,
+          "the setSet commands use the patchRegionToCell source,"
+          " but the library %s is not listed in the \"libs\" entry of %s"
+          " (it is added by default by FVNumerics)",
+          patchRegionToCellLibrary,
+          (location/"system"/"controlDict").string().c_str() );
+    }
+  }
+
   std::string machine=""; // problems, if job is put into queue system
 
   auto job = ofc.forkCommand(location, "setSet", opts, &machine);

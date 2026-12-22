@@ -15,6 +15,23 @@ struct SubsetGenerator
         typedef boost::optional<std::vector<BaseType> > BaseTypes;
         BaseTypes base_types_;
 
+        /**
+         * modifications of inherited parameters ("path = delete", "path = default ..."),
+         * entries are of type InheritedParameterGenerator
+         */
+        ParameterSetData inheritedModifications_;
+
+        /**
+         * move the InheritedParameterGenerator entries from value into inheritedModifications_
+         */
+        void separateInheritedModifications();
+
+        /**
+         * whether there is a base type with parameters
+         * (other than the default base class)
+         */
+        bool hasInheritedParameters() const;
+
         SubsetGenerator(const ParameterSetData& v, const std::string& d);
         SubsetGenerator(const ParameterSetData& v,
                         const boost::optional<std::string>& templateArg,

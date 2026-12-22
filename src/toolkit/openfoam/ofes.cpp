@@ -7,6 +7,11 @@
 #include <iterator>
 #include "base/warningdispatcher.h"
 
+// default environment, selected by CMake (top level CMakeLists.txt)
+#if !defined(INSIGHT_DEFAULT_OFE) || !defined(INSIGHT_DEFAULT_OFE_VERSION)
+#error "INSIGHT_DEFAULT_OFE and INSIGHT_DEFAULT_OFE_VERSION have to be defined by the build system"
+#endif
+
 namespace insight {
 
 
@@ -35,8 +40,19 @@ std::vector<std::string> OFEs::all()
 
 
 
-const OFEnvironment& OFEs::get(const std::string& name)
+std::string OFEs::resolve(const std::string& name)
 {
+    if (name.empty())
+        return preferredOFE();
+    return name;
+}
+
+
+
+
+const OFEnvironment& OFEs::get(const std::string& requestedName)
+{
+    auto name=resolve(requestedName);
     auto it=list().find(name);
     if (it==list().end())
         throw insight::Exception
@@ -109,7 +125,7 @@ std::string OFEs::currentOrPreferredOFE()
 
 std::string OFEs::preferredOFE()
 {
-    return "OFesi2112";
+    return INSIGHT_DEFAULT_OFE;
 }
 
 
@@ -134,13 +150,12 @@ const OFEnvironment& OFEs::getCurrentOrPreferred()
 OFEs::OFEs()
 {
 
-    // Insert some dummy entries with version information only to enable
-    // proper function of some visualization code, where blockMesh
-    // case elements are created
-    // these entries are intended to be overwritten further below
-    (*this)["OFesi1806"].reset(new OFEnvironment(600, boost::filesystem::path()));
-    (*this)["OFesi2112"].reset(new OFEnvironment(655, boost::filesystem::path()));
-#warning a better solution consistent with CMake detection macros is needed
+    // Insert a dummy entry for the default environment with version
+    // information only to enable proper function of some visualization code,
+    // where blockMesh case elements are created (also without OpenFOAM installed).
+    // It is overwritten further below, if the installation is configured.
+    (*this)[INSIGHT_DEFAULT_OFE].reset(
+        new OFEnvironment(INSIGHT_DEFAULT_OFE_VERSION, boost::filesystem::path()) );
 
   using namespace rapidxml;
   using namespace std;

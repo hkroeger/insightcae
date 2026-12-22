@@ -67,6 +67,13 @@ namespace insight {
 class ConvergenceAnalysisDisplayer;
 
 
+/**
+ * modify the controlDict in memory such that the solver stops after
+ * nTimeSteps time steps and writes the final time step
+ */
+void limitNumberOfTimeSteps(OFdicts& dicts, int nTimeSteps);
+
+
 template<class Base>
 class OpenFOAMAnalysisTemplate : public Base
 {
@@ -79,24 +86,25 @@ inherits Base::Parameters
 
 run = set 
 {	
- machine 	= 	string 	"" 	"Machine or queue, where the external commands are executed on. Defaults to 'localhost', if left empty." *hidden
- OFEname 	= 	string 	"OFesi2112" "Identifier of the OpenFOAM installation, that shall be used"
+ machine 	= 	string 	"" 	"Machine or queue, where the external commands are executed on. Defaults to 'localhost', if left empty." *expert
+ OFEname 	= 	string 	"" "Identifier of the OpenFOAM installation, that shall be used. If empty, the default installation is used (newest OpenFOAM version detected at build time)."
  np 		= 	int 	0 	"Number of processors for parallel run (1 means serial execution, <1 means that all available processors are used)" *necessary
  mapFrom 	= 	openfoamCaseDirectory 	"" 	"Map solution from specified case, if not empty. potentialinit is skipped if specified."
- potentialinit 	= 	bool 	false 	"Whether to initialize the flow field by potentialFoam when no mapping is done" *hidden
+ potentialinit 	= 	bool 	false 	"Whether to initialize the flow field by potentialFoam when no mapping is done" *expert
  evaluateonly	= 	bool 	false 	"Whether to skip solver run and do only the evaluation"
- preprocessonly	= 	bool 	false 	"Whether to only prepare the case and stop before launching the solver" *hidden
+ preprocessonly	= 	bool 	false 	"Whether to only prepare the case and stop before launching the solver" *expert
+ limitTimeSteps	= 	int 	0 	"If larger than zero, the solver run is stopped after this number of time steps (for tests)" *expert
 } "Execution parameters"
 
 mesh = set
 {
- linkmesh 	= 	path 	"" 	"If not empty, the mesh will not be generated, but a symbolic link to the polyMesh folder of the specified OpenFOAM case will be created." *hidden
+ linkmesh 	= 	path 	"" 	"If not empty, the mesh will not be generated, but a symbolic link to the polyMesh folder of the specified OpenFOAM case will be created." *expert
 } "Properties of the computational mesh"
 
 eval = set
 {
- reportdicts 	= 	bool 	false 	"Include dictionaries into report" *hidden
- skipmeshquality 	= 	bool 	false 	"Check to exclude mesh check during evaluation" *hidden
+ reportdicts 	= 	bool 	false 	"Include dictionaries into report" *expert
+ skipmeshquality 	= 	bool 	false 	"Check to exclude mesh check during evaluation" *expert
 } "Parameters for evaluation after solver run"
 
 <<<PARAMETERSET
@@ -378,6 +386,14 @@ public:
 
         parentProgress.logMessage(_("Applying custom modifications to dictionaries."));
         applyCustomOptions(runCase, dicts);
+
+        if (p().run.limitTimeSteps>0)
+        {
+            parentProgress.logMessage(
+                str(boost::format(_("Limiting the solver run to %d time steps."))
+                    % p().run.limitTimeSteps ) );
+            limitNumberOfTimeSteps(*dicts, p().run.limitTimeSteps);
+        }
 
         // might have changed
         if (boost::filesystem::exists(dir/"system"/"decomposeParDict"))

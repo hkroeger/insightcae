@@ -20,6 +20,7 @@
 #include "GeomAPI_IntCS.hxx"
 #include "parser.h"
 #include "booleanintersection.h"
+#include "discretegeometry.h"
 #include "base/boost_include.h"
 #include "base/exception.h"
 #include "base/tools.h"
@@ -104,6 +105,15 @@ void BooleanIntersection::build()
     
       if (auto *f = boost::get<FeaturePtr>(&m2_))
     {
+            if (isDiscrete(*baseFeature()) || isDiscrete(**f))
+            {
+                setDiscreteShape(
+                    discreteBoolean(*baseFeature(), **f, DiscreteBooleanOperation::Intersect) );
+                baseFeature()->unsetLeaf();
+                (*f)->unsetLeaf();
+                return;
+            }
+
             BRepAlgoAPI_Common intersector;
             performBoolean(intersector, *baseFeature(), **f);
             if (!intersector.IsDone())
@@ -122,6 +132,10 @@ void BooleanIntersection::build()
     {
         if (auto *pl = boost::get<DatumPtr>(&m2_))
         {
+            if (isDiscrete(*baseFeature()))
+                throw CADException(shared_from_this(),
+                                   _("intersection with a plane is not supported for discrete geometry!"));
+
             if (!(*pl)->providesPlanarReference())
                 throw CADException(shared_from_this(),
                                    _("intersection: given reference does not provide planar reference!"));
@@ -197,6 +211,12 @@ std::shared_ptr<BooleanIntersection> operator&(FeaturePtr m1, FeaturePtr m2)
   * ~~~~
   * ( <feature expression: feat1> & <feature expression: feat2> ) : feature
   * ~~~~
+  *
+  * If one of the operands is discrete geometry (STL), the operation is done on
+  * triangulated surfaces with CGAL (B-Rep operands are meshed) and the result is discrete.
+  * If both surfaces are closed, the intersection volume is computed.
+  * Otherwise feat1 is clipped by the surface feat2 and the part on the inner side
+  * of feat2 (opposite to its face normals) is kept.
   */
 void BooleanIntersection::insertrule(parser::ISCADParser& ruleset)
 {

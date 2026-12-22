@@ -28,6 +28,7 @@
 #include "base/linearalgebra.h"
 #include "base/analysis.h"
 #include "base/analysislibrary.h"
+#include "base/analysisfeatures.h"
 #include "base/analysisthread.h"
 #include "base/progressdisplayer/textprogressdisplayer.h"
 #include "base/streamtoprogressdisplayer.h"
@@ -199,24 +200,86 @@ void listOFEs(std::ostream& os)
 
 
 
-void listAnalyses(std::ostream& os)
+struct AnalysisProvider
+{
+  std::string label;              ///< module label, or library file name
+  boost::filesystem::path library;
+};
+
+// analysis type => providing add-on library (missing for built-in analyses)
+std::map<std::string, AnalysisProvider> analysisProviders()
 {
   const auto& loader = AnalysisLibraryLoader::analysisLibraries();
 
-  std::map<std::string, std::string> provider;
+  std::map<std::string, AnalysisProvider> provider;
   for (const auto& li: loader.libraryLoadInfo())
   {
     for (const auto& a: li.analyses)
-      provider[a] = li.module.empty() ? li.library.filename().string() : li.module;
+      provider[a] = { li.module.empty() ? li.library.filename().string() : li.module, li.library };
   }
+
+  // analyses from libraries, which were not requested for loading themselves
+  // (e.g. pulled in as dependency of a module library without own .module file)
+  {
+    auto toolkit = insight::sharedObjectContaining(
+        reinterpret_cast<const void*>(&insight::installationPrefix) );
+    auto exe = insight::sharedObjectContaining(
+        reinterpret_cast<const void*>(&analysisProviders) );
+    auto sameFile = [](const boost::filesystem::path& a, const boost::filesystem::path& b)
+    {
+      boost::system::error_code ec;
+      bool eq = boost::filesystem::equivalent(a, b, ec);
+      return !ec && eq;
+    };
+    for (const auto& dl: Analysis::definingLibraries())
+    {
+      if ( provider.count(dl.first) || dl.second.empty()
+          || sameFile(dl.second, toolkit) || sameFile(dl.second, exe) )
+        continue;
+      provider[dl.first] = { dl.second.filename().string(), dl.second };
+    }
+  }
+
+  return provider;
+}
+
+
+
+
+std::string analysisCategory(const std::string& t)
+{
+  try { return Analysis::categories()(t); }
+  catch (...) { return std::string(); }
+}
+
+
+
+
+std::string analysisName(const std::string& t)
+{
+  try
+  {
+    auto d = Analysis::descriptions()(t);
+    if (d.name!=t) return d.name;
+  }
+  catch (...) {}
+  return std::string();
+}
+
+
+
+
+void listAnalyses(std::ostream& os)
+{
+  const auto& loader = AnalysisLibraryLoader::analysisLibraries();
+  (void)loader; // ensure modules are loaded
+
+  auto provider = analysisProviders();
 
   std::map<std::string, std::vector<std::string> > byCategory;
   for (const auto& t: Analysis::availableAnalysisTypes())
   {
-    std::string cat;
-    try { cat = Analysis::categories()(t); }
-    catch (...) {}
-    byCategory[cat].push_back(t);
+    byCategory[analysisCategory(t)].push_back(t);
   }
 
   os << _("Available analysis types:") << "\n";
@@ -229,20 +292,62 @@ void listAnalyses(std::ostream& os)
     os << "\n  " << (c.first.empty() ? std::string("("+std::string(_("uncategorized"))+")") : c.first) << "\n";
     for (const auto& t: c.second)
     {
-      os << "    " << std::left << std::setw(40) << t;
       auto p = provider.find(t);
-      os << " [" << (p==provider.end() ? std::string(_("built-in")) : p->second) << "]\n";
-      try
-      {
-        auto d = Analysis::descriptions()(t);
-        if (!d.name.empty() && d.name!=t)
-          os << "      " << d.name << "\n";
-        if (!d.description.empty())
-          os << "      " << d.description << "\n";
-      }
-      catch (...) {}
+      os << "    " << std::left << std::setw(40) << t
+         << " " << std::setw(16)
+         << ("["+(p==provider.end() ? std::string(_("built-in")) : p->second.label)+"]");
+      auto name = analysisName(t);
+      if (!name.empty()) os << " " << name;
+      os << "\n";
     }
   }
+  os << "\n";
+}
+
+
+
+
+void describeAnalysis(std::ostream& os, const std::string& t)
+{
+  const auto& loader = AnalysisLibraryLoader::analysisLibraries();
+  (void)loader; // ensure modules are loaded
+
+  if (!Analysis::analyses().count(t))
+  {
+    throw insight::Exception(
+        str(boost::format(_("unknown analysis type \"%s\" (see --list-analyses)")) % t) );
+  }
+
+  auto provider = analysisProviders();
+  auto p = provider.find(t);
+
+  AnalysisDescription d;
+  try { d = Analysis::descriptions()(t); }
+  catch (...) {}
+
+  auto cat = analysisCategory(t);
+
+  auto field = [&os](const std::string& label) -> std::ostream&
+  {
+    return os << std::left << std::setw(16) << (label+":") << " ";
+  };
+
+  field(_("Analysis type")) << t << "\n";
+  if (!d.name.empty())
+    field(_("Name")) << d.name << "\n";
+  field(_("Category")) << (cat.empty() ? std::string(_("(uncategorized)")) : cat) << "\n";
+  field(_("Provided by"));
+  if (p==provider.end())
+    os << _("built-in");
+  else
+  {
+    os << p->second.label;
+    if (!p->second.library.empty() && p->second.library.filename().string()!=p->second.label)
+      os << " (" << p->second.library.string() << ")";
+  }
+  os << "\n";
+  if (!d.description.empty())
+    os << "\n" << d.description << "\n";
   os << "\n";
 }
 
@@ -285,6 +390,8 @@ int main(int argc, char *argv[])
       ("list-libraries", _("list the add-on libraries, which were found and loaded, and exit"))
       ("list-ofes", _("list the available OpenFOAM environments and exit"))
       ("list-analyses", _("list the available analysis types and exit"))
+      ("describe-analysis", po::value<std::string>(), _("print name, category, providing library and description of the given analysis type and exit"))
+      ("list-features", po::value<std::string>(), _("list the switchable features (bool, selection, selectable subset, array) and the other parameters of the given analysis type and exit"))
       ("input-file,f", po::value< std::string >(),_("Specifies input file."))
       ("output-file,o", po::value< std::string >(),_("Specifies output file. May be a PDF report or an ISR InsightCAE XML result set."))
 #ifdef HAVE_WT
@@ -430,11 +537,19 @@ int main(int argc, char *argv[])
             }
         }
 
-        if ( vm.count("list-libraries") || vm.count("list-ofes") || vm.count("list-analyses") )
+        if ( vm.count("list-libraries") || vm.count("list-ofes") || vm.count("list-analyses")
+            || vm.count("describe-analysis") || vm.count("list-features") )
         {
             if (vm.count("list-libraries")) listLibraries(std::cout);
             if (vm.count("list-ofes")) listOFEs(std::cout);
             if (vm.count("list-analyses")) listAnalyses(std::cout);
+            if (vm.count("describe-analysis"))
+              describeAnalysis(std::cout, vm["describe-analysis"].as<std::string>());
+            if (vm.count("list-features"))
+            {
+                auto ps = Analysis::defaultParameters()(vm["list-features"].as<std::string>());
+                analysisfeatures::extractFeatures(*ps).print(std::cout);
+            }
             exit(0);
         }
         

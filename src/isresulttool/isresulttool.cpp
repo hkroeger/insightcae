@@ -25,6 +25,7 @@
 #include "base/tools.h"
 #include "base/analysislibrary.h"
 #include "base/resultset.h"
+#include "base/resultsetcomparison.h"
 #include "base/resultelements/chart.h"
 #include "base/resultelements/scalarresult.h"
 #include "base/table.h"
@@ -268,7 +269,8 @@ int main(int argc, char *argv[])
                       "the plot style in gnuplot notation (e.g. 'with lines'; defaults to 'with points'; the 'title' statement is appended automatically).")
         ("saveAs", po::value< string >(),
                       "Save result set to specified file. Will be applied to every loaded set, so make only sense, if a single result set is loaded.")
-        ("display,d", "Display each result file in separate window")
+        ("display,d", "Display each result file in a separate window. "
+                      "Without this option, several result files are shown together in a comparison window.")
         ("input-file,f", po::value< StringList >(),"Specifies input file(s).")
         ("compareplot", po::value< string >(), "Compare plots. Specify path to plot. Append name of the curve with ':'.")
         ("compareplotpoints", po::value< string >(),
@@ -759,7 +761,20 @@ int main(int argc, char *argv[])
         }
 
 
-        if (vm.count("display") || !someActionDone)
+        if (results.size()>1 && !vm.count("display") && !someActionDone)
+        {
+          initializeQApp();
+
+          std::vector<std::string> fnl(fns.begin(), fns.end());
+          QStringList labels;
+          for (const auto& l: insight::distinguishingLabels(fnl))
+            labels << QString::fromStdString(l);
+
+          auto w=new ComparisonViewWindow();
+          w->loadResults(std::move(results), labels);
+          w->show();
+        }
+        else if (vm.count("display") || !someActionDone)
         {
           initializeQApp();
 

@@ -33,6 +33,8 @@
 #include "openfoam/solveroutputanalyzer.h"
 #include "openfoam/caseelements/numerics/meshingnumerics.h"
 #include "openfoam/createpatch.h"
+#include "openfoam/openfoamdict.h"
+#include "base/fileio.h"
 
 #include "boost/regex.hpp"
 #include "boost/iostreams/filtering_stream.hpp"
@@ -104,6 +106,108 @@ std::string getLatestTimeDirectory(
           dir.string().c_str() );
   }
   return tds.rbegin()->second.string();
+}
+
+
+
+
+std::string formatTimeName(double t, int precision)
+{
+  // same formatting as Foam::Time::timeName(t, precision) with timeFormat general
+  std::ostringstream buf;
+  buf.precision(precision);
+  buf << t;
+  return buf.str();
+}
+
+
+
+
+int timeNamePrecision(const std::string& timeName)
+{
+  if (!isNumber(timeName))
+    return 0;
+
+  double t = toNumber<double>(timeName);
+  for (int p=1; p<=18; ++p) // 18 = OpenFOAM's Time::maxPrecision_
+  {
+    if (formatTimeName(t, p)==timeName)
+      return p;
+  }
+  return 0;
+}
+
+
+
+
+int requiredTimePrecision(
+    const boost::filesystem::path& caseDir,
+    bool parallel,
+    int currentPrecision )
+{
+  auto tds = listTimeDirectories(
+      parallel ? caseDir/"processor0" : caseDir );
+  if (tds.empty())
+    return 0;
+
+  auto latest = tds.rbegin()->second.filename().string();
+
+  if (formatTimeName(tds.rbegin()->first, currentPrecision)==latest)
+    return currentPrecision;
+
+  return timeNamePrecision(latest);
+}
+
+
+
+
+bool ensureTimePrecisionCoversTimeDirectories(const boost::filesystem::path& caseDir, bool parallel)
+{
+  auto cdp = caseDir/"system"/"controlDict";
+  if (!boost::filesystem::exists(cdp))
+    return false;
+
+  OFDictData::dict cd;
+  readOpenFOAMDict(cdp, cd);
+
+  if (cd.find("timeFormat")!=cd.end() && cd.getString("timeFormat")!="general")
+    return false;
+
+  int curPrec = 6; // OpenFOAM default
+  if (cd.find("timePrecision")!=cd.end())
+    curPrec = int(cd.getDoubleOrInt("timePrecision"));
+
+  int reqPrec = requiredTimePrecision(caseDir, parallel, curPrec);
+  if (reqPrec<=0 || reqPrec==curPrec)
+    return false;
+
+  std::string content;
+  readFileIntoString(cdp, content);
+
+  boost::regex re("^([ \\t]*timePrecision[ \\t]+)[0-9]+([ \\t]*;)");
+  std::string newEntry = str(format("%d")%reqPrec);
+  if (boost::regex_search(content, re))
+  {
+    content = boost::regex_replace(
+        content, re, "${1}"+newEntry+"${2}" );
+  }
+  else
+  {
+    content += "\ntimePrecision "+newEntry+";\n";
+  }
+
+  {
+    std::ofstream f(cdp.string());
+    f << content;
+  }
+
+  insight::Warning(
+      _("The latest time directory in case %s is named with a time precision of %d digits,"
+        " but the controlDict has timePrecision %d. Changed timePrecision in the controlDict to %d"
+        " (otherwise OpenFOAM would not find the time directory on restart)."),
+      caseDir.string().c_str(), reqPrec, curPrec, reqPrec );
+
+  return true;
 }
 
 

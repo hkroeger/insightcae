@@ -308,6 +308,12 @@ std::string ParameterSet::latexRepresentation(
 
 
 
+std::string ParameterSet::summaryText() const
+{
+  // the children are displayed instead
+  return std::string();
+}
+
 std::string ParameterSet::plainTextRepresentation(int indent) const
 {
   std::string result="\n";
@@ -389,7 +395,8 @@ ParameterSet::appendToNode(
 
   for( auto i=value_.begin(); i!= value_.end(); i++)
   {
-      if (!outProps.filter.matches(*i->second))
+      // hidden parameters are not written (they always keep their default value)
+      if (!i->second->isHidden() && !outProps.filter.matches(*i->second))
       {
         i->second->appendToNode(i->first, doc, *child, outProps);
       }
@@ -427,7 +434,14 @@ ParameterSet::readFromNode(
       for( auto i=value_.begin(); i!= value_.end(); i++)
       {
           nodesTBR.erase(i->first);
-          i->second->readFromNode(i->first, *child);
+
+          // hidden parameters are not read
+          // (a node is silently ignored, if present, e.g. in files
+          // which were written before the parameter became hidden)
+          if (!i->second->isHidden())
+          {
+            i->second->readFromNode(i->first, *child);
+          }
       }
 
       if (nodesTBR.size())
@@ -457,7 +471,7 @@ ParameterSet::readFromNode(
           }
       }
   }
-  else
+  else if (insight::Parameter::warnAboutMissingNodes())
   {
     insight::Warning(
           boost::str(
@@ -666,7 +680,19 @@ const arma::mat& ParameterSet::getVector ( const std::string& name ) const
 
 const boost::filesystem::path ParameterSet::getPath ( const std::string& name, const boost::filesystem::path& basePath ) const
 {
-  return this->get<PathParameter> ( name ) .filePath();
+  // paths are stored relative to the base directory of the parameter set
+  // (e.g. the directory of the input file): return the full path
+  const auto& pp = this->get<PathParameter> ( name );
+  auto fp = pp.filePath();
+  if (!fp.empty() && fp.is_relative())
+  {
+    if (!basePath.empty())
+      return basePath / fp;
+    auto efp = pp.expandedFilePath(true);
+    if (!efp.empty())
+      return efp;
+  }
+  return fp;
 }
 
 
@@ -780,16 +806,38 @@ void ParameterSet::assignFrom( const Element& rhs )
 
 
 
-void ParameterSet::copyMatching(const Element& rhs)
+void ParameterSet::copyMatching(const Element& rhs, IgnoredPaths* ignored)
 {
     auto &osp = dynamic_cast<const ParameterSet&>(rhs);
 
     for (auto &p: osp.value_)
     {
         auto i = value_.find(p.first);
-        if (i!=value_.end())
+        if (i==value_.end())
         {
-            i->second->copyMatching( *p.second );
+            if (ignored) ignored->push_back(p.second->path());
+        }
+        else if (i->second->isHidden())
+        {
+            // hidden parameters keep their value
+            if (ignored)
+            {
+                ignored->push_back(p.second->path()+" (hidden)");
+            }
+        }
+        else if (i->second->type()!=p.second->type())
+        {
+            // different kind of parameter under the same name
+            if (ignored)
+            {
+                ignored->push_back(
+                    str(boost::format("%s (type %s instead of %s)")
+                        % p.second->path() % p.second->type() % i->second->type() ) );
+            }
+        }
+        else
+        {
+            i->second->copyMatching( *p.second, ignored );
         }
     }
 }

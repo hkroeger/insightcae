@@ -1,0 +1,14 @@
+# Example: inclined hole through a block (hole axis tilted by an angle)
+# Keywords: inclined hole, angled hole, oblique, tilted, slanted bore, rotated vector, rot, Schrägbohrung, schräg
+L = 80;  W = 40;  H = 30;
+d = 8;
+alpha = 30*deg;    # tilt of the hole axis from the vertical, around the y axis
+
+block = Box(O, L*EX, W*EY, H*EZ);
+
+# direction: EZ rotated by alpha around EY (rot(vector by angle around axis))
+dir = rot(EZ by alpha around EY);
+c = [L/2, W/2, H/2];   # the hole axis passes through the block centre
+hole = Cylinder(c - H*dir, c + H*dir, d);
+
+part: block - hole;

@@ -116,6 +116,8 @@ public:
     std::vector<std::string> selectionKeys() const override;
     void setSelection ( const std::string& sel ) override;
     const std::string& selection() const override;
+
+    std::string summaryText() const override;
     std::string iconPathForKey(const std::string& key) const override;
 
 
@@ -142,7 +144,7 @@ protected:
 
 public:
     void assignFrom(const Element& p) override;
-    void copyMatching(const Element& p) override;
+    void copyMatching( const Element& rhs, IgnoredPaths* ignored = nullptr ) override;
     void extend(const Element& op) override;
     bool isEqual(const insight::hierarchicalData::Element& op) const override;
 

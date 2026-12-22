@@ -1,0 +1,24 @@
+{
+  "id": "holdout_hole_row",
+  "category": "modify",
+  "description": "replace a hole by a row of holes",
+  "prompt": "Replace the single hole by a row of 5 holes of the same diameter, spaced 20 mm apart along X. The first hole stays where the current hole is.",
+  "script": "plate: Box(O, 120*EX, 40*EY, 8*EZ)\n - Cylinder(20*EX + 20*EY - EZ, ax 10*EZ, 8);\n",
+  "solution": "hole = Cylinder(20*EX + 20*EY - EZ, ax 10*EZ, 8);\nplate: Box(O, 120*EX, 40*EY, 8*EZ)\n - LinearPattern(hole, 20*EX, 5);\n",
+  "checks": [
+    {
+      "type": "builds"
+    },
+    {
+      "type": "feature",
+      "feature": "plate",
+      "volume": 36389.4,
+      "cog": [
+        60,
+        20,
+        4
+      ],
+      "n_faces": 11
+    }
+  ]
+}

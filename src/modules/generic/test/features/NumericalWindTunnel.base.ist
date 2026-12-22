@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Base parameters for the feature tests of "Numerical Wind Tunnel":
+  a 1 m sphere on a very coarse mesh. Only deviations from the defaults are given.
+  object1 (0.5 m sphere 1.5 m behind the first one) is used by geometry/objects=#2.
+-->
+<root>
+	<subset name="geometry">
+		<labeledarray name="objects" labelPattern="object%d">
+			<cadgeometry name="object0" fileName="sphere.stl" source="file"/>
+			<cadgeometry name="object1" fileName="sphere_aft.stl" source="file"/>
+		</labeledarray>
+	</subset>
+	<double name="geometryscale" value="1"/>
+	<subset name="mesh">
+		<int name="nx" value="5"/>
+		<int name="boxlevel" value="0"/>
+		<int name="rearlevel" value="0"/>
+		<int name="lmsurf" value="1"/>
+		<int name="lxsurf" value="1"/>
+		<int name="nlayer" value="0"/>
+	</subset>
+	<subset name="run">
+		<int name="np" value="1"/>
+	</subset>
+	<analysis name="Numerical Wind Tunnel"/>
+</root>

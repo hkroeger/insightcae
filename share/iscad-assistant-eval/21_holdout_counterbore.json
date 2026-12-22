@@ -1,0 +1,29 @@
+{
+  "id": "holdout_counterbore",
+  "category": "create",
+  "description": "plate with a counterbored hole",
+  "prompt": "Create a plate named `plate` of 80 mm (X) x 50 mm (Y) x 12 mm (Z) with a corner at the origin. In the center of the plate, add a through hole of 8 mm diameter along Z with a counterbore of 14 mm diameter and 5 mm depth from the top face.",
+  "script": "",
+  "solution": "plate: Box(O, 80*EX, 50*EY, 12*EZ)\n - Cylinder(40*EX+25*EY-EZ, ax 14*EZ, 8)\n - Cylinder(40*EX+25*EY+7*EZ, ax 6*EZ, 14);\n",
+  "checks": [
+    {
+      "type": "builds"
+    },
+    {
+      "type": "feature",
+      "feature": "plate",
+      "volume": 46878.45,
+      "bbox_size": [
+        80,
+        50,
+        12
+      ],
+      "bbox_min": [
+        0,
+        0,
+        0
+      ],
+      "n_faces": 9
+    }
+  ]
+}

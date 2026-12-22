@@ -106,7 +106,16 @@ SET(INSIGHT_PACKAGE_NAME_SUFFIX "" CACHE STRING "suffix to add to package name (
 
 
 if (CMAKE_TOOLCHAIN_FILE)
-  set(CMAKE_WRAPPER "/opt/mxe/usr/bin/i686-w64-mingw32.shared-cmake" CACHE STRING "required in MXE cross build, cmake is called through wrapper script there")
+  # MXE: the toolchain file is <mxe>/usr/<target>/share/cmake/mxe-conf.cmake,
+  # the matching wrapper script is <mxe>/usr/bin/<target>-cmake
+  get_filename_component(_mxe_target_prefix "${CMAKE_TOOLCHAIN_FILE}/../../.." ABSOLUTE)
+  get_filename_component(_mxe_target "${_mxe_target_prefix}" NAME)
+  get_filename_component(_mxe_usr "${_mxe_target_prefix}" DIRECTORY)
+  set(_mxe_wrapper "${_mxe_usr}/bin/${_mxe_target}-cmake")
+  if (NOT EXISTS "${_mxe_wrapper}")
+    set(_mxe_wrapper "/opt/mxe/usr/bin/x86_64-w64-mingw32.shared-cmake")
+  endif()
+  set(CMAKE_WRAPPER "${_mxe_wrapper}" CACHE STRING "required in MXE cross build, cmake is called through wrapper script there")
 else()
   set(CMAKE_WRAPPER ${CMAKE_COMMAND})
 endif()
@@ -317,6 +326,23 @@ if (INSIGHT_BUILD_TOOLKIT)
 
     find_package(GSL REQUIRED)
 
+    if (WIN32 AND CMAKE_CROSSCOMPILING)
+      # MXE: target python from the python-win package (<target prefix>/python3),
+      # the interpreter (build-time scripts only) is the host python3 of the same minor version
+      foreach(_root ${CMAKE_FIND_ROOT_PATH})
+        file(GLOB _pylib "${_root}/python3/lib/libpython3.[0-9]*.dll.a")
+        if (_pylib AND EXISTS "${_root}/python3/include/Python.h")
+          list(GET _pylib 0 _pylib)
+          set(Python3_INCLUDE_DIR "${_root}/python3/include" CACHE PATH "target python headers")
+          set(Python3_LIBRARY "${_pylib}" CACHE FILEPATH "target python import library")
+          set(INSIGHT_WIN_PYTHON_HOME "${_root}/python3" CACHE PATH "target python installation (python3XY.dll, Lib, DLLs)")
+          break()
+        endif()
+      endforeach()
+      if (NOT Python3_EXECUTABLE)
+        find_program(Python3_EXECUTABLE NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
+      endif()
+    endif()
     find_package(Python3 COMPONENTS Interpreter Development)
     if (Python3_Development_FOUND)
         set(PYTHONLIBS_FOUND ON)
@@ -829,7 +855,7 @@ macro (add_pybindings TARGETNAME IFFILE LIBS)
                    BUILD_WITH_INSTALL_RPATH TRUE
                    INSTALL_RPATH "$ORIGIN/${_pyrel_libdir}"
         )
-    INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/_${PYTARGET}.so DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
+    INSTALL ( FILES $<TARGET_FILE:${PYTARGET}> DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
     INSTALL ( FILES ${CMAKE_SWIG_OUTDIR}/${TARGETNAME}.py DESTINATION ${INSIGHT_INSTALL_PYTHON_PATH_REL}/Insight COMPONENT ${INSIGHT_INSTALL_COMPONENT})
   ENDIF()
 endmacro()

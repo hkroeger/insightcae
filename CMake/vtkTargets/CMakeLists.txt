@@ -71,6 +71,20 @@ if (EXISTS "${VTKDICOM_SOURCE_DIR}/CMakeLists.txt")
       set(VTKDICOM_PYARGS -DPython3_ROOT_DIR=${PY3ROOT})
     endif()
 
+    if (CMAKE_CROSSCOMPILING)
+      # vtk-dicom needs VTK's host wrapping tools in a cross build.
+      # MXE builds them into <mxe>/usr/<build triplet>/vtkCompileTools-9
+      if (NOT VTKCompileTools_DIR)
+        get_filename_component(_mxe_usr "${CMAKE_FIND_ROOT_PATH}" DIRECTORY)
+        file(GLOB _vtkct_dirs "${_mxe_usr}/*/vtkCompileTools-9")
+        if (_vtkct_dirs)
+          list(GET _vtkct_dirs 0 _vtkct_dir)
+        endif()
+        set(VTKCompileTools_DIR "${_vtkct_dir}" CACHE PATH "host VTK compile tools (cross build)")
+      endif()
+      list(APPEND VTKDICOM_PYARGS -DVTKCompileTools_DIR=${VTKCompileTools_DIR})
+    endif()
+
     ExternalProject_Add( vtkdicom
        DOWNLOAD_COMMAND "" # Disable download
        SOURCE_DIR "${VTKDICOM_SOURCE_DIR}"

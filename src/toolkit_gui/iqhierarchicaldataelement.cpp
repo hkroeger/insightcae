@@ -334,14 +334,14 @@ void IQHierarchicalDataElement::executeAction(
     QWidget* parent,
     const insight::ElementAction& action )
 {
-    typedef insight::ElementAction::InputNeed IN;
+    typedef insight::ElementAction::InputNeed Need; // not "IN": empty macro in <windows.h>
 
     insight::ElementAction::Input in;
 
     switch (action.inputNeed)
     {
-    case IN::OpenFile:
-    case IN::SaveFile:
+    case Need::OpenFile:
+    case Need::SaveFile:
     {
         std::set<FileTypeByExtension> filters;
         bool first=true;
@@ -359,7 +359,7 @@ void IQHierarchicalDataElement::executeAction(
             parent,
             QString::fromStdString(
                 action.inputPrompt.empty() ? action.label : action.inputPrompt ),
-            action.inputNeed==IN::OpenFile ? GetFileMode::Open : GetFileMode::Save,
+            action.inputNeed==Need::OpenFile ? GetFileMode::Open : GetFileMode::Save,
             filters );
         if (!fn)
             return;
@@ -367,7 +367,7 @@ void IQHierarchicalDataElement::executeAction(
         break;
     }
 
-    case IN::Text:
+    case Need::Text:
     {
         bool ok=false;
         auto text = QInputDialog::getText(
@@ -383,7 +383,7 @@ void IQHierarchicalDataElement::executeAction(
         break;
     }
 
-    case IN::None:
+    case Need::None:
         break;
     }
 

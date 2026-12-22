@@ -22,11 +22,11 @@ target_include_directories(genericmodules
   PUBLIC ${CMAKE_CURRENT_BINARY_DIR} 
   PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
   )
-if (NOT WIN32)
-    install(TARGETS genericmodules LIBRARY DESTINATION lib)
-else()
-    install(TARGETS genericmodules ARCHIVE DESTINATION lib)
-endif()
+# WIN32: the DLL is a RUNTIME artifact (bin), the import library an ARCHIVE (lib)
+install(TARGETS genericmodules
+    LIBRARY DESTINATION lib
+    ARCHIVE DESTINATION lib
+    RUNTIME DESTINATION bin)
 
 add_shared_file(genericmodules modules.d genericmodules.module)
 add_shared_file(genericmodules generic

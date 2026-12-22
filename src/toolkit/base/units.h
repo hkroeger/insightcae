@@ -21,6 +21,11 @@
 #define UNITS_H
 
 
+#ifdef WIN32
+// <windows.h> (minwindef.h) defines "pascal" as a calling convention macro,
+// which breaks boost::units::si::pascal
+#undef pascal
+#endif
 #include <boost/units/systems/si/energy.hpp>
 #include <boost/units/systems/si/plane_angle.hpp>
 #include <boost/units/systems/angle/degrees.hpp>
@@ -41,6 +46,11 @@
 #include <boost/units/base_units/metric/ton.hpp>
 #include <boost/units/base_units/metric/hour.hpp>
 #include "boost/units/physical_dimensions.hpp"
+#ifdef WIN32
+// <windows.h> (minwindef.h) defines "pascal" as a calling convention macro,
+// which breaks boost::units::si::pascal
+#undef pascal
+#endif
 #include "boost/units/systems/si/codata/physico-chemical_constants.hpp"
 
 

@@ -3,6 +3,49 @@
 # sibling scripts regardless of where the macro is called from.
 set(_INSIGHT_CMAKE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
+
+# On WIN32 (MinGW), export the symbols of a shared library through a .def
+# file generated at link time instead of --export-all-symbols. The .def omits
+# template instantiations of std/boost/arma/Eigen, which every consumer
+# instantiates itself anyway. Needed for libraries with more than 65535
+# external symbols (PE export ordinal limit), e.g. toolkit.
+function(insight_win32_filtered_exports TARGETNAME)
+  if (NOT WIN32)
+    return()
+  endif()
+  if (NOT Python3_EXECUTABLE)
+    find_program(Python3_EXECUTABLE NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
+  endif()
+  # CMAKE_NM may be the host nm (seen with the MXE toolchain), so take the
+  # binutils prefix from the compiler (e.g. x86_64-w64-mingw32.shared-g++)
+  get_filename_component(_cxxdir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  get_filename_component(_cxxname "${CMAKE_CXX_COMPILER}" NAME)
+  string(REGEX REPLACE "(g\\+\\+|c\\+\\+|clang\\+\\+)(\\.exe)?$" "" _prefix "${_cxxname}")
+  find_program(INSIGHT_WIN32_NM NAMES ${_prefix}nm nm
+    HINTS ${_cxxdir} NO_CMAKE_FIND_ROOT_PATH)
+  find_program(INSIGHT_WIN32_CXXFILT NAMES ${_prefix}c++filt c++filt
+    HINTS ${_cxxdir} NO_CMAKE_FIND_ROOT_PATH)
+  if (NOT INSIGHT_WIN32_NM OR NOT INSIGHT_WIN32_CXXFILT)
+    message(FATAL_ERROR "insight_win32_filtered_exports: ${_prefix}nm / ${_prefix}c++filt not found")
+  endif()
+  set(_dir ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${TARGETNAME}_exports)
+  set(_def ${_dir}/${TARGETNAME}.def)
+  file(GENERATE
+    OUTPUT ${_dir}/objects.rsp
+    CONTENT "$<JOIN:$<TARGET_OBJECTS:${TARGETNAME}>,\n>\n"
+  )
+  add_custom_command(TARGET ${TARGETNAME} PRE_LINK
+    COMMAND ${Python3_EXECUTABLE} ${_INSIGHT_CMAKE_DIR}/win32_filtered_def.py
+            ${INSIGHT_WIN32_NM} ${INSIGHT_WIN32_CXXFILT} ${_def} $<TARGET_FILE_NAME:${TARGETNAME}>
+            ${_dir}/objects.rsp
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+    COMMENT "Generating filtered export list for ${TARGETNAME}"
+    VERBATIM
+  )
+  target_link_options(${TARGETNAME} PRIVATE ${_def})
+  set_target_properties(${TARGETNAME} PROPERTIES INSIGHT_FILTERED_EXPORTS ON)
+endfunction()
+
 macro(install_headers NAME HEADERS)
   foreach (_hdr ${HEADERS})
       file (RELATIVE_PATH _relName "${CMAKE_CURRENT_LIST_DIR}" ${_hdr})

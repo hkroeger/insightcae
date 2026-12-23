@@ -55,7 +55,9 @@ if (CMAKE_GENERATOR MATCHES "Ninja" AND NOT DEFINED CMAKE_JOB_POOL_COMPILE)
 endif()
 
 if(WIN32)
- add_link_options(LINKER:--export-all-symbols) ## too big files with debug in WIN32
+ ## too big files with debug in WIN32
+ ## not for targets with a filtered .def file (see insight_win32_filtered_exports)
+ add_link_options("$<$<NOT:$<BOOL:$<TARGET_PROPERTY:INSIGHT_FILTERED_EXPORTS>>>:LINKER:--export-all-symbols>")
  #set(CMAKE_CXX_VISIBILITY_PRESET hidden)
  #set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 endif()
@@ -914,7 +916,15 @@ endif()
 SET(CPACK_PACKAGE_INSTALL_DIRECTORY "CMake ${CMake_VERSION_MAJOR}.${CMake_VERSION_MINOR}")
 
 set(PACKAGE_VERSION ${CPACK_PACKAGE_VERSION_MAJOR}.${CPACK_PACKAGE_VERSION_MINOR}.${CPACK_PACKAGE_VERSION_PATCH})
-if(DPKG_PROGRAM)
+if(WIN32)
+
+  # The Windows installer is made by ci/windows (NSIS). The Linux package
+  # naming below must not be used, even if the cross build container has
+  # dpkg or /etc/os-release: it would put e.g. "~ubuntu-resolute" into
+  # PACKAGE_VERSION and InsightCAEConfigVersion.cmake.
+  message(STATUS "Package version: ${PACKAGE_VERSION}")
+
+elseif(DPKG_PROGRAM)
 
   SET(CPACK_GENERATOR "DEB")
   # Let dpkg-shlibdeps derive the dependencies on system libraries, so that the
@@ -950,7 +960,7 @@ if(DPKG_PROGRAM)
   # dependencies which are not linked (tools, thirdparty packages)
   set(CPACK_DEBIAN_PACKAGE_DEPENDS "${INSIGHT_THIRDPARTY_DEPENDENCIES_PACKAGE}")
 
-else(DPKG_PROGRAM)
+else()
 
  if(EXISTS /etc/redhat-release)
    SET(CPACK_GENERATOR "RPM")
@@ -1001,7 +1011,7 @@ else(DPKG_PROGRAM)
    set(CPACK_RPM_SPEC_MORE_DEFINE "%define __python python3")
  endif()
 
-endif(DPKG_PROGRAM)
+endif()
 
 
 write_basic_package_version_file(
@@ -1012,12 +1022,12 @@ write_basic_package_version_file(
 add_custom_command(
  TARGET cmake_dev_config
  COMMAND ${CMAKE_COMMAND} -E
-     copy ${CMAKE_SOURCE_DIR}/CMake/InsightCAE_CMakeFunctions.cmake ${INSIGHT_CMAKE_CONFIG_DIR_BIN}
+     copy ${CMAKE_SOURCE_DIR}/CMake/InsightCAE_CMakeFunctions.cmake ${CMAKE_SOURCE_DIR}/CMake/win32_filtered_def.py ${INSIGHT_CMAKE_CONFIG_DIR_BIN}
  COMMAND ${CMAKE_COMMAND} -E
      copy ${CMAKE_SOURCE_DIR}/gen-sets.py ${CMAKE_BINARY_DIR}/bin
 )
 install(
-  FILES ${CMAKE_SOURCE_DIR}/CMake/InsightCAE_CMakeFunctions.cmake
+  FILES ${CMAKE_SOURCE_DIR}/CMake/InsightCAE_CMakeFunctions.cmake ${CMAKE_SOURCE_DIR}/CMake/win32_filtered_def.py
   DESTINATION ${INSIGHT_ConfigPackageLocation}
   COMPONENT ${INSIGHT_INSTALL_COMPONENT}
 )

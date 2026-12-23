@@ -467,6 +467,8 @@ endif()
 # --export-all-symbols is not sufficient for signal/slots to work across DLLs
 include(GenerateExportHeader)
 generate_export_header(toolkit)
+# more than 65535 symbols with --export-all-symbols (PE limit)
+insight_win32_filtered_exports(toolkit)
 target_compile_definitions(toolkit PRIVATE toolkit_EXPORTS)
 
 target_precompile_headers(toolkit PRIVATE

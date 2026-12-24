@@ -263,7 +263,17 @@ void ModelFeature::build()
     {
         throw insight::Exception(_("ModelFeature: Model input unspecified!"));
     }
-    model->checkForBuildDuringAccess();    
+    model->checkForBuildDuringAccess();
+
+    // discard the results of a previous build:
+    // on a rebuild, they would collide with the newly copied ones
+    components_.clear();
+    providedSubshapes_.clear();
+    providedFeatureSets_.clear();
+    providedDatums_.clear();
+    refvalues_.clear();
+    refpoints_.clear();
+    refvectors_.clear();
 
     for (auto& c: model->components())
     {

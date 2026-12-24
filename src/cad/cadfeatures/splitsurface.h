@@ -29,6 +29,7 @@ class SplitSurface
 public:
     declareType("SplitSurface");
     void replaceDependency(const DependencyReplacement& repl) override;
+    void addDependencies(DependencyList& dl) const override;
     CREATE_FUNCTION(SplitSurface);
     CLONEABLE(SplitSurface);
 

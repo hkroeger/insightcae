@@ -479,6 +479,7 @@ target_link_libraries(insightcad
 
 
 target_setup_gettext(insightcad insightcad)
+insight_win32_filtered_exports(insightcad)
 
 ## disabled: propduces issue due to "using namespace" statements
 # set_target_properties(insightcad PROPERTIES

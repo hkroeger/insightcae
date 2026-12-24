@@ -8,7 +8,7 @@
 # OCC_OCAF_LIBRARIES - Link this to use OCC OCAF framework
 
 if (NOT INSIGHT_FORCE_OCC)
- find_package(OCE)
+ find_package(OCE QUIET)
 else()
  set(OCE_FOUND FALSE)
 endif()
@@ -27,6 +27,16 @@ else()
  message(STATUS "OCE not found, looking for OpenCASCADE")
  find_package(OpenCASCADE)
  set(OCC_FOUND ${OpenCASCADE_FOUND})
+
+ if (WIN32)
+   # OpenCASCADE's config appends _WIN32_WINNT=0x0601 (Windows 7) to the
+   # directory compile definitions, while Qt6 targets define 0x0A00
+   # (Windows 10, the minimum of Qt6). The mismatch gives a "redefined"
+   # warning in every Qt-using file; use the Qt6 value everywhere.
+   get_directory_property(_occ_defs COMPILE_DEFINITIONS)
+   list(TRANSFORM _occ_defs REPLACE "_WIN32_WINNT=0x0601" "_WIN32_WINNT=0x0A00")
+   set_directory_properties(PROPERTIES COMPILE_DEFINITIONS "${_occ_defs}")
+ endif()
 
  set(OCC_LIBRARIES
      ${OpenCASCADE_FoundationClasses_LIBRARIES}

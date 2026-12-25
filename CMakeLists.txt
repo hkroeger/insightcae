@@ -499,6 +499,11 @@ endmacro(target_setup_gettext)
 
 IF(INSIGHT_BUILD_PYTHONBINDINGS)
   FIND_PACKAGE(SWIG REQUIRED)
+  # SWIG <= 4.2.0 passes by-value std::unique_ptr arguments without std::move
+  # (wrapper compile error "use of deleted function unique_ptr(const unique_ptr&)")
+  IF(SWIG_VERSION VERSION_LESS_EQUAL "4.2.0")
+    MESSAGE(FATAL_ERROR "SWIG ${SWIG_VERSION} found (${SWIG_EXECUTABLE}), but the python bindings need SWIG > 4.2.0 (4.4.0 is known to work). Install a newer SWIG or set INSIGHT_BUILD_PYTHONBINDINGS=OFF.")
+  ENDIF()
   set(UseSWIG_TARGET_NAME_PREFERENCE STANDARD)
   #set(USE_TARGET_INCLUDE_DIRECTORIES TRUE)
   INCLUDE(${SWIG_USE_FILE})

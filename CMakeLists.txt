@@ -55,6 +55,12 @@ if (CMAKE_GENERATOR MATCHES "Ninja" AND NOT DEFINED CMAKE_JOB_POOL_COMPILE)
 endif()
 
 if(WIN32)
+ # one Windows API level for all targets (Qt6 requires Windows 10).
+ # Header-only libraries like boost.asio configure themselves from it:
+ # modules compiled with different values may disagree about the layout
+ # of objects, which are shared between them (e.g. the io_service of Wt)
+ add_compile_definitions(_WIN32_WINNT=0x0A00)
+
  ## too big files with debug in WIN32
  ## not for targets with a filtered .def file (see insight_win32_filtered_exports)
  add_link_options("$<$<NOT:$<BOOL:$<TARGET_PROPERTY:INSIGHT_FILTERED_EXPORTS>>>:LINKER:--export-all-symbols>")

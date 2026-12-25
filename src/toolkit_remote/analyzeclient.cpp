@@ -20,6 +20,8 @@
 
 #include "analyzeclient.h"
 
+#include <typeinfo>
+
 #include "Wt/Json/Object.h"
 #include "Wt/Json/Array.h"
 #include "Wt/Json/Parser.h"
@@ -138,7 +140,6 @@ AnalyzeClientAction::AnalyzeClientAction(
         SimpleCallBack onTimeout )
     : cl_(cl),
       timeoutCallback_(onTimeout),
-      deadline_(cl_.ioService()),
       finished_(false)
 {}
 
@@ -158,9 +159,7 @@ bool AnalyzeClientAction::tryFinish()
     bool expected=false;
     if (finished_.compare_exchange_strong(expected, true))
     {
-        boost::system::error_code ec;
-        deadline_.cancel(ec);
-        return true;
+        return true; // a pending deadline handler does nothing then
     }
     return false;
 }
@@ -180,32 +179,17 @@ bool AnalyzeClientAction::start()
     auto timeout = cl_.timeout();
     if (timeout_.count()>0 && timeout_<timeout)
         timeout = timeout_;
-    deadline_.expires_from_now(
-                boost::posix_time::milliseconds( timeout.count() ) );
-    deadline_.async_wait(
-                [self,this](const boost::system::error_code& ec)
-                {
-                    if (ec==boost::asio::error::operation_aborted)
-                        return; // cancelled: finished in time
-
-                    if (tryFinish())
-                    {
-                        dbg()<<"request timed out"<<std::endl;
-                        {
-                            // the client continues, once the aborted request is done
-                            std::lock_guard<std::mutex> l(cl_.mx_);
-                            if (!cl_.shuttingDown_)
-                                cl_.httpClient_->abort();
-                        }
-                        if (timeoutCallback_)
-                            post(timeoutCallback_);
-                    }
-                });
+    dbg()<<"starting "<<typeid(*this).name()
+         <<" (timeout "<<timeout.count()<<" ms)"<<std::endl;
+    scheduleDeadlineCheck(
+        self, std::chrono::steady_clock::now()+timeout );
 
     bool ok=false;
     try
     {
+        dbg()<<"sending request to "<<cl_.url()<<std::endl;
         ok = doStart();
+        dbg()<<"request "<<(ok?"sent":"not sent")<<std::endl;
     }
     catch (const std::exception& e)
     {
@@ -213,6 +197,46 @@ bool AnalyzeClientAction::start()
         ok = false;
     }
     return ok;
+}
+
+
+void AnalyzeClientAction::scheduleDeadlineCheck(
+    std::weak_ptr<AnalyzeClientAction> action,
+    std::chrono::steady_clock::time_point deadline )
+{
+    auto a = action.lock();
+    if (!a || a->isFinished() || a->cl_.shuttingDown_)
+        return;
+
+    auto remaining = deadline - std::chrono::steady_clock::now();
+    if (remaining <= std::chrono::steady_clock::duration::zero())
+    {
+        a->onDeadline();
+        return;
+    }
+
+    // weak: a finished action shall not be kept alive by the check
+    a->cl_.ioService().schedule(
+        std::min<std::chrono::steady_clock::duration>(
+            remaining, std::chrono::milliseconds(200) ),
+        [action, deadline]() { scheduleDeadlineCheck(action, deadline); } );
+}
+
+
+void AnalyzeClientAction::onDeadline()
+{
+    if (tryFinish())
+    {
+        dbg()<<"request timed out"<<std::endl;
+        {
+            // the client continues, once the aborted request is done
+            std::lock_guard<std::mutex> l(cl_.mx_);
+            if (!cl_.shuttingDown_ && cl_.httpClient_)
+                cl_.httpClient_->abort();
+        }
+        if (timeoutCallback_)
+            post(timeoutCallback_);
+    }
 }
 
 
@@ -564,6 +588,9 @@ void AnalyzeClient::launchAction( std::shared_ptr<AnalyzeClientAction> action )
     insight::CurrentExceptionContext ex("launching analyze client action");
     {
         std::lock_guard<std::mutex> l(mx_);
+        dbg()<<"queueing "<<typeid(*action).name()
+             <<" (pending: "<<pendingActions_.size()
+             <<", request in flight: "<<requestInFlight_<<")"<<std::endl;
         if (shuttingDown_) return;
         pendingActions_.push_back(action);
     }
@@ -580,9 +607,17 @@ void AnalyzeClient::startNextAction()
         {
             std::lock_guard<std::mutex> l(mx_);
             if (shuttingDown_ || requestInFlight_ || pendingActions_.empty())
+            {
+                if (!pendingActions_.empty())
+                    dbg()<<"action deferred (shutting down: "<<shuttingDown_
+                         <<", request in flight: "<<requestInFlight_<<")"<<std::endl;
                 return;
+            }
             if (currentAction_ && !currentAction_->isFinished())
+            {
+                dbg()<<"action deferred: current action not finished"<<std::endl;
                 return;
+            }
 
             next = pendingActions_.front();
             pendingActions_.pop_front();
@@ -608,6 +643,7 @@ void AnalyzeClient::onHttpDone(
         boost::system::error_code err,
         const Wt::Http::Message& response )
 {
+    dbg()<<"http request done, err="<<err<<std::endl;
     std::shared_ptr<AnalyzeClientAction> action;
     {
         std::lock_guard<std::mutex> l(mx_);
@@ -646,6 +682,8 @@ AnalyzeClient::AnalyzeClient(
                   std::placeholders::_1, std::placeholders::_2) );
 
   ioService_.start();
+  dbg()<<"analyze client for "<<url_
+       <<": io service threads: "<<ioService_.threadCount()<<std::endl;
 }
 
 
@@ -764,10 +802,13 @@ void AnalyzeClient::launchAnalysis(
 
 void AnalyzeClient::queryStatus(
         QueryStatusAction::Callback onStatusAvailable,
-        AnalyzeClientAction::SimpleCallBack onTimeout )
+        AnalyzeClientAction::SimpleCallBack onTimeout,
+        std::chrono::milliseconds timeout )
 {
-    launchAction( std::make_shared<QueryStatusAction>(
-                      *this, onStatusAvailable, onTimeout ) );
+    auto a = std::make_shared<QueryStatusAction>(
+                      *this, onStatusAvailable, onTimeout );
+    a->setTimeout(timeout);
+    launchAction(a);
 }
 
 

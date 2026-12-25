@@ -7,6 +7,9 @@
 
 #include "remotetest.h"
 
+#include "boost/process/v1.hpp"
+#include <iterator>
+
 
 using namespace insight;
 using namespace insight::remotetest;
@@ -71,6 +74,68 @@ int main(int argc, char* argv[])
         int v = parseWslVersion(
             "  NAME   STATE   VERSION\n", "Ubuntu" );
         check(v==-1, "expected -1, got %d", v);
+    });
+
+
+    // run a script with "bash -lc" (as wsl.exe --exec does), return stdout
+    auto runBash = [](const std::string& script)
+    {
+        boost::process::ipstream out;
+        boost::process::child c(
+            boost::filesystem::path("/bin/bash"),
+            boost::process::args(std::vector<std::string>{"-lc", script}),
+            boost::process::std_in < boost::process::null,
+            boost::process::std_out > out );
+        std::string r(
+            (std::istreambuf_iterator<char>(out)),
+            std::istreambuf_iterator<char>() );
+        c.wait();
+        return r;
+    };
+
+    const std::vector<std::string> commands = {
+        "echo \"a  b\" 'c \"d\"' \\\\x",
+        "x=1\nif [ $x = 1 ]; then echo \"multi line\"; fi",
+        // shape of RemoteRun::launchRemoteExecutionServer, wrapped as
+        // LinuxRemoteServer::launchBackgroundProcess does
+        "setsid bash -c "+shellQuote(
+              "echo  --workdir=\"/tmp/my dir\" --server --port 8090 param.ist"
+              "; echo \"[exited with code $?]\"" )
+            +" </dev/null 2>&1 & echo PID===$!===PID; wait"
+    };
+
+
+    tr.run("WSL bash script contains no double quotes and backslashes", [&]()
+    {
+        for (const auto& cmd: commands)
+        {
+            auto s = wslBashScript(cmd);
+            check(s.find_first_of("\"\\")==std::string::npos,
+                  "script for command \"%s\" contains a double quote or backslash: %s",
+                  cmd.c_str(), s.c_str() );
+        }
+    });
+
+
+    tr.run("WSL bash script executes the command unchanged", [&]()
+    {
+        for (const auto& cmd: commands)
+        {
+            auto expected = runBash(cmd);
+            auto got = runBash(wslBashScript(cmd));
+            // the PID differs between runs
+            boost::regex pid("PID===[0-9]+===PID");
+            check(boost::regex_search(got, pid)==boost::regex_search(expected, pid),
+                  "PID marker mismatch: got \"%s\"", got.c_str());
+            expected = boost::regex_replace(expected, pid, "PID");
+            got = boost::regex_replace(got, pid, "PID");
+            check(got==expected,
+                  "command \"%s\": output \"%s\", expected \"%s\"",
+                  cmd.c_str(), got.c_str(), expected.c_str() );
+        }
+        auto launched = runBash(wslBashScript(commands[2]));
+        check( launched.find("--workdir=/tmp/my dir --server")!=std::string::npos,
+               "quoted arguments did not arrive: \"%s\"", launched.c_str() );
     });
 
 

@@ -30,6 +30,14 @@ class DependencyReplacement
 
     void replaceDependencyIn(DependencySource& ds) const;
 
+    /**
+     * true, if ds depends (directly or indirectly) on the replaced object.
+     * Only then the replacement is propagated into ds.
+     * Otherwise unrelated, shared entities (e.g. a model referenced from
+     * an enclosing scope) would be invalidated and rebuilt needlessly.
+     */
+    bool affects(const DependencySource& ds) const;
+
 public:
     DependencyReplacement(
         const DependencySource* _o,
@@ -49,7 +57,8 @@ public:
         }
         else
         {
-            if (auto dep=dynamic_cast<const DependencySource*>(t.get()))
+            auto dep=dynamic_cast<const DependencySource*>(t.get());
+            if (dep && affects(*dep))
             {
                 replaceDependencyIn(
                     const_cast<DependencySource&>(*dep) );
@@ -69,7 +78,8 @@ public:
         }
         else
         {
-            if (auto dep=std::dynamic_pointer_cast<DependencySource>(t))
+            auto dep=std::dynamic_pointer_cast<DependencySource>(t);
+            if (dep && affects(*dep))
             {
                 replaceDependencyIn(*dep);
             }

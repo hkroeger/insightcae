@@ -290,13 +290,21 @@ void LinuxRemoteServer::ProcessGroupJob::kill()
         "kill -TERM -- -"+g+" 2>/dev/null || exit 0; "
         "for i in $(seq 1 50); do "+alive+" || exit 0; sleep 0.1; done; "
         "kill -KILL -- -"+g+" 2>/dev/null; exit 0",
-        true );
+        true,
+        // no inherited handles (wsl.exe may otherwise wait on the console)
+        boost::process::std_in < boost::process::null,
+        boost::process::std_out > boost::process::null,
+        boost::process::std_err > boost::process::null );
 }
 
 
 bool LinuxRemoteServer::ProcessGroupJob::isRunning()
 {
-  return server_.executeCommand( processGroupAliveCommand(pgid_), false ) == 0;
+  return server_.executeCommand(
+        processGroupAliveCommand(pgid_), false,
+        boost::process::std_in < boost::process::null,
+        boost::process::std_out > boost::process::null,
+        boost::process::std_err > boost::process::null ) == 0;
 }
 
 

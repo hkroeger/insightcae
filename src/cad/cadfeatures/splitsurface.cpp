@@ -141,11 +141,22 @@ SplitSurface::SplitSurface(FeaturePtr featToSplit, Tools tools)
 
 void SplitSurface::replaceDependency(const DependencyReplacement& repl)
 {
+    DerivedFeature::replaceDependency(repl);
     for (auto& t: tools_)
     {
         repl(boost::fusion::get<0>(t));
     }
     invalidate();
+}
+
+void SplitSurface::addDependencies(DependencyList& dl) const
+{
+    DerivedFeature::addDependencies(dl);
+    for (auto t: boost::adaptors::index(tools_))
+    {
+        DepListInserter(dl, "tool"+std::to_string(t.index()))
+            (boost::fusion::get<0>(t.value()));
+    }
 }
 
 

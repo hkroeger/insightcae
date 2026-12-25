@@ -10,6 +10,7 @@
 #include "base/rapidxml.h"
 #include "base/tools.h"
 #include "base/shelltools.h"
+#include "base/base64.h"
 #include "openfoam/openfoamcase.h"
 
 #include "rapidxml/rapidxml_print.hpp"
@@ -53,6 +54,14 @@ std::shared_ptr<RemoteServer> WSLLinuxServer::Config::instance() const
 }
 
 
+std::string wslBashScript(const std::string& command)
+{
+    // "source" runs the command in the calling shell itself,
+    // so "$!", "wait", "exit" etc. behave as with "bash -c <command>"
+    return "source <(base64 -d <<<"+base64_encode(command)+")";
+}
+
+
 std::pair<boost::filesystem::path,std::vector<std::string> >
 WSLLinuxServer::Config::commandAndArgs(const std::string& command) const
 {
@@ -60,10 +69,11 @@ WSLLinuxServer::Config::commandAndArgs(const std::string& command) const
     // command line to the default shell of the distribution, which parses it
     // once more (e.g. "$!" or "$$" would be expanded by that shell).
     // This way, the command is evaluated exactly once (as with ssh).
+    // The command is passed base64-encoded, see wslBashScript.
     return {
         WSLcommand(),
         { "-d", distributionLabel_,
-         "--exec", "bash", "-lc", command }
+         "--exec", "bash", "-lc", wslBashScript(command) }
     };
 }
 

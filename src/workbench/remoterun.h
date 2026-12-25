@@ -58,6 +58,7 @@ public:
       std::chrono::milliseconds contactInterval {2000};
       std::chrono::milliseconds pollInterval {1000};
       std::chrono::milliseconds requestTimeout {15*60*1000};
+      std::chrono::milliseconds contactRequestTimeout {10000}; // for each status query while waiting for contact
       int maxFailedStatusQueries = 5; // consecutive failed status queries until contact is considered lost
       std::chrono::milliseconds cancelRequestTimeout {10000}; // for the kill/exit requests upon cancellation
   };

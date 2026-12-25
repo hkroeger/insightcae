@@ -23,6 +23,18 @@ int parseWslVersion(
 
 
 /**
+ * @brief wslBashScript
+ * wraps a shell command into a script for "bash -c", which contains
+ * neither double quotes nor backslashes (the command is transported base64-encoded).
+ * boost.process (Windows) doubles embedded double quotes when building the
+ * command line of wsl.exe, which wsl.exe does not parse back correctly:
+ * the argument gets split (bash reports "unexpected EOF while looking for matching ...").
+ * An argument without double quotes and backslashes always survives the round trip intact.
+ */
+std::string wslBashScript(const std::string& command);
+
+
+/**
  * @brief The WSLLinuxServer class
  * local WSL instance (not on a remote machine!)
  */

@@ -44,7 +44,6 @@
 #include "base/resultset.h"
 #include "base/progressdisplayer.h"
 #include "boost/variant.hpp"
-#include "boost/asio/deadline_timer.hpp"
 
 
 namespace insight
@@ -124,8 +123,18 @@ protected:
     void post(std::function<void()> f);
 
 private:
-    boost::asio::deadline_timer deadline_;
+    // The timeout is checked by short handlers, scheduled through
+    // Wt::WIOService::schedule, until the action is finished
+    // (no own asio timer on the io service of the Wt library: on Windows,
+    // the construction of a boost::asio::deadline_timer by this module
+    // on that io service blocked. Short intervals: Wt::WIOService::stop
+    // waits for the pending handlers, which cannot be cancelled)
     std::atomic<bool> finished_;
+
+    static void scheduleDeadlineCheck(
+        std::weak_ptr<AnalyzeClientAction> action,
+        std::chrono::steady_clock::time_point deadline );
+    void onDeadline();
 
     /**
      * @brief tryFinish
@@ -409,8 +418,13 @@ public:
       AnalyzeClientAction::SimpleCallBack onTimeout
       );
 
+  /**
+   * @param timeout
+   * shorter timeout than the one of the client (zero: client's timeout)
+   */
   void queryStatus( QueryStatusAction::Callback onStatusAvailable,
-                    AnalyzeClientAction::SimpleCallBack onTimeout );
+                    AnalyzeClientAction::SimpleCallBack onTimeout,
+                    std::chrono::milliseconds timeout = std::chrono::milliseconds(0) );
 
   /**
    * @param timeout

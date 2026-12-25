@@ -224,6 +224,12 @@ insight::AnalysisLibraryLoader::analysisLibraries();
 // %feature("director") Analysis;
 %include "base/boost_include.h"
 %include "base/factory.h"
+
+// make the type known to SWIG, so that the generated code uses the qualified
+// name insight::FileStorageInfo: unqualified, it is ambiguous on Windows
+// (enumerator FileStorageInfo of FILE_INFO_BY_HANDLE_CLASS in <winbase.h>)
+namespace insight { struct FileStorageInfo; }
+
 %include "base/hierarchicalelement.h"
 %include "base/parameter.h"
 %include "base/parameters/simpleparameter.h" // before the derived parameters (e.g. SelectionParameter : IntParameter)

@@ -322,10 +322,23 @@ void RemoteRun::waitForContact( int maxAttempts )
 
     try {
 
-        insight::dbg()<<"waiting for contact"<<std::endl;
+        insight::dbg()<<"waiting for contact ("<<maxAttempts<<" attempts left)"<<std::endl;
 
         checkIfCancelled();
 
+        // diagnostics: shows, whether the io service still processes handlers
+        // while the status request is pending
+        if (maxAttempts==timing_.contactAttempts)
+        {
+            for (int s: {1, 5})
+            {
+                ac_->ioService().schedule(
+                    std::chrono::seconds(s),
+                    [s]() { insight::dbg()<<"io service alive after "<<s<<" s"<<std::endl; } );
+            }
+        }
+
+        insight::dbg()<<"sending status query"<<std::endl;
         ac_->queryStatus(
                 [this,scheduleNextAttempt](insight::QueryStatusAction::Result r)
                 {
@@ -345,7 +358,8 @@ void RemoteRun::waitForContact( int maxAttempts )
                     }
                 },
 
-                scheduleNextAttempt
+                scheduleNextAttempt,
+                timing_.contactRequestTimeout
         );
 
     } catch (...) { onError(std::current_exception()); }
@@ -961,7 +975,13 @@ void RemoteRun::onCancel()
 
 void RemoteRun::cancelRemoteRun()
 {
-    if (!claimEnd()) return; // has ended already
+    insight::dbg()<<"cancel remote run requested"<<std::endl;
+
+    if (!claimEnd())
+    {
+        insight::dbg()<<"remote run has ended already, nothing to cancel"<<std::endl;
+        return;
+    }
 
     insight::dbg()<<"cancel remote run"<<std::endl;
 

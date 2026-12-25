@@ -664,3 +664,30 @@ msgstr "Wait"
 #, c-format
 msgid "Input file does not exist: %s"
 msgstr "Input file does not exist: %s"
+
+msgid "&File"
+msgstr "&File"
+
+msgid "&New analysis..."
+msgstr "&New analysis..."
+
+msgid "Open &Recent"
+msgstr "Open &Recent"
+
+msgid "&Quit"
+msgstr "&Quit"
+
+msgid "&Edit"
+msgstr "&Edit"
+
+msgid "Save parameter set &as..."
+msgstr "Save parameter set &as..."
+
+msgid "&Close analysis"
+msgstr "&Close analysis"
+
+msgid "Reference results for &comparison..."
+msgstr "Reference results for &comparison..."
+
+msgid "Compare with reference results"
+msgstr "Compare with reference results"

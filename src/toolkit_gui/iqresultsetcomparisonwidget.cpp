@@ -22,6 +22,7 @@
 #include <QTreeView>
 #include <QVBoxLayout>
 
+#include <functional>
 #include <map>
 
 namespace insight {
@@ -165,6 +166,20 @@ void IQResultSetComparisonWidget::loadResults(
     chartCache_.clear();
     chartModes_.clear();
 
+    // remember the selected element, to show it again after reloading
+    std::string selectedPath;
+    if (model_)
+    {
+        auto ci = toc_->currentIndex();
+        if (ci.isValid())
+            if (auto *n = model_->nodeOfIndex(ci))
+                selectedPath = n->path;
+    }
+
+    // the displayed content refers to the old sets
+    qDeleteAll(content_->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly));
+    delete content_->layout();
+
     auto *oldModel = model_;
     model_ = new IQResultSetComparisonModel(std::move(results), labels, this);
     toc_->setModel(model_);
@@ -188,6 +203,26 @@ void IQResultSetComparisonWidget::loadResults(
 
     for (int c=0; c<model_->columnCount(); ++c)
         toc_->resizeColumnToContents(c);
+
+    if (!selectedPath.empty())
+    {
+        std::function<QModelIndex(const QModelIndex&)> findPath =
+            [this,&selectedPath,&findPath](const QModelIndex& parent) -> QModelIndex
+        {
+            for (int r=0; r<model_->rowCount(parent); ++r)
+            {
+                auto idx = model_->index(r, 0, parent);
+                auto *n = model_->nodeOfIndex(idx);
+                if (n->path==selectedPath) return idx;
+                if (selectedPath.rfind(n->path+"/", 0)==0)
+                    return findPath(idx);
+            }
+            return QModelIndex();
+        };
+        auto idx = findPath(QModelIndex());
+        if (idx.isValid())
+            toc_->setCurrentIndex(idx);
+    }
 
     if (isVisible())
         adjustSplitter();

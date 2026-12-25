@@ -6,16 +6,53 @@
 
 #include "iqaddfilterdialog.h"
 #include "iqbackgroundtask.h"
+#include "iqresultsetcomparisonwidget.h"
 
 #include <QFileDialog>
 #include <QCheckBox>
 #include <qmessagebox.h>
 #include <QTimer>
 #include <QShowEvent>
+#include <QStackedWidget>
+#include <QLabel>
+#include <QVBoxLayout>
 
 #include "base/cppextensions.h"
+#include "boost/filesystem.hpp"
 #include "rapidxml/rapidxml_print.hpp"
 #include "qtextensions.h"
+
+bool ReferenceResultSet::ensureLoaded()
+{
+    if (!results)
+    {
+        if (!boost::filesystem::exists(file))
+        {
+            // the XML reader would terminate the program
+            error = _("file not found");
+            return false;
+        }
+        try
+        {
+            results = insight::ResultSet::createFromFile(file);
+            error.clear();
+        }
+        catch (const std::exception& e)
+        {
+            results.reset();
+            error = QString::fromStdString(e.what());
+        }
+        catch (...)
+        {
+            results.reset();
+            error = _("unknown error");
+        }
+    }
+    return bool(results);
+}
+
+
+
 
 IQResultSetDisplayerWidget::IQResultSetDisplayerWidget(QWidget *parent) :
     QWidget(parent),
@@ -23,9 +60,35 @@ IQResultSetDisplayerWidget::IQResultSetDisplayerWidget(QWidget *parent) :
     filteredResultsModel_(nullptr),
     filterModel_(new IQResultSetFilterModel(this)),
     tocWidthAdjustPending_(false),
+    currentResultsLabel_(_("current")),
+    comparisonMode_(false),
+    comparisonDirty_(true),
     ui(new Ui::IQResultSetDisplayerWidget)
 {
     ui->setupUi(this);
+
+    // page 0: display of the current results only,
+    // page 1: side-by-side comparison with the reference results
+    stack_ = new QStackedWidget;
+    ui->horizontalLayout->removeWidget(ui->hsplitter);
+    singleView_ = ui->hsplitter;
+    stack_->addWidget(singleView_);
+
+    comparisonPage_ = new QWidget;
+    {
+        auto *l = new QVBoxLayout(comparisonPage_);
+        l->setContentsMargins(0,0,0,0);
+        comparisonInfo_ = new QLabel;
+        comparisonInfo_->setWordWrap(true);
+        comparisonInfo_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+        comparisonInfo_->hide();
+        l->addWidget(comparisonInfo_);
+        comparisonView_ = new insight::IQResultSetComparisonWidget;
+        l->addWidget(comparisonView_);
+    }
+    stack_->addWidget(comparisonPage_);
+
+    ui->horizontalLayout->addWidget(stack_);
 
     ui->lvResultElementFilters->setModel(filterModel_);
 
@@ -121,6 +184,7 @@ void IQResultSetDisplayerWidget::loadResults(
     }
     else
     {
+        ui->lvFilteredResultSetToC->setModel(nullptr);
         resultsModel_=nullptr;
         filteredResultsModel_=nullptr;
     }
@@ -149,6 +213,144 @@ void IQResultSetDisplayerWidget::loadResults(
         // sizing now would collapse both panes, so defer until shown
         tocWidthAdjustPending_=true;
     }
+
+    markComparisonDirty();
+}
+
+
+
+void IQResultSetDisplayerWidget::markComparisonDirty()
+{
+    comparisonDirty_=true;
+    updateComparisonIfNeeded();
+}
+
+
+
+void IQResultSetDisplayerWidget::updateComparisonIfNeeded()
+{
+    // rebuild only when actually displayed (cloning the sets is not free)
+    if (!comparisonMode_ || !comparisonDirty_ || !isVisible())
+        return;
+
+    comparisonDirty_=false;
+
+    std::vector<std::unique_ptr<insight::ResultSet> > sets;
+    QStringList labels;
+
+    if (hasResults())
+    {
+        sets.push_back(
+            resultsModel_->resultSet().cloneAs<insight::ResultSet>() );
+        labels << currentResultsLabel_;
+    }
+
+    QStringList failed;
+    for (auto& r: references_)
+    {
+        bool hadError = !r.error.isEmpty();
+        if (!r.results && hadError) continue; // don't retry on every update
+
+        if (r.ensureLoaded())
+        {
+            sets.push_back(r.results->cloneAs<insight::ResultSet>());
+            labels << r.label;
+        }
+        else
+        {
+            failed << QString("%1 (%2): %3")
+                          .arg(r.label,
+                               QString::fromStdString(r.file.string()),
+                               r.error);
+        }
+    }
+
+    QStringList info;
+    if (!hasResults())
+        info << _("There are no current results. Only the reference results are shown.");
+    if (references_.size()>0 && sets.size()<=size_t(hasResults()?1:0))
+        info << _("None of the reference result sets could be loaded.");
+    comparisonInfo_->setText(info.join("\n"));
+    comparisonInfo_->setVisible(!info.isEmpty());
+
+    comparisonView_->loadResults(std::move(sets), labels);
+
+    if (!failed.isEmpty())
+    {
+        QMessageBox::warning(
+            this, _("Reference results"),
+            _("The following reference result sets could not be loaded:\n")
+                + failed.join("\n") );
+    }
+}
+
+
+
+void IQResultSetDisplayerWidget::setReferenceResults(const ReferenceResultSetList &refs)
+{
+    references_=refs;
+    markComparisonDirty();
+    Q_EMIT referenceResultsChanged();
+}
+
+
+
+const ReferenceResultSetList &IQResultSetDisplayerWidget::referenceResults() const
+{
+    return references_;
+}
+
+
+
+bool IQResultSetDisplayerWidget::hasReferenceResults() const
+{
+    return !references_.empty();
+}
+
+
+
+void IQResultSetDisplayerWidget::setCurrentResultsLabel(const QString &label)
+{
+    if (label!=currentResultsLabel_)
+    {
+        currentResultsLabel_=label;
+        markComparisonDirty();
+    }
+}
+
+
+
+const QString &IQResultSetDisplayerWidget::currentResultsLabel() const
+{
+    return currentResultsLabel_;
+}
+
+
+
+bool IQResultSetDisplayerWidget::comparisonMode() const
+{
+    return comparisonMode_;
+}
+
+
+
+const insight::IQResultSetComparisonWidget *
+IQResultSetDisplayerWidget::comparisonView() const
+{
+    return comparisonView_;
+}
+
+
+
+void IQResultSetDisplayerWidget::setComparisonMode(bool on)
+{
+    if (on==comparisonMode_) return;
+
+    comparisonMode_=on;
+    stack_->setCurrentWidget(on ? comparisonPage_ : singleView_);
+    updateComparisonIfNeeded();
+
+    Q_EMIT comparisonModeChanged(on);
 }
 
 
@@ -185,6 +387,7 @@ void IQResultSetDisplayerWidget::showEvent(QShowEvent *event)
         tocWidthAdjustPending_=false;
         QTimer::singleShot(0, this, &IQResultSetDisplayerWidget::adjustToCWidth);
     }
+    updateComparisonIfNeeded();
 }
 
 bool IQResultSetDisplayerWidget::hasResults() const

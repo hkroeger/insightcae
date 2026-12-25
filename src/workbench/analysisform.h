@@ -119,6 +119,26 @@ protected:
 
 
   IQResultSetDisplayerWidget* resultsViewer_;
+
+  /**
+   * the parameter file, under which the reference results
+   * for comparison are stored in the settings (empty: not stored yet)
+   */
+  boost::filesystem::path referenceResultsSettingsFile_;
+
+  static QString referenceResultsSettingsGroup(const boost::filesystem::path& istFile);
+
+  /**
+   * write the reference results list into the settings
+   * (under referenceResultsSettingsFile_)
+   */
+  void storeReferenceResults() const;
+
+  /**
+   * read the reference results list for the given parameter file from the settings
+   * @return false, if there is no entry for that file
+   */
+  bool restoreReferenceResults(const boost::filesystem::path& istFile);
   IQSupplementedInputDataModel supplementedInputDataModel_;
   
   // ====================================================================================
@@ -336,6 +356,8 @@ public:
    * Differs, since the layout depends on the presence of a visualizer and a wizard.
    */
   QString parameterEditorStateKey() const;
+
+  void onEditReferenceResults();
 
   void saveState(
       rapidxml::xml_document<>& doc,

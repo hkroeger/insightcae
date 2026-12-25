@@ -98,7 +98,7 @@ void WorkbenchMainWindow::updateRecentFileActions()
   for (size_t j = numRecentFiles; j < recentFileActs_.size(); ++j)
       recentFileActs_[j]->setVisible(false);
 
-  separatorAct_->setVisible(numRecentFiles > 0);
+  recentMenu_->setEnabled(numRecentFiles > 0);
 }
 
 
@@ -179,30 +179,40 @@ WorkbenchMainWindow::WorkbenchMainWindow(bool logToConsole)
   // connect(mdiArea_, &QMdiArea::subWindowActivated,
   //         this, &WorkbenchMainWindow::onAnalysisFormActivated);
 
-  QMenu *analysisMenu = menuBar()->addMenu( _("&Analysis") );
+  fileMenu_ = menuBar()->addMenu( _("&File") );
 
-  QAction* a = new QAction( _("New..."), this);
-  a->setShortcut(Qt::ControlModifier | Qt::Key_N);
+  QAction* a = new QAction( _("&New analysis..."), this);
+  a->setShortcut(QKeySequence::New);
   connect(a, &QAction::triggered,
           this, [&]() { newAnalysis(); } );
-  analysisMenu->addAction( a );
+  fileMenu_->addAction( a );
 
-  a = new QAction(_("Open..."), this);
-  a->setShortcut(Qt::ControlModifier | Qt::Key_O);
+  a = new QAction(_("&Open..."), this);
+  a->setShortcut(QKeySequence::Open);
   connect(a, &QAction::triggered, this, &WorkbenchMainWindow::onOpenAnalysis );
-  analysisMenu->addAction( a );
+  fileMenu_->addAction( a );
 
-  separatorAct_ = analysisMenu->addSeparator();
+  recentMenu_ = fileMenu_->addMenu( _("Open &Recent") );
   for (size_t i = 0; i < recentFileActs_.size(); ++i)
   {
       recentFileActs_[i] = new QAction(this);
 
       recentFileActs_[i]->setVisible(false);
-      analysisMenu->addAction(recentFileActs_[i]);
+      recentMenu_->addAction(recentFileActs_[i]);
 
       connect(recentFileActs_[i], SIGNAL(triggered()),
               this, SLOT(openRecentFile()));
   }
+
+  // analysis-specific entries (save, close) are inserted before this separator
+  fileMenuDynamicAnchor_ = fileMenu_->addSeparator();
+
+  a = new QAction(_("&Quit"), this);
+  a->setShortcut(QKeySequence::Quit);
+  a->setMenuRole(QAction::QuitRole);
+  connect(a, &QAction::triggered, this, &QWidget::close );
+  fileMenu_->addAction( a );
+
   updateRecentFileActions();
 
   settingsMenu_ = menuBar()->addMenu( _("&Settings") );

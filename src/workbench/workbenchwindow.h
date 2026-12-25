@@ -73,7 +73,7 @@ Q_OBJECT
 private:
   // SDMdiArea *mdiArea_;
 
-  QAction *separatorAct_;
+  QMenu *recentMenu_;
   std::array<QAction *,5> recentFileActs_;
 
   QTabWidget *tw;
@@ -91,6 +91,12 @@ private:
   bool installationWasChecked_=false;
 
 public:
+  QMenu* fileMenu_;
+  /**
+   * separator in the file menu, before which the
+   * analysis-specific (dynamic) file actions are inserted
+   */
+  QAction* fileMenuDynamicAnchor_;
   QMenu* settingsMenu_;
 
    QPointer<WidgetWithDynamicMenuEntries> lastActive_;

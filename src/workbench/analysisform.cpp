@@ -47,6 +47,7 @@
 
 //#include "parameterwrapper.h"
 #include "iqresultsetmodel.h"
+#include "iqreferenceresultsetsdialog.h"
 #include "iqhierarchicaldatafilterproxymodel.h"
 
 #include <QMessageBox>
@@ -69,6 +70,7 @@
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
 #include <QLabel>
+#include <QCryptographicHash>
 
 #include "email.h"
 
@@ -93,6 +95,114 @@
 namespace fs = boost::filesystem;
 
 
+
+
+
+
+QString AnalysisForm::referenceResultsSettingsGroup(const boost::filesystem::path &istFile)
+{
+    // file paths contain characters with special meaning in QSettings keys
+    auto h = QCryptographicHash::hash(
+        QString::fromStdString(istFile.string()).toUtf8(),
+        QCryptographicHash::Sha1 );
+    return "referenceResults/"+QString::fromLatin1(h.toHex());
+}
+
+
+
+
+void AnalysisForm::storeReferenceResults() const
+{
+    if (referenceResultsSettingsFile_.empty()) return;
+
+    QSettings settings("silentdynamics", "workbench");
+    auto grp = referenceResultsSettingsGroup(referenceResultsSettingsFile_);
+    settings.remove(grp);
+
+    const auto& refs = resultsViewer_->referenceResults();
+    if (refs.empty()) return;
+
+    settings.beginGroup(grp);
+    settings.setValue("parameterFile", QString::fromStdString(referenceResultsSettingsFile_.string()));
+    settings.setValue("currentLabel", resultsViewer_->currentResultsLabel());
+    settings.setValue("comparisonMode", resultsViewer_->comparisonMode());
+    settings.beginWriteArray("sets", int(refs.size()));
+    for (int i=0; i<int(refs.size()); ++i)
+    {
+        settings.setArrayIndex(i);
+        settings.setValue("file", QString::fromStdString(refs[size_t(i)].file.string()));
+        settings.setValue("label", refs[size_t(i)].label);
+    }
+    settings.endArray();
+    settings.endGroup();
+}
+
+
+
+
+bool AnalysisForm::restoreReferenceResults(const boost::filesystem::path &istFile)
+{
+    QSettings settings("silentdynamics", "workbench");
+    auto grp = referenceResultsSettingsGroup(istFile);
+    if (!settings.contains(grp+"/sets/size"))
+        return false;
+
+    referenceResultsSettingsFile_=istFile;
+
+    settings.beginGroup(grp);
+    ReferenceResultSetList refs;
+    int n=settings.beginReadArray("sets");
+    for (int i=0; i<n; ++i)
+    {
+        settings.setArrayIndex(i);
+        ReferenceResultSet r;
+        r.file=settings.value("file").toString().toStdString();
+        r.label=settings.value("label").toString();
+        refs.push_back(r); // loaded on demand
+    }
+    settings.endArray();
+
+    auto lbl=settings.value("currentLabel").toString();
+    bool cmp=settings.value("comparisonMode", false).toBool();
+    settings.endGroup();
+
+    if (!lbl.isEmpty())
+        resultsViewer_->setCurrentResultsLabel(lbl);
+    resultsViewer_->setReferenceResults(refs);
+    resultsViewer_->setComparisonMode(cmp && !refs.empty());
+
+    return true;
+}
+
+
+
+
+void AnalysisForm::onEditReferenceResults()
+{
+    IQReferenceResultSetsDialog dlg(
+        resultsViewer_->referenceResults(),
+        resultsViewer_->currentResultsLabel(),
+        this );
+
+    if (dlg.exec()==QDialog::Accepted)
+    {
+        resultsViewer_->setCurrentResultsLabel(dlg.currentResultsLabel());
+        auto refs=dlg.referenceResults();
+        resultsViewer_->setReferenceResults(refs);
+
+        if (!refs.empty())
+        {
+            ui->tabWidget->setCurrentWidget(ui->outputTab);
+            resultsViewer_->setComparisonMode(true);
+        }
+        else
+        {
+            resultsViewer_->setComparisonMode(false);
+        }
+
+        storeReferenceResults();
+    }
+}
 
 
 
@@ -500,6 +610,9 @@ AnalysisForm::AnalysisForm(
       insight::CurrentExceptionContext ex(_("create result viewer"));
         resultsViewer_=new IQResultSetDisplayerWidget(ui->outputTab);
         ui->outputTab->layout()->addWidget(resultsViewer_);
+
+        connect(resultsViewer_, &IQResultSetDisplayerWidget::comparisonModeChanged, this,
+                [this](bool) { storeReferenceResults(); } );
     }
 
     fileNameChanged.connect(
@@ -510,6 +623,16 @@ AnalysisForm::AnalysisForm(
             auto ist_file=boost::filesystem::absolute(newfn);
             resetExecutionEnvironment(ist_file.parent_path());
             updateWindowTitle();
+
+            // reference results are remembered per parameter file.
+            // If there is nothing stored for the new file name (save as, first save),
+            // keep the references in memory and store them under the new name.
+            if (!restoreReferenceResults(ist_file))
+            {
+                referenceResultsSettingsFile_=ist_file;
+                if (resultsViewer_->hasReferenceResults())
+                    storeReferenceResults();
+            }
 
             // retrigger visualization build, since working directory is stored in supplementInputData
             sid_.reset();
@@ -565,14 +688,39 @@ WidgetWithDynamicMenuEntries* AnalysisForm::createMenus(WorkbenchMainWindow* mw)
 
     auto *dm = new WidgetWithDynamicMenuEntries(this);
 
-    auto menu_parameters = dm->add(mw->menuBar()->addMenu(_("&Parameters")));
-    auto menu_actions = dm->add(mw->menuBar()->addMenu(_("&Actions")));
-    auto menu_results = dm->add(mw->menuBar()->addMenu(_("&Results")));
-    auto menu_tools = dm->add(mw->menuBar()->addMenu(_("&Tools")));
+    // analysis-specific top level menus go between "File" and "Settings"
+    auto insertTopLevelMenu = [&](const QString& title)
+    {
+        auto *m = new QMenu(title, mw->menuBar());
+        mw->menuBar()->insertMenu(mw->settingsMenu_->menuAction(), m);
+        return dm->add(m);
+    };
+    auto menu_edit = insertTopLevelMenu(_("&Edit"));
+    auto menu_analysis = insertTopLevelMenu(_("&Analysis"));
+    auto menu_results = insertTopLevelMenu(_("&Results"));
+    auto menu_tools = insertTopLevelMenu(_("&Tools"));
 
     auto menu_tools_of = menu_tools->addMenu("&OpenFOAM");
 
+    // analysis-specific entries in the "File" menu
+    auto addFileAction = [&](QAction* act)
     {
+        mw->fileMenu_->insertAction(mw->fileMenuDynamicAnchor_, act);
+        return dm->add(act);
+    };
+    auto addFileSeparator = [&]()
+    {
+        auto *sep = new QAction(this);
+        sep->setSeparator(true);
+        addFileAction(sep);
+    };
+
+    {
+        auto *sep = new QAction(this);
+        sep->setSeparator(true);
+        mw->settingsMenu_->addAction(sep);
+        dm->add(sep);
+
         auto cfgview=new QAction(_("3D &viewer settings..."), this);
         mw->settingsMenu_->addAction(cfgview);
         auto viewer_settings=dm->add(cfgview);
@@ -587,30 +735,26 @@ WidgetWithDynamicMenuEntries* AnalysisForm::createMenus(WorkbenchMainWindow* mw)
     }
 
 
-    auto act_undo=new QAction(_("&Undo parameter change"), this);
-    menu_parameters->addAction( act_undo );
-    psmodel_->addUndoAction(act_undo);
+    // ===== File
 
-    auto act_redo=new QAction(_("&Redo parameter change"), this);
-    menu_parameters->addAction( act_redo );
-    psmodel_->addRedoAction(act_redo);
-
+    addFileSeparator();
 
     act_save_=new QAction("&S", this);
-    act_save_->setShortcut(Qt::CTRL | Qt::Key_S);
-    menu_parameters->addAction( act_save_ );
+    act_save_->setShortcut(QKeySequence::Save);
+    addFileAction( act_save_ );
     connect( act_save_, &QAction::triggered,
              this, &AnalysisForm::onSaveParameters );
 
-    auto act_save_as_=new QAction(_("&Save parameter set as..."), this);
-    menu_parameters->addAction( act_save_as_ );
+    auto act_save_as_=new QAction(_("Save parameter set &as..."), this);
+    act_save_as_->setShortcut(QKeySequence::SaveAs);
+    addFileAction( act_save_as_ );
     connect( act_save_as_, &QAction::triggered,
              this, &AnalysisForm::onSaveParametersAs );
 
     act_pack_=new QAction(_("&Pack external files into parameter file"), this);
     act_pack_->setCheckable(true);
 
-    menu_parameters->addAction( act_pack_ );
+    addFileAction( act_pack_ );
     connect( act_pack_, &QAction::triggered, act_pack_,
              [&]()
              {
@@ -623,7 +767,7 @@ WidgetWithDynamicMenuEntries* AnalysisForm::createMenus(WorkbenchMainWindow* mw)
     act_only_modified_=new QAction(_("Save only &modified parameters (differing from defaults)"), this);
     act_only_modified_->setCheckable(true);
 
-    menu_parameters->addAction( act_only_modified_ );
+    addFileAction( act_only_modified_ );
     connect( act_only_modified_, &QAction::triggered, act_only_modified_,
              [&]()
              {
@@ -635,18 +779,36 @@ WidgetWithDynamicMenuEntries* AnalysisForm::createMenus(WorkbenchMainWindow* mw)
 
     updateSaveMenuLabel();
 
+    addFileSeparator();
+
+    auto act_close_=new QAction(_("&Close analysis"), this);
+    act_close_->setShortcut(QKeySequence::Close);
+    addFileAction( act_close_ );
+    connect( act_close_, &QAction::triggered, this, &QWidget::close );
+
+
+    // ===== Edit
+
+    auto act_undo=new QAction(_("&Undo parameter change"), this);
+    act_undo->setShortcut(QKeySequence::Undo);
+    menu_edit->addAction( act_undo );
+    psmodel_->addUndoAction(act_undo);
+
+    auto act_redo=new QAction(_("&Redo parameter change"), this);
+    act_redo->setShortcut(QKeySequence::Redo);
+    menu_edit->addAction( act_redo );
+    psmodel_->addRedoAction(act_redo);
+
+    menu_edit->addSeparator();
+
     auto act_merge_=new QAction(_("&Merge other parameter set into current..."), this);
-    menu_parameters->addAction( act_merge_ );
+    menu_edit->addAction( act_merge_ );
     connect( act_merge_, &QAction::triggered, this, &AnalysisForm::onMergeParameters );
 
-    auto act_param_show_=new QAction(_("Show in &XML format..."), this);
-    menu_parameters->addAction( act_param_show_ );
-    connect( act_param_show_, &QAction::triggered, this, &AnalysisForm::onShowParameterXML );
-
-    menu_parameters->addSeparator();
+    menu_edit->addSeparator();
 
     populatePredefinedFilterMenu(
-        menu_parameters->addMenu(_("&Filter")),
+        menu_edit->addMenu(_("&Filter")),
         analysisName_,
         insight::hierarchicalData::PredefinedFilter::Target::Parameters,
         [this](const insight::hierarchicalData::Filter& f)
@@ -654,15 +816,24 @@ WidgetWithDynamicMenuEntries* AnalysisForm::createMenus(WorkbenchMainWindow* mw)
             peditor_->setParameterFilter(f);
         } );
 
+    auto act_param_show_=new QAction(_("Show in &XML format..."), this);
+    menu_edit->addAction( act_param_show_ );
+    connect( act_param_show_, &QAction::triggered, this, &AnalysisForm::onShowParameterXML );
 
+
+    // ===== Analysis
 
     act_run_=new QAction(_("&Run Analysis"), this);
-    menu_actions->addAction( act_run_ );
+    act_run_->setShortcut(Qt::Key_F5);
+    menu_analysis->addAction( act_run_ );
     connect( act_run_, &QAction::triggered, this, &AnalysisForm::onRunAnalysis );
     auto act_kill_=new QAction(_("&Stop Analysis"), this);
-    menu_actions->addAction( act_kill_ );
+    act_kill_->setShortcut(Qt::SHIFT | Qt::Key_F5);
+    menu_analysis->addAction( act_kill_ );
     connect( act_kill_, &QAction::triggered, this, &AnalysisForm::onKillAnalysis );
 
+
+    // ===== Results
 
     {
         auto act=new QAction(_("&Load results..."), this);
@@ -674,6 +845,36 @@ WidgetWithDynamicMenuEntries* AnalysisForm::createMenus(WorkbenchMainWindow* mw)
                 ui->tabWidget->setCurrentWidget(ui->outputTab);
                     this->resultsViewer_->loadResultSet();
         } );
+    }
+
+    menu_results->addSeparator();
+
+    {
+        auto act=new QAction(_("Reference results for &comparison..."), menu_results);
+        menu_results->addAction( act );
+        connect( act, &QAction::triggered, this, &AnalysisForm::onEditReferenceResults );
+    }
+
+    {
+        // owned by the menu: menus are recreated on each activation of the form
+        auto *act_compare=new QAction(_("Compare with reference results"), menu_results);
+        act_compare->setCheckable(true);
+        act_compare->setChecked(resultsViewer_->comparisonMode());
+        act_compare->setEnabled(resultsViewer_->hasReferenceResults());
+        menu_results->addAction( act_compare );
+        connect( act_compare, &QAction::toggled, this,
+                 [this](bool on)
+                 {
+                     if (on) ui->tabWidget->setCurrentWidget(ui->outputTab);
+                     resultsViewer_->setComparisonMode(on);
+                 } );
+        connect( resultsViewer_, &IQResultSetDisplayerWidget::comparisonModeChanged,
+                 act_compare, &QAction::setChecked );
+        connect( resultsViewer_, &IQResultSetDisplayerWidget::referenceResultsChanged,
+                 act_compare, [this,act_compare]()
+                 {
+                     act_compare->setEnabled(resultsViewer_->hasReferenceResults());
+                 } );
     }
 
     menu_results->addSeparator();

@@ -678,3 +678,30 @@ msgstr "Warten"
 #, c-format
 msgid "Input file does not exist: %s"
 msgstr "Eingabedatei existiert nicht: %s"
+
+msgid "&File"
+msgstr "&Datei"
+
+msgid "&New analysis..."
+msgstr "&Neue Analyse..."
+
+msgid "Open &Recent"
+msgstr "&Zuletzt geöffnet"
+
+msgid "&Quit"
+msgstr "&Beenden"
+
+msgid "&Edit"
+msgstr "&Bearbeiten"
+
+msgid "Save parameter set &as..."
+msgstr "Parameter speichern &als..."
+
+msgid "&Close analysis"
+msgstr "Analyse s&chließen"
+
+msgid "Reference results for &comparison..."
+msgstr "Referenzergebnisse für &Vergleich..."
+
+msgid "Compare with reference results"
+msgstr "Mit Referenzergebnissen vergleichen"

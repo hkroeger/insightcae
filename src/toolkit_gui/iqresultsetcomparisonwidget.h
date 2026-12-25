@@ -63,6 +63,11 @@ public:
     void loadResults(
         std::vector<std::unique_ptr<ResultSet> >&& results,
         const QStringList& labels );
+
+    /**
+     * the current comparison model, null before the first loadResults
+     */
+    inline const IQResultSetComparisonModel* model() const { return model_; }
 };
 
 

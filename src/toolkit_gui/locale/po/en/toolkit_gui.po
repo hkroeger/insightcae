@@ -441,3 +441,72 @@ msgstr ""
 
 msgid "Reset zoom (fit whole image into view)"
 msgstr ""
+
+msgid "current"
+msgstr "current"
+
+msgid "file not found"
+msgstr "file not found"
+
+msgid "There are no current results. Only the reference results are shown."
+msgstr "There are no current results. Only the reference results are shown."
+
+msgid "None of the reference result sets could be loaded."
+msgstr "None of the reference result sets could be loaded."
+
+msgid "Reference results"
+msgstr "Reference results"
+
+msgid "The following reference result sets could not be loaded:\n"
+msgstr "The following reference result sets could not be loaded:\n"
+
+msgid "Reference results for comparison"
+msgstr "Reference results for comparison"
+
+msgid "Label of the current analysis results in the comparison view"
+msgstr "Label of the current analysis results in the comparison view"
+
+msgid "Label of current results:"
+msgstr "Label of current results:"
+
+msgid "Reference result sets (displayed right of the current results, in this order):"
+msgstr "Reference result sets (displayed right of the current results, in this order):"
+
+msgid "Label"
+msgstr "Label"
+
+msgid "File"
+msgstr "File"
+
+msgid "&Add..."
+msgstr "&Add..."
+
+msgid "&Remove"
+msgstr "&Remove"
+
+msgid "Move &up"
+msgstr "Move &up"
+
+msgid "Move &down"
+msgstr "Move &down"
+
+msgid "&Clear"
+msgstr "&Clear"
+
+msgid "loaded"
+msgstr "loaded"
+
+msgid "error: "
+msgstr "error: "
+
+msgid "not loaded yet"
+msgstr "not loaded yet"
+
+msgid "The following result sets could not be loaded:\n"
+msgstr "The following result sets could not be loaded:\n"
+
+msgid "Add reference result sets"
+msgstr "Add reference result sets"
+
+msgid "InsightCAE Result Set (*.isr)"
+msgstr "InsightCAE Result Set (*.isr)"

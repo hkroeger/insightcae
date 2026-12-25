@@ -446,3 +446,72 @@ msgstr "Verkleinern"
 
 msgid "Reset zoom (fit whole image into view)"
 msgstr "Zoom zurücksetzen (ganzes Bild einpassen)"
+
+msgid "current"
+msgstr "aktuell"
+
+msgid "file not found"
+msgstr "Datei nicht gefunden"
+
+msgid "There are no current results. Only the reference results are shown."
+msgstr "Es liegen keine aktuellen Ergebnisse vor. Es werden nur die Referenzergebnisse angezeigt."
+
+msgid "None of the reference result sets could be loaded."
+msgstr "Keiner der Referenz-Ergebnissätze konnte geladen werden."
+
+msgid "Reference results"
+msgstr "Referenzergebnisse"
+
+msgid "The following reference result sets could not be loaded:\n"
+msgstr "Die folgenden Referenz-Ergebnissätze konnten nicht geladen werden:\n"
+
+msgid "Reference results for comparison"
+msgstr "Referenzergebnisse für den Vergleich"
+
+msgid "Label of the current analysis results in the comparison view"
+msgstr "Bezeichnung der aktuellen Analyseergebnisse in der Vergleichsansicht"
+
+msgid "Label of current results:"
+msgstr "Bezeichnung der aktuellen Ergebnisse:"
+
+msgid "Reference result sets (displayed right of the current results, in this order):"
+msgstr "Referenz-Ergebnissätze (rechts der aktuellen Ergebnisse angezeigt, in dieser Reihenfolge):"
+
+msgid "Label"
+msgstr "Bezeichnung"
+
+msgid "File"
+msgstr "Datei"
+
+msgid "&Add..."
+msgstr "&Hinzufügen..."
+
+msgid "&Remove"
+msgstr "&Entfernen"
+
+msgid "Move &up"
+msgstr "Nach &oben"
+
+msgid "Move &down"
+msgstr "Nach &unten"
+
+msgid "&Clear"
+msgstr "&Leeren"
+
+msgid "loaded"
+msgstr "geladen"
+
+msgid "error: "
+msgstr "Fehler: "
+
+msgid "not loaded yet"
+msgstr "noch nicht geladen"
+
+msgid "The following result sets could not be loaded:\n"
+msgstr "Die folgenden Ergebnissätze konnten nicht geladen werden:\n"
+
+msgid "Add reference result sets"
+msgstr "Referenz-Ergebnissätze hinzufügen"
+
+msgid "InsightCAE Result Set (*.isr)"
+msgstr "InsightCAE-Ergebnissatz (*.isr)"
